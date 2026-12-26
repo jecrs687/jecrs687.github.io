@@ -8,6 +8,7 @@ const INP = { x: 0, y: 0, push: 0, go: false, run: false };   // what the player
 // Shown on the pad on phones and bound to the key everywhere. move.js fills in build().
 const PAD = { all: [], add(b) { PAD.all.push(b); return b; }, key(e) { const b = PAD.all.find(b => (b.key === e.code || b.alt === e.code) && (b.skill === undefined || SKILL[b.skill]) && (!b.when || b.when())); if (!b) return false; if (!e.repeat) { b.on = true; b.down && b.down(); } return true; }, up(code) { for (const b of PAD.all) if ((b.key === code || b.alt === code) && b.on) { b.on = false; b.up && b.up(); } }, build() {} };
 
+const FLYAT = 5;                                        // stars it takes to fly for good
 const SKILL = { run: true, dash: true, double: true, glide: true, fly: false };   // what Emma can do; the game unlocks, move.js obeys
 const ENERGY = { now: 1, max: 1 };                       // fuel for dashing and flying, 0 to max; move.js spends and refills it
 const DRIVE = { now: null, enter(v) { DRIVE.now = v; }, leave() { DRIVE.now = null; } };   // now: { name, move(dt, INP), pose(P, t, dt), camH, camD }. Replaces walking while set

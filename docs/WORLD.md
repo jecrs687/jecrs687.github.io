@@ -45,11 +45,15 @@ Lamps are baked into the corners of nearby meshes when a chunk is built and fade
 ## Moving
 
 - `move()` splits each frame into steps of about 1/120 s, so jumps and speeds are the same on slow and fast screens. `MV.mode` says what Emma is doing: ground, slide, air, glide, fly, pound, rail, zip or swim.
-- Speeds in metres a second: run 6, sprint 9, dash 15, fly 12.5, dive 24. A jump is 1.3 m high, a double jump 2.5 m.
+- Speeds in metres a second: walk 5, run 9.4, dash 15, fly 8.5 or 15 (fast), dive 24. They are at the top of the movement part of `move.js`.
+- Running is a switch, `MV.run`: the Run button, two quick touches of the stick, or a direction key twice; Shift runs while held. It ends when Emma stops. While she runs the same button dashes.
+- Flying opens at `FLYAT` stars (`kit.js`). Then Jump twice, or the Fly button, takes off; until then the button shows how many stars it needs.
+- Turning bends the speed instead of losing it, and Emma runs along walls. In a corner between two walls (`MV.nook`) she stops. Toys she pushes slow her down by their weight (`TOYS.load`).
+- The page never zooms: `touch-action: none` everywhere except lists, and `move.js` stops the double-tap and pinch gestures. Two fingers still move the camera closer when Emma stands still. A jump is 1.3 m high, a double jump 2.5 m.
 - The top of every solid (`W3D.block`, wide `W3D.round`) and every room holds Emma, so give solids the height that is drawn. Ledges up to 0.97 m above the feet are climbed when she jumps at them.
 - Another script can set `speed`, `vy` and `flying`; the next step goes along with it. Upward launches rise `vy * vy / 19.6` metres.
 - `RAILS` are drawn and ridden by `move.js`: "rail" points are where the feet go, "zip" points where the wire hangs. `WINDS` lift her while she glides or flies.
-- Extra buttons: `PAD.add({ id, text, key, when, down, up, icon, rank })`. On phones they take a free place in the arc around Jump, at most five at once, lowest rank first.
+- Extra buttons: `PAD.add({ id, text, key, when, down, up, icon, rank })`. On phones they take a free place in the arc around Jump, lowest rank first; Run, Slide, Do and Fly have fixed places.
 - `ENERGY` pays for dashes and flying. It refills on the ground, in wind and over coins.
 - Stuck inside something or below the ground for 0.7 s: back to the last good spot.
 - `/#fly` opens the world with flying unlocked.

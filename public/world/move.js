@@ -10,6 +10,9 @@ addEventListener("keyup", e => { if (KEYS[e.code]) held.delete(KEYS[e.code]); if
 addEventListener("click", e => { const b = e.target.closest("button"); if (b && e.detail) b.blur(); });
 function jump() { if (!ready || open()) return; act(null); if (DRIVE.now) { if (DRIVE.now.jump) DRIVE.now.jump(); return; } MV.held = true; MV.want = .14; }
 const letGo = () => { MV.held = false; };
+// Run is a switch: tap Run, or touch the stick twice, and Emma runs until she stops. The same button bursts ahead while she runs.
+function runOn() { if (MV.run || !ready || open() || DRIVE.now) return; if (action) act(null); MV.run = 1; MV.idle = 0; SFX.run && SFX.run(); FX.kick(2); if (navigator.vibrate && matchMedia("(pointer: coarse)").matches) try { navigator.vibrate(12); } catch {} }
+function runKey() { if (DRIVE.now || !ready || open()) return; if (MV.mode === "air" || MV.mode === "glide" || (MV.run && (INP.go || MV.mode === "fly" && MV.idle < .4))) { MV.run = 1; return dash(); } if (MV.run) MV.run = 0; else runOn(); }
 const rideIt = () => { if (DRIVE.now || race.on || ["fly", "rail", "zip"].includes(MV.mode)) return; toggleRide(); };
 function act(A) { action = A; if (A) { if (A !== WAVE) fold(true); if (PROPS) PROPS.world.rotation.y = facing(); heading = facing() + A.yaw; } label(); }
 function doIt() { if (!ready || open()) return; if (action) return act(null); const h = spotNow || WAVE; if (h.run) { h.run(); spotNow = null; return label(); } if (flying) return; if (riding && h !== WAVE) { if (swimming) return; toggleRide(); } act(h); if (h.photo) photo(h); }
@@ -19,15 +22,15 @@ const JOY = { x: 0, y: 0, run: false, was: [] };
 function gamepad(dt) {
   const g = JOY.on && [...navigator.getGamepads()].find(Boolean); if (!g) return; const dead = v => (Math.abs(v) < .16 ? 0 : v), b = i => !!g.buttons[i] && g.buttons[i].pressed; JOY.x = dead(g.axes[0]); JOY.y = dead(g.axes[1]); JOY.run = b(7);
   const lx = dead(g.axes[2] || 0), ly = dead(g.axes[3] || 0); if (lx || ly) { view.az -= lx * 2.7 * dt; view.el = clamp(view.el + ly * 1.6 * dt, -.12, 1.15); view.touched = performance.now(); }
-  [[0, jump, letGo], [2, dash], [1, () => (dance.on ? endDance(false) : lowDown()), lowUp], [3, doIt], [4, rideIt], [5, () => SKILL.fly && flyKey()], [8, () => ($("map").open ? $("map").close() : openMap())], [9, () => ($("goals").open ? $("goals").close() : openGoals())], ...[14, 13, 12, 15].map((i, l) => [i, () => press(l)])].forEach(([i, down, up]) => { const now = b(i); if (now !== !!JOY.was[i]) { if (now) down(); else if (up) up(); } JOY.was[i] = now; });
+  [[0, jump, letGo], [2, dash], [1, () => (dance.on ? endDance(false) : lowDown()), lowUp], [3, doIt], [4, rideIt], [5, flyKey], [10, runKey], [8, () => ($("map").open ? $("map").close() : openMap())], [9, () => ($("goals").open ? $("goals").close() : openGoals())], ...[14, 13, 12, 15].map((i, l) => [i, () => press(l)])].forEach(([i, down, up]) => { const now = b(i); if (now !== !!JOY.was[i]) { if (now) down(); else if (up) up(); } JOY.was[i] = now; });
 }
 addEventListener("gamepadconnected", () => { JOY.on = true; }); addEventListener("gamepaddisconnected", () => { JOY.on = false; JOY.x = JOY.y = 0; });
 
 // ---------- the buttons under the right thumb: they sit in an arc around Jump and react the moment they are touched ----------
-const ICON = { dash: "M4 5l8 7-8 7zM12 5l8 7-8 7z", low: "M12 20 4 11h4.6V4h6.8v7H20z", fly: "M2 9c4-1 7 0 10 4 3-4 6-5 10-4-2 1-3 2-3.6 4-1 3-3.6 4-6.4 4s-5.4-1-6.4-4C5 11 4 10 2 9z", more: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z" };
+const ICON = { drive: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2.6a7.4 7.4 0 0 1 7.2 5.6H4.8A7.4 7.4 0 0 1 12 4.6zM4.7 13l4.9 1.4 1.1 4.9A7.4 7.4 0 0 1 4.7 13zm8.6 6.3 1.1-4.9 4.9-1.4a7.4 7.4 0 0 1-6 6.3z", run: "M15.5 3.6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9.9 19.4l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7L8.2 17l-4.9-1-.4 2z", walk: "M15.5 3.6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9.8 8.9 7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6z", dash: "M4 5l8 7-8 7zM12 5l8 7-8 7z", low: "M12 20 4 11h4.6V4h6.8v7H20z", fly: "M2 9c4-1 7 0 10 4 3-4 6-5 10-4-2 1-3 2-3.6 4-1 3-3.6 4-6.4 4s-5.4-1-6.4-4C5 11 4 10 2 9z", more: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z" };
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-// slots: across and up from the middle of Jump, in tenths of the ring; the first two are Dash and Slide, then two further out
-const SLOTS = { dash: [-92, -4], low: [-68, 64], do: [2, 92], a: [-150, 58], b: [-108, 128] };
+// slots: across and up from the middle of Jump. Run, Slide, Do and Fly always keep theirs; the others share what is left
+const SLOTS = { dash: [-92, -4], low: [-68, 64], do: [2, 92], fly: [-150, 58], b: [-108, 128] };
 function press2(el, down, up) {                      // one button, one finger; dragging that finger also turns the camera, so you can hold Jump and look
   let id = null, was = null; el.onpointerdown = e => { if (id !== null) return; id = e.pointerId; was = [e.clientX, e.clientY]; el.setPointerCapture(id); el.classList.add("down"); down(); };
   el.onpointermove = e => { if (e.pointerId !== id || e.pointerType !== "touch") return; look(e.clientX - was[0], e.clientY - was[1], LOOK); was = [e.clientX, e.clientY]; };
@@ -37,49 +40,57 @@ function press2(el, down, up) {                      // one button, one finger; 
 PAD.build = () => {
   const pad = document.querySelector(".pad"), touch = matchMedia("(pointer: coarse)").matches; if (location.hash === "#fly") SKILL.fly = true;
   press2($("jump"), jump, letGo); press2($("do"), doIt); press2($("ride"), rideIt);
-  for (const b of PAD.all) { const el = (b.el = document.createElement("button")); el.className = "key" + (b.quiet ? " quiet" : ""); el.id = "pad-" + b.id; el.innerHTML = icon(b.icon || ICON.more) + "<b></b>" + (b.key ? `<kbd aria-hidden="true">${b.key.replace("Key", "")}</kbd>` : ""); el.hidden = true; b.word = el.querySelector("b"); el.pad = b; press2(el, () => { if (!ready || open()) return; b.on = true; if (b.down) b.down(); }, () => { if (b.on) { b.on = false; if (b.up) b.up(); } }); pad.append(el); }
+  for (const b of PAD.all) { const el = (b.el = document.createElement("button")); el.className = "key" + (b.quiet ? " quiet" : ""); el.id = "pad-" + b.id; el.innerHTML = icon(b.icon || ICON.more) + "<b></b>" + (b.key ? `<kbd aria-hidden="true">${b.key.replace("Key", "")}</kbd>` : ""); el.hidden = true; b.word = el.querySelector("b"); el.pad = b; press2(el, () => { if (!ready || open()) return; b.on = true; if (b.tap) b.tap(); else if (b.down) b.down(); }, () => { if (b.on) { b.on = false; if (b.up) b.up(); } }); pad.append(el); }
   $("pad-dash").insertAdjacentHTML("beforeend", '<svg class="fuel" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><circle id="fuel" cx="32" cy="32" r="29" pathLength="100"/></svg>');
-  const at = { "pad-dash": "dash", "pad-low": "low", do: "do" }, extra = () => [...PAD.all.filter(b => !at[b.el.id]).map(b => b.el), $("ride")];
+  const at = { "pad-dash": "dash", "pad-low": "low", do: "do", "pad-fly": "fly" }, extra = () => [...PAD.all.filter(b => !at[b.el.id]).map(b => b.el), $("ride")];
   const place = el => { const s = SLOTS[el.slot2]; el.style.setProperty("--x", s[0]); el.style.setProperty("--y", s[1]); }; for (const id in at) { $(id).slot2 = at[id]; place($(id)); }
   const list = extra(), rank = el => (el.pad && el.pad.rank) ?? 5, word = $("jump").querySelector("b"); let turn = 0;
   const show = () => {
     if (turn++ % 3) return;
-    for (const b of PAD.all) { const on = !!SKILLED(b) && !(b.when && !b.when()), w = typeof b.text === "function" ? b.text() : b.text, t = b.word; if (t.textContent !== w) t.textContent = w; if (b.el.hidden === on) b.el.hidden = !on; }
-    // at most four round Jump, the lowest rank first; one that stays keeps its place under the thumb. On phones Do only shows when there is something to do
-    $("do").hidden = touch && !spotNow && (!action || action === WAVE); let left = touch ? 4 : 5; for (const id in at) if (!$(id).hidden && (touch || id !== "pad-low")) left--; const free = ["a", "b"]; if ($("pad-dash").hidden) free.unshift("dash"); if ($("pad-low").hidden) free.push("low"); let n = Math.min(left, free.length);
+    for (const b of PAD.all) { const on = !!SKILLED(b) && !(b.when && !b.when()), w = typeof b.text === "function" ? b.text() : b.text, t = b.word; if (t.textContent !== w) { t.textContent = w; if (b.id === "dash" && touch) b.el.querySelector("path").setAttribute("d", w === "Run" || w === "Fast" ? ICON.run : ICON.dash); } if (b.el.hidden === on) b.el.hidden = !on; }
+    // at most five round Jump, the lowest rank first; one that stays keeps its place under the thumb. On phones Do only shows when there is something to do
+    $("do").hidden = touch && !spotNow && (!action || action === WAVE); let left = touch ? 5 : 6; for (const id in at) if (!$(id).hidden && (touch || id !== "pad-low")) left--; const free = ["b"]; if ($("pad-fly").hidden) free.unshift("fly"); if ($("pad-dash").hidden) free.unshift("dash"); if ($("pad-low").hidden) free.push("low"); if ($("do").hidden) free.push("do"); let n = Math.min(left, free.length);
     list.sort((p, q) => rank(p) - rank(q)); for (const el of list) { const on = !el.hidden && !(el.id === "ride" && (DRIVE.now || MV.rail || MV.mode === "fly")) && n-- > 0; el.classList.toggle("wait", !on); if (on && free.includes(el.slot2)) free.splice(free.indexOf(el.slot2), 1); else el.slot2 = null; }
     for (const el of list) if (!el.slot2 && !el.classList.contains("wait")) { el.slot2 = free.shift(); place(el); } pad.classList.toggle("tall", list.some(el => el.slot2 === "b"));
     const J = MV.mode === "fly" ? "Up" : "Jump"; if (word.textContent !== J) word.textContent = J;
+    const how = DRIVE.now ? "drive" : MV.mode === "fly" ? "fly" : MV.run ? "run" : "walk"; if (how !== show.how) { show.how = how; nub.innerHTML = icon(ICON[how]); } const fast = !!MV.run && !DRIVE.now; if (fast !== show.fast) { show.fast = fast; $("stick").classList.toggle("run", fast); $("pad-dash").classList.toggle("lit", fast); $("pad-dash").setAttribute("aria-pressed", fast); } const F = $("pad-fly"), up = MV.mode === "fly", shut = !SKILL.fly; if (up !== show.up || shut !== show.shut) { show.up = up; show.shut = shut; F.classList.toggle("lit", up); F.classList.toggle("shut", shut); }
     const f = Math.round(ENERGY.now / ENERGY.max * 50) * 2; if (f !== show.f) { show.f = f; $("fuel").style.strokeDashoffset = 100 - f; $("pad-dash").classList.toggle("empty", ENERGY.now < DASHCOST); }
   };
-  ON.step.push(show); railsUp();
+  const nub = $("stick").firstElementChild; F0(); ON.step.push(show); railsUp();
 };
+const F0 = () => { $("pad-fly").dataset.need = FLYAT; };
 const SKILLED = b => b.skill === undefined || SKILL[b.skill];
-{ // the stick appears wherever the left thumb lands
-  const zone = $("zone"), el = $("stick"), nub = el.firstElementChild; let id = null, x0 = 0, y0 = 0; const R = 46;
-  const set = e => { let x = (e.clientX - x0) / R, y = (e.clientY - y0) / R; const m = Math.hypot(x, y); if (m > 1.5) { x0 += (x - x / m * 1.5) * R; y0 += (y - y / m * 1.5) * R; at(); } const k = Math.max(1, m); stick.x = x / k; stick.y = y / k; nub.style.transform = `translate(${stick.x * 38}px, ${stick.y * 38}px)`; }, at = () => { el.style.transform = `translate(${x0 - home0[0]}px, ${y0 - home0[1]}px)`; }; let home0 = [0, 0];
-  zone.onpointerdown = e => { if (id !== null) return; id = e.pointerId; zone.setPointerCapture(id); el.style.transform = ""; const r = el.getBoundingClientRect(); home0 = [r.left + r.width / 2, r.top + r.height / 2]; x0 = clamp(e.clientX, r.width * .4, VW); y0 = clamp(e.clientY, 0, VH - r.height * .4); at(); el.classList.add("on"); set(e); };
-  zone.onpointermove = e => { if (e.pointerId === id) set(e); }; zone.onpointerup = zone.onpointercancel = zone.onlostpointercapture = e => { if (e.pointerId !== id) return; id = null; stick.x = stick.y = 0; nub.style.transform = el.style.transform = ""; el.classList.remove("on"); };
+{ // the stick appears wherever the left thumb lands; a short touch and then a second one means run
+  const zone = $("zone"), el = $("stick"), nub = el.firstElementChild; let id = null, x0 = 0, y0 = 0, t0 = 0, tap = -1e9, far = 0; const R = 50, DEAD = .14;
+  const set = e => { let x = (e.clientX - x0) / R, y = (e.clientY - y0) / R; const m = Math.hypot(x, y); if (m > 1.5) { x0 += (x - x / m * 1.5) * R; y0 += (y - y / m * 1.5) * R; at(); } far = Math.max(far, m); const k = Math.max(1, m), v = clamp((m - DEAD) / (.92 - DEAD), 0, 1) / (m || 1); stick.x = x * v; stick.y = y * v; nub.style.transform = `translate(${x / k * 40}px, ${y / k * 40}px)`; }, at = () => { el.style.transform = `translate(${x0 - home0[0]}px, ${y0 - home0[1]}px)`; }; let home0 = [0, 0];
+  zone.onpointerdown = e => { if (id !== null) return; id = e.pointerId; t0 = performance.now(); far = 0; if (t0 - tap < 320) { tap = -1e9; runOn(); } zone.setPointerCapture(id); el.style.transform = ""; const r = el.getBoundingClientRect(); home0 = [r.left + r.width / 2, r.top + r.height / 2]; x0 = clamp(e.clientX, r.width * .4, VW); y0 = clamp(e.clientY, 0, VH - r.height * .4); at(); el.classList.add("on"); set(e); };
+  zone.onpointermove = e => { if (e.pointerId === id) set(e); }; zone.onpointerup = zone.onpointercancel = zone.onlostpointercapture = e => { if (e.pointerId === id) drop(performance.now()); };
+  const drop = now => { if (now - t0 < 240) tap = now; id = null; stick.x = stick.y = 0; nub.style.transform = el.style.transform = ""; el.classList.remove("on"); }; addEventListener("blur", () => id !== null && drop(0)); document.addEventListener("visibilitychange", () => document.hidden && id !== null && drop(0));
 }
+// the page itself never zooms, whatever two quick taps or two fingers do; the lens over the text on iPhones stays away too
+for (const n of ["gesturestart", "gesturechange", "dblclick"]) document.addEventListener(n, e => e.preventDefault(), { passive: false });
+for (const el of [canvas, $("zone"), document.querySelector(".pad")]) el.addEventListener("touchstart", e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+{ let last = -1e9; document.addEventListener("touchend", e => { if (e.timeStamp - last < 350 && e.cancelable && !e.target.closest("button, a, dialog")) e.preventDefault(); last = e.timeStamp; }, { passive: false }); }
 const view = { swing: 0, az: 0, el: .3, d: 5.4, now: 5.4, x: 0, y: 0, z: 0, touched: 0 }, fingers = new Map(), zoom = k => { view.d = clamp(view.d * k, 2.2, 11); };
 const facing = () => view.az + view.swing;      // where the camera really is, after sliding round a wall
 canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.classList.add("turning"); };
-canvas.onpointermove = e => { const was = fingers.get(e.pointerId); if (!was) return; const now = [e.clientX, e.clientY]; view.touched = performance.now(); if (fingers.size === 1) { look(now[0] - was[0], now[1] - was[1], e.pointerType === "touch" ? LOOK : .006); } else { const o = [...fingers].find(([k]) => k !== e.pointerId)[1], len = p => Math.hypot(p[0] - o[0], p[1] - o[1]); zoom(len(was) / Math.max(1, len(now))); } fingers.set(e.pointerId, now); };
+canvas.onpointermove = e => { const was = fingers.get(e.pointerId); if (!was) return; const now = [e.clientX, e.clientY]; view.touched = performance.now(); if (fingers.size === 1) { look(now[0] - was[0], now[1] - was[1], e.pointerType === "touch" ? LOOK : .006); } else if (!INP.go && !MV.held && !DRIVE.now) { const o = [...fingers].find(([k]) => k !== e.pointerId)[1], len = p => Math.hypot(p[0] - o[0], p[1] - o[1]); zoom(len(was) / Math.max(1, len(now))); } fingers.set(e.pointerId, now); };
 canvas.onpointerup = canvas.onpointercancel = e => { fingers.delete(e.pointerId); if (!fingers.size) canvas.classList.remove("turning"); };
 canvas.addEventListener("wheel", e => { e.preventDefault(); zoom(Math.exp(e.deltaY * .0012)); }, { passive: false });
 const LOOK = .008, look = (dx, dy, k) => { view.az -= dx * k; view.el = clamp(view.el + dy * k * .7, -.12, 1.15); view.touched = performance.now(); };
 
 // ---------- how Emma moves ----------
 // Everything runs in small equal steps, so a slow phone and a fast screen give the same jump.
+const WALK = 5, RUN = 9.4, CRUISE = 8.5, SOAR = 15;   // metres a second with the stick all the way out
 const G_UP = 18, G_DOWN = 27, G_LAUNCH = 9.8, WATER = -.42, FLOAT = -1.12, DASHCOST = .3, FEET = { x: 0, z: 0 };
 const MV = {
   mode: "ground",                                   // ground, slide, air, glide, fly, pound, rail, zip, swim
   vx: 0, vz: 0, held: false, want: 0, low: false,   // speed in metres a second; Jump held; a jump asked for a moment ago; Slide held
-  late: 0, sprint: 0, tap: 0, dashT: 0, dashOff: 0, dbl: false, flip: 0, roll: 0, skid: 0, launched: false, climb: 0, lift: 0, hit: 0, airT: 0, top: 0, from: [0, 0],
+  late: 0, sprint: 0, run: 0, idle: 0, wallX: 0, wallZ: 0, wallT: 0, nookX: 0, nookZ: 0, nookT: 0, tap: 0, dashT: 0, dashOff: 0, dbl: false, flip: 0, roll: 0, skid: 0, launched: false, climb: 0, lift: 0, hit: 0, airT: 0, top: 0, from: [0, 0],
   boostT: 0, bank: 0, landing: false, tired: false, wait: 0, slam: 0, mantle: 0, rail: null, s: 0, v: 0, off: 0, safe: null, safeT: 0, next: null, bad: 0, was: [0, 0, 0], vyWas: 0, spWas: 0, edge: 0, dust: 0, told: false, seen: null, beside: 0, tilted: false,
 };
 const aloft = () => MV.mode !== "ground" && MV.mode !== "slide" && MV.mode !== "swim", setMode = m => { MV.mode = m; flying = aloft(); MV.airT = 0; };
-function calmDown() { Object.assign(MV, { mode: "ground", vx: 0, vz: 0, want: 0, low: false, sprint: 0, dashT: 0, flip: 0, roll: 0, skid: 0, climb: 0, lift: 0, landing: false, rail: null, slam: 0, mantle: 0, bank: 0, bad: 0, safe: null, next: null, launched: false, dbl: false }); }
+function calmDown() { Object.assign(MV, { mode: "ground", vx: 0, vz: 0, want: 0, low: false, sprint: 0, run: 0, wallT: 0, dashT: 0, flip: 0, roll: 0, skid: 0, climb: 0, lift: 0, landing: false, rail: null, slam: 0, mantle: 0, bank: 0, bad: 0, safe: null, next: null, launched: false, dbl: false }); }
 ON.put.push(calmDown);
 
 // the top of anything solid holds Emma: roofs, walls, crates, ceilings of rooms
@@ -102,11 +113,12 @@ function lowDown() {
   if (MV.mode === "zip" || MV.mode === "rail") return hopOff(0); if ((MV.mode === "air" || MV.mode === "glide") && !riding && RIG.position.y - standAt(RIG.position.x, RIG.position.z, RIG.position.y) > .7) { setMode("pound"); MV.vyWas = vy = 0; MV.vx *= .2; MV.vz *= .2; MV.launched = false; }
 }
 const lowUp = () => { MV.low = false; };
-function flyKey() { if (!ready || open() || DRIVE.now || riding || !SKILL.fly) return; if (action) act(null); if (MV.mode === "fly") { MV.landing = !MV.landing; return; } if (ENERGY.now < .1) return SFX.no(); takeOff(); }
+function flyKey() { if (!ready || open() || DRIVE.now || riding) return; if (!SKILL.fly) { if (!race.on) { SFX.no(); say2(`Flying opens at ${FLYAT} stars. You have ${SAVE.done.length}.`); } return; } if (action) act(null); if (MV.mode === "fly") { MV.landing = !MV.landing; return; } if (ENERGY.now < .1) return SFX.no(); takeOff(); }
 function takeOff() { const p = RIG.position, low = !flying; if (MV.mode === "zip" || MV.mode === "rail") hopOff(0); setMode("fly"); MV.landing = MV.tired = MV.launched = false; MV.want = 0; MV.vyWas = vy = Math.max(vy, low ? 8 : 5); SFX.boost(); FX.ring(p.x, p.y + .1, p.z, "#fff3b0"); FX.puff(p.x, p.y, p.z, { n: 10, size: .35, up: 1 }); }
-PAD.add({ id: "dash", key: "KeyQ", alt: "KeyK", skill: "dash", icon: ICON.dash, text: "Dash", when: () => !DRIVE.now, down: dash });
-PAD.add({ id: "low", key: "KeyC", quiet: true, icon: ICON.low, text: () => (MV.mode === "fly" ? "Dive" : flying ? "Slam" : "Slide"), when: () => !DRIVE.now && !swimming && (MV.low || (flying ? !riding && MV.airT > .02 : speed > 5)), down: lowDown, up: lowUp });
-PAD.add({ id: "fly", key: "KeyF", skill: "fly", icon: ICON.fly, text: () => (MV.mode === "fly" ? "Land" : "Fly"), when: () => !riding && !DRIVE.now, get rank() { return MV.mode === "fly" ? 1 : 6; }, down: flyKey });
+const THUMBS = matchMedia("(pointer: coarse)").matches;
+PAD.add({ id: "dash", key: "KeyQ", alt: "KeyK", skill: "dash", icon: ICON.run, text: () => (!THUMBS || MV.mode === "air" || MV.mode === "glide" ? "Dash" : MV.mode === "fly" ? (MV.run ? "Boost" : "Fast") : MV.run && INP.go ? "Dash" : "Run"), when: () => !DRIVE.now, down: dash, tap: () => (THUMBS ? runKey() : dash()) });
+PAD.add({ id: "low", key: "KeyC", quiet: true, icon: ICON.low, text: () => (MV.mode === "fly" ? "Down" : flying ? "Slam" : "Slide"), when: () => !DRIVE.now && !swimming && (MV.low || (flying ? !riding && MV.airT > .02 : speed > 5)), down: lowDown, up: lowUp });
+PAD.add({ id: "fly", key: "KeyF", icon: ICON.fly, text: () => (MV.mode === "fly" ? "Land" : "Fly"), when: () => !riding && !DRIVE.now && !room && (SKILL.fly || (!race.on && SAVE.done.length > 0)), down: flyKey });
 
 // ---------- jumps ----------
 const airborne = () => { MV.from = [RIG.position.x, RIG.position.z]; MV.top = RIG.position.y; };
@@ -114,8 +126,8 @@ function tryJump() {
   const p = RIG.position, m = MV.mode; if (m === "pound") return; if (m === "rail" || m === "zip") return hopOff(6.4); if (m === "fly") { MV.want = 0; MV.landing = !SKILL.fly; return; }
   if (m === "swim") { MV.want = 0; setMode("air"); vy = riding ? 6.6 : 6; airborne(); FX.splash(p.x, WATER, p.z, .4); SFX.splash(); return; }
   if (m === "ground" || m === "slide" || MV.late > 0) { MV.want = 0; const high = MV.slam > 0 ? 1.35 : 1; setMode("air"); vy = (riding ? 7.7 : 7) * high + Math.max(0, MV.climb) * .35; MV.late = 0; MV.dbl = MV.launched = false; MV.lift = 0; airborne(); squash = -.6; if (high > 1) MV.flip = .5; SFX.jump(); FX.puff(p.x, p.y + .05, p.z, { n: 4, size: .22, up: .3 }); return; }
-  if (riding) return; if (SKILL.double && !MV.dbl) { if (vy < -2 && p.y - standAt(p.x, p.z, p.y) < .5) return; MV.want = 0; MV.dbl = true; MV.launched = false; if (m === "glide") setMode("air"); vy = 6.7; MV.flip = .46; squash = -.5; (SFX.double || SFX.jump)(); FX.ring(p.x, p.y, p.z, "#fffdf4"); COMBO.add("Flip", 20); if (INP.go) { const v = Math.max(speed, 5 * INP.push); MV.vx = lerp(MV.vx, Math.sin(heading) * v, .7); MV.vz = lerp(MV.vz, Math.cos(heading) * v, .7); } return; }
-  if (SKILL.fly && ENERGY.now > .1 && MV.airT > .1) takeOff();
+  if (riding) return; if (SKILL.fly && ENERGY.now > .1) return takeOff();   // once Emma can fly, Jump twice is all it takes
+  if (SKILL.double && !MV.dbl) { if (vy < -2 && p.y - standAt(p.x, p.z, p.y) < .5) return; MV.want = 0; MV.dbl = true; MV.launched = false; if (m === "glide") setMode("air"); vy = 6.7; MV.flip = .46; squash = -.5; (SFX.double || SFX.jump)(); FX.ring(p.x, p.y, p.z, "#fffdf4"); COMBO.add("Flip", 20); if (INP.go) { const v = Math.max(speed, 5 * INP.push); MV.vx = lerp(MV.vx, Math.sin(heading) * v, .7); MV.vz = lerp(MV.vz, Math.cos(heading) * v, .7); } return; }
 }
 function landed(p, fl) {
   const hit = (MV.hit = -vy), far = Math.hypot(p.x - MV.from[0], p.z - MV.from[1]), was = MV.mode; MV.lift = clamp(p.y - fl, -.5, 0); p.y = fl; vy = 0; MV.dbl = MV.launched = MV.landing = false; MV.flip = 0; squash = clamp(hit / 9, .25, 1.2); setMode("ground"); MV.climb = 0; SFX.land(); FX.puff(p.x, p.y + .05, p.z, { n: Math.min(12, 2 + hit | 0), size: .25 + hit * .012, up: .4 });
@@ -156,15 +168,18 @@ function step1(h, p) {
   // --- along the ground
   if (m === "ground") {
     const slope = p.y - groundH(p.x, p.z) < .05 && sp > .5 ? (groundH(p.x + MV.vx / sp * .5, p.z + MV.vz / sp * .5) - groundH(p.x - MV.vx / sp * .5, p.z - MV.vz / sp * .5)) : 0, hill = clamp(1 - slope * .55, .65, 1.3), wade = !riding && p.y < WATER - .25 ? .6 : 1;
-    const walk = riding ? 3.4 : 2.5, run = riding ? 8 : 6, most = riding ? 11.5 : 9, k = held.size || JOY.run ? 1 : INP.push, top = (k < .55 ? walk * Math.max(.4, k / .55) : lerp(walk, lerp(run, most, MV.sprint), smooth(.5, .9, k))) * hill * wade * (boost > 0 ? 1.5 : 1);
+    const k = held.size ? 1 : INP.push; let top = lerp(riding ? 6.2 : WALK, riding ? 12 : RUN, MV.sprint) * Math.max(.22, k) * hill * wade * (boost > 0 ? 1.5 : 1), wish = heading;
+    if (MV.wallT > 0) { MV.wallT -= h; const into = -(wx * MV.wallX + wz * MV.wallZ); if (go && into > 0) { const tx = wx + MV.wallX * into, tz = wz + MV.wallZ * into, l = Math.hypot(tx, tz); if (MV.nookT > 0 && tx * MV.nookX + tz * MV.nookZ < -.04) { top = 0; setSpeed(0); } else if (l > .16) { wish = Math.atan2(tx, tz); top *= lerp(.5, 1, Math.min(1, l * 1.25)); } else top = Math.min(top, 1.2); } }   // against a wall: run along it
     if (MV.dashT > 0) { MV.dashT -= h; if (MV.dashT <= 0) { if (slope < -.16 && !riding) setMode("slide"); else setSpeed(Math.min(sp, riding ? 13 : 11.5)); } }
     else if (go) {
-      const along = MV.vx * wx + MV.vz * wz; if (MV.skid <= 0 && sp > 4.2 && along < -.35 * sp) { MV.skid = .4; MV.sprint = 0; SFX.land(); }
+      const along = MV.vx * wx + MV.vz * wz; if (MV.skid <= 0 && sp > 5.6 && along < -.5 * sp && MV.wallT <= 0) { MV.skid = .4; SFX.land(); }
       if (MV.skid > 0) { MV.skid -= h; setSpeed(Math.max(0, sp - 30 * h)); if (sp < 1.2) { MV.skid = 0; rotY = heading; MV.vx = wx * 3; MV.vz = wz * 3; } }
-      else { const grip = Math.exp(-(riding ? 6 : 9) * h); let sx = (MV.vx - wx * along) * grip, sz = (MV.vz - wz * along) * grip, f = along; f = f < top ? Math.min(top, f + lerp(30, riding ? 7 : 9, clamp(f / top, 0, 1)) * h) : Math.max(top, f - (slope < -.1 ? 1.5 : 5) * h); MV.vx = sx + wx * f; MV.vz = sz + wz * f; }
-    } else { MV.skid = 0; setSpeed(Math.max(0, sp * Math.exp(-3 * h) - 14 * h)); }
+      else {                                          // turn the speed instead of losing it: quick on the spot, a wider curve at a run
+        const from = sp > .4 ? Math.atan2(MV.vx, MV.vz) : wish, d = turnTo(from, wish), rate = lerp(26, riding ? 6.5 : 9, clamp(sp / 9, 0, 1)), a = from + clamp(d, -rate * h, rate * h), most = top * lerp(1, .72, clamp(Math.abs(d) / 1.5, 0, 1));
+        const f = sp < most ? Math.min(most, sp + lerp(34, riding ? 9 : 12, clamp(sp / most, 0, 1)) * h) : Math.max(most, sp - (slope < -.1 ? 1.5 : 9) * h); MV.vx = Math.sin(a) * f; MV.vz = Math.cos(a) * f; }
+    } else { MV.skid = 0; setSpeed(Math.max(0, sp * Math.exp(-3.5 * h) - 17 * h)); }
     if (MV.low && !riding && sp > 4 && MV.skid <= 0) { setMode("slide"); if (MV.dashT <= 0) setSpeed(Math.min(sp + 1.5, 13)); MV.dashT = 0; SFX.boost(); }
-    if ((go || action) && MV.skid <= 0) rotY += turnTo(rotY, heading) * ease(14, h);   // also turns to face the camera for a wave or a selfie
+    if ((go || action) && MV.skid <= 0) rotY += turnTo(rotY, action ? heading : wish) * ease(16, h);   // also turns to face the camera for a wave or a selfie
   } else if (m === "slide") {                       // sitting down: hills pull, turning is slow
     const e = .4, gx = (groundH(p.x + e, p.z) - groundH(p.x - e, p.z)) / (2 * e), gz = (groundH(p.x, p.z + e) - groundH(p.x, p.z - e)) / (2 * e), on = p.y - groundH(p.x, p.z) < .1 ? 1 : 0; MV.vx -= gx * 17 * h * on; MV.vz -= gz * 17 * h * on; sp = Math.hypot(MV.vx, MV.vz); setSpeed(clamp(sp - 2.4 * h, 0, 17)); if (go) steer(h, 1.7, heading); rotY += turnTo(rotY, Math.atan2(MV.vx, MV.vz)) * ease(10, h);
     const down = sp > .1 ? (gx * MV.vx + gz * MV.vz) / sp * on : 0; if (sp < 2 || (!MV.low && down > -.14)) { setMode("ground"); MV.sprint = 1; }
@@ -173,7 +188,7 @@ function step1(h, p) {
   } else if (m === "air") {
     if (MV.dashT > 0) { MV.dashT -= h; vy = Math.max(vy, 0); if (MV.dashT <= 0) setSpeed(Math.min(sp, 11.5)); }
     else {
-      const lim = Math.max(sp, (riding ? 8 : 6) * INP.push); if (go) { MV.vx += wx * 17 * h; MV.vz += wz * 17 * h; const n = Math.hypot(MV.vx, MV.vz); if (n > lim) setSpeed(lim); } else setSpeed(sp * Math.exp(-.7 * h));
+      const lim = Math.max(sp, lerp(riding ? 6.2 : WALK, riding ? 11 : 8, MV.sprint) * INP.push); if (go) { MV.vx += wx * 20 * h; MV.vz += wz * 20 * h; const n = Math.hypot(MV.vx, MV.vz); if (n > lim) setSpeed(lim); } else setSpeed(sp * Math.exp(-.7 * h));
       g = MV.launched && vy > 0 ? G_LAUNCH : vy > 0 ? (MV.held || MV.dbl ? G_UP : 46) : G_DOWN; if (vy < 1.6 && vy > -1.6 && !MV.launched) g *= .72;   // a little time to hang at the top
       if (go) rotY += turnTo(rotY, heading) * ease(8, h); if (MV.held && SKILL.glide && !riding && vy < -1.2 && MV.airT > .22 && MV.flip <= 0) { setMode("glide"); MV.launched = false; }
     }
@@ -182,19 +197,19 @@ function step1(h, p) {
   } else if (m === "pound") { if (MV.airT < .2) vy = 0; else { vy = Math.max(-26, vy - 150 * h); if (vy > -14) vy = -14; } }
   else if (m === "fly") {
     if (!SKILL.fly) MV.landing = true;   // the skill ran out: settle down gently
-    const w = inWind(p), dive = MV.low, up = MV.held && !MV.landing && !MV.tired; let want = MV.boostT > 0 ? 21 : go ? 12.5 * Math.max(.4, INP.push) : 0; MV.boostT -= h; const turn = go && sp > .5 ? steer(h, lerp(4.2, 2.3, clamp(sp / 16, 0, 1)), heading) : 0;
-    if (dive && sp > 1) want = 24; if (sp < want) sp = Math.min(want, sp + (dive ? 13 : MV.boostT > 0 ? 40 : 15) * h); else sp -= (sp - want) * ease(go ? .55 : 2, h); if (sp < .6 && go) { MV.vx = wx * .6; MV.vz = wz * .6; sp = .7; }
-    let rise = up ? 7.5 + Math.max(0, sp - 12) * 1.1 : dive ? -13 : MV.landing ? -5.5 : MV.tired ? -3 : w ? w.up : !go && MV.airT > 1 && p.y - standAt(p.x, p.z, p.y) < .9 ? -1.5 : 0; if (up && sp > 13) sp -= 7 * h; if (p.y > 33) rise = Math.min(rise, (36 - p.y) * 1.5); vy += (rise - vy) * ease(dive || up ? 3.2 : 2.2, h); setSpeed(sp);
+    const w = inWind(p), dive = MV.low, up = MV.held && !MV.landing && !MV.tired; let want = MV.boostT > 0 ? 22 : go ? lerp(CRUISE, SOAR, MV.sprint) * Math.max(.3, INP.push) : 0; MV.boostT -= h; const turn = go && sp > .5 ? steer(h, lerp(4.2, 2.3, clamp(sp / 16, 0, 1)), heading) : 0;
+    const swoop = dive && MV.sprint > .5 && go; if (swoop) want = 24; if (sp < want) sp = Math.min(want, sp + (swoop ? 13 : MV.boostT > 0 ? 40 : 18) * h); else sp -= (sp - want) * ease(go ? .9 : 3.6, h); if (sp < .6 && go) { MV.vx = wx * .6; MV.vz = wz * .6; sp = .7; }
+    let rise = up ? 7.5 + Math.max(0, sp - 12) * 1.1 : dive ? (swoop ? -13 : -7) : MV.landing ? -5.5 : MV.tired ? -3 : w ? w.up : !go && MV.airT > 1 && p.y - standAt(p.x, p.z, p.y) < .9 ? -1.5 : 0; if (up && sp > 13) sp -= 7 * h; if (p.y > 33) rise = Math.min(rise, (36 - p.y) * 1.5); vy += (rise - vy) * ease(dive || up ? 3.2 : 2.2, h); setSpeed(sp);
     rotY += turnTo(rotY, sp > 1.5 ? Math.atan2(MV.vx, MV.vz) : heading) * ease(8, h); MV.bank += (clamp(-turn * .3, -.85, .85) - MV.bank) * ease(5, h);
-    if (w) refuel(h * .6); else ENERGY.now = Math.max(0, ENERGY.now - (dive ? .015 : .04) * h); if (ENERGY.now <= 0 && !MV.tired) { MV.tired = true; say2("Out of breath. Land to rest, or fly through coins."); }
+    if (w) refuel(h * .6); else ENERGY.now = Math.max(0, ENERGY.now - (dive ? .012 : MV.boostT > 0 || MV.sprint > .5 ? .04 : .022) * h); if (ENERGY.now <= 0 && !MV.tired) { MV.tired = true; say2("Out of breath. Land to rest, or fly through coins."); }
   }
   if (MV.bank && m !== "fly" && m !== "glide") MV.bank *= 1 - ease(8, h);
   if (MV.mantle > 0) { MV.mantle -= h; if (go && p.y > MV.edge - .34) { const f = MV.vx * wx + MV.vz * wz; if (f < 3) { MV.vx = wx * 3; MV.vz = wz * 3; } } }
   // --- sideways, sliding along walls
-  sp = Math.hypot(MV.vx, MV.vz); if (sp > .01) {
+  sp = Math.hypot(MV.vx, MV.vz); if (sp > .01 || MV.nookT > 0) {
     const q = FEET, x1 = p.x + MV.vx * h, z1 = p.z + MV.vz * h, wide = riding ? .32 : .24; q.x = x1; q.z = z1; pushOut(q, p.y, wide); pushOut(q, p.y, wide); if (p.y - groundH(p.x, p.z) < 1.4) shoveCars(q, wide);
     fence(q); const ox = q.x - x1, oz = q.z - z1, o = Math.hypot(ox, oz); if (o > 1e-5) {
-      const nx = ox / o, nz = oz / o, into = MV.vx * nx + MV.vz * nz; if (into < 0) { MV.vx -= nx * into; MV.vz -= nz * into; if (into < -7 && MV.dashT > 0) { MV.dashT = 0; FX.shake(.15); SFX.kick(); } }
+      const nx = ox / o, nz = oz / o, into = MV.vx * nx + MV.vz * nz; if (into < 0) { MV.vx -= nx * into; MV.vz -= nz * into; if (MV.wallT > 0 && nx * MV.wallX + nz * MV.wallZ < .9) { MV.nookX = MV.wallX; MV.nookZ = MV.wallZ; MV.nookT = .12; } MV.wallX = nx; MV.wallZ = nz; MV.wallT = .07; if (into < -7 && MV.dashT > 0) { MV.dashT = 0; FX.shake(.15); SFX.kick(); } }
       if (flying && go && m !== "pound" && MV.mantle <= 0 && vy < 5) { const ax = p.x - nx * .5, az = p.z - nz * .5, f = standAt(ax, az, p.y + .6); if (f > p.y + .3 && f < p.y + .97) { q.x = ax; q.z = az; pushOut(q, f, wide * .5); const free = Math.hypot(q.x - ax, q.z - az) < .1; q.x = x1 + ox; q.z = z1 + oz; if (free) { MV.mantle = .4; MV.edge = f; if (m !== "fly") { setMode("air"); vy = Math.max(vy, Math.sqrt(2 * G_UP * (f - p.y + .12))); MV.dbl = true; MV.launched = true; } else vy = 5; } } }   // a ledge at chest height: climb it
       if (o > .5) MV.bad += h * 4; }
     walked += Math.hypot(q.x - p.x, q.z - p.z); p.x = q.x; p.z = q.z;
@@ -222,13 +237,15 @@ const refuel = v => { ENERGY.now = Math.min(ENERGY.max, ENERGY.now + v); if (ENE
 // ---------- every frame ----------
 function move(dt) {
   gamepad(dt); const p = RIG.position; let x = stick.x || JOY.x, y = stick.y || JOY.y; if (held.size) { x = held.has("right") - held.has("left"); y = held.has("down") - held.has("up"); } const still = open() || (race.on && race.t < 0); if (still) { x = y = 0; MV.want = 0; MV.held = false; }
-  const push = Math.min(1, Math.hypot(x, y)), go = push > .12, began = go && !INP.go, now = performance.now(); if (began) { if (now - MV.tap < 300) MV.sprint = Math.max(MV.sprint, .8); MV.tap = now; }   // two quick taps: off at a sprint
-  Object.assign(INP, { x, y, push, go, run: held.size ? shift : push > .96 || JOY.run }); if (go && action) act(null); if (DRIVE.now) { DRIVE.now.move(dt, INP); Object.assign(MV, { mode: "ground", vx: Math.sin(rotY) * speed, vz: Math.cos(rotY) * speed, rail: null, climb: 0, bank: 0, lift: 0, dashT: 0, skid: 0, flip: 0, roll: 0, want: 0, low: false, spWas: NaN }); refuel(dt * .75); return around(); }
+  const push = Math.min(1, Math.hypot(x, y)), go = push > .12, began = go && !INP.go, now = performance.now(); if (began && held.size) { if (now - MV.tap < 300) runOn(); MV.tap = now; }   // a direction key twice: run
+  Object.assign(INP, { x, y, push, go, run: !!MV.run || JOY.run || (held.size > 0 && shift) }); if (go || still || !["ground", "slide", "swim", "fly"].includes(MV.mode)) { if (go) MV.idle = 0; } else if ((MV.idle += dt) > (MV.ran ? .4 : 5)) MV.run = 0; if (!MV.run) MV.ran = false; else if (go) MV.ran = true;   // stopping ends a run; asked for while standing, it waits for the first step
+  if (go && action) act(null); if (DRIVE.now) { DRIVE.now.move(dt, INP); Object.assign(MV, { mode: "ground", vx: Math.sin(rotY) * speed, vz: Math.cos(rotY) * speed, rail: null, climb: 0, bank: 0, lift: 0, dashT: 0, skid: 0, flip: 0, roll: 0, want: 0, low: false, spWas: NaN }); refuel(dt * .75); return around(); }
   if (go) { const c = Math.cos(facing()), s = Math.sin(facing()); heading = Math.atan2(x * c + y * s, -x * s + y * c); }
   // another file moved or launched Emma: go along with it
   if (speed !== MV.spWas) { MV.vx = Math.sin(rotY) * speed; MV.vz = Math.cos(rotY) * speed; if (!speed) MV.sprint = MV.dashT = 0; } if (flying !== aloft() || (flying && vy !== MV.vyWas)) { if (flying) { setMode("air"); MV.rail = null; MV.launched = vy > 0; MV.dbl = false; airborne(); } else { MV.rail = null; setMode("ground"); vy = 0; } } if (riding && !["ground", "air", "swim"].includes(MV.mode)) { MV.rail = null; setMode(aloft() ? "air" : "ground"); }
-  const straight = go && Math.abs(turnTo(rotY, heading)) < .5 && push > .55; if (straight && speed > 4) MV.sprint = Math.min(1, MV.sprint + dt * (INP.run ? 2.2 : .45)); else if (MV.dashT <= 0 && !flying) MV.sprint = Math.max(0, MV.sprint - dt * (go ? 1.2 : 4));
-  const n = Math.max(1, Math.round(dt * 120)), h = dt / n; for (let i = 0; i < n; i++) { if (MV.want > 0) { MV.want -= h; tryJump(); } for (const k of ["late", "dashOff", "off", "slam"]) if (MV[k] > 0) MV[k] -= h; step1(h, p); }
+  if (go && INP.run) MV.sprint = Math.min(1, MV.sprint + dt * 4.5); else if (MV.dashT <= 0 && (!flying || MV.mode === "fly")) MV.sprint = Math.max(0, MV.sprint - dt * (go ? 2.2 : 5));
+  if (TOYS.load > 0 && MV.dashT <= 0 && !flying) { const k = Math.exp(-1.5 * Math.min(4, TOYS.load) * dt); MV.vx *= k; MV.vz *= k; } TOYS.load = 0;   // heavy things push back
+  const n = Math.max(1, Math.round(dt * 120)), h = dt / n; for (let i = 0; i < n; i++) { if (MV.want > 0) { MV.want -= h; tryJump(); } for (const k of ["late", "dashOff", "off", "slam", "nookT"]) if (MV[k] > 0) MV[k] -= h; step1(h, p); }
   // breath comes back on the ground, and over coins
   if (MV.wait > 0) MV.wait -= dt; else if (!flying) refuel(dt * .75); if (flying) for (const c of COINS) if (Math.abs(c[0] - p.x) < 1.3 && Math.abs(c[2] - p.z) < 1.3 && Math.abs(c[1] - p.y - .6) < 1.5) { refuel(dt * 1.6); break; }
   speed = Math.hypot(MV.vx, MV.vz); if (speed < .02) speed = MV.vx = MV.vz = 0; flying = aloft(); swimming = MV.mode === "swim"; MV.spWas = speed; MV.vyWas = vy; rescue(dt, p);
