@@ -52,9 +52,9 @@ BOUNCE.push([-113, 9.6, 8.6]); NAV.push([[56, -7.8], [58, 4]], [[-126.6, 6.4], [
 const UNLOCKS = [
   { n: 1, id: "pal", name: "Your capybara", text: ["Press R to ride. It is fast and it swims.", "Tap Ride. It is fast and it swims."] },
   { n: 3, id: "glide", name: "The glider", text: ["Hold Space in the air to glide.", "Hold Jump in the air to glide."] },
-  { n: 5, id: "magnet", name: "Coin magnet", text: ["Coins fly to you from far away."] },
+  { n: FLYAT, id: "fly", name: "You can fly", text: ["Press Space twice. Hold Space to climb, C to go down.", "Tap Fly, or Jump twice. Hold Up to climb."] },
   { n: 8, id: "jump", name: "Super jump", text: ["Every jump is much higher now."] },
-  { n: 12, id: "fly", name: "You can fly", text: ["Press F any time. Hold Space to climb.", "Tap Fly any time. Hold Up to climb."] },
+  { n: 12, id: "magnet", name: "Coin magnet", text: ["Coins fly to you from far away."] },
   { n: 15, id: "trail", name: "Trails", text: ["Pick a colour to leave behind you in Goals."] },
   { n: 18, id: "sky", name: "Day and night", text: ["Choose the time of day in Goals."] },
   { n: 21, id: "gold", name: "Golden capybara", text: ["Your friend can shine. Look in Goals."] },
@@ -249,12 +249,13 @@ function card(o) { const c = $("prize"); clearTimeout(card.t); if (!o) { c.class
 function nextCard(dt) { if (!cards.length || quest.on || dance.on) return; card.wait = card.open && card.now.medal < 5 ? (card.wait || 0) + dt : card.open ? 0 : 9; if (card.wait > 2.1 || !card.open) { card.wait = 0; card(cards.shift()); } }
 
 // ---------- one-line hints, each shown once when it helps ----------
-const HINTS = { go: ["Move with WASD or the arrow keys", "Slide your left thumb to run"], jump: ["Space to jump, once more in the air", "Tap Jump, then tap it again in the air"], run: ["Hold Shift to sprint", "Push the stick all the way to sprint"], glide: ["Hold Space in the air to glide", "Hold Jump in the air to glide"], fly: ["Hold Space to climb, C to dive", "Hold Up to climb, Dive to swoop"], ring: ["Stop in a ring to play", "Stop in a ring to play"], ride: ["R to ride your capybara", "Tap Ride: your capybara is fast"], again: ["Z to try again, Escape to leave"] };
-const FOLLOWED = { go: () => walked > 2.5, jump: () => MV.dbl, run: () => speed > 8, glide: () => MV.mode === "glide", ring: () => !!quest.on, ride: () => riding };
+const HINTS = { go: ["Move with WASD or the arrow keys", "Slide your left thumb to walk"], jump: ["Space to jump, once more in the air", "Tap Jump, then tap it again in the air"], run: ["Hold Shift to run", "Tap Run, or touch the stick twice"], glide: ["Hold Space in the air to glide", "Hold Jump in the air to glide"], fly: ["Hold Space to climb, C to go down", "Hold Up to climb, Down to sink"], ring: ["Stop in a ring to play", "Stop in a ring to play"], ride: ["R to ride your capybara", "Tap Ride: your capybara is fast"], again: ["Z to try again, Escape to leave"] };
+const FOLLOWED = { go: () => walked > 2.5, jump: () => MV.dbl, run: () => INP.run && speed > 6, glide: () => MV.mode === "glide", ring: () => !!quest.on, ride: () => riding };
 function hint(id, force) { if (!force && (SAVE.told.includes(id) || quest.age < quest.hush)) return; quest.hush = quest.age + 3.5;   // one at a time, long enough to read
   if (!SAVE.told.includes(id)) SAVE.told.push(id); say2(perInput(HINTS[id])); hint.now = id; hint.t = 9; }
-function hints(dt) { const p = RIG.position; quest.age += dt; const foot = !DRIVE.now; hint.t = (hint.t || 0) - dt; if (hint.now && FOLLOWED[hint.now] && FOLLOWED[hint.now]()) { hint.now = null; hush(); }
-  if ((hint.t > 0 && walked > 2.5) || card.open || cards.length || $("say2").classList.contains("on")) return; if (foot && quest.age > 1.4 && walked < 2) hint("go");   // one at a time, and never over a card if (foot && walked > 4 && !SAVE.told.includes("jump") && !quest.on && p.z < 18) hint("jump"); if (foot && walked > 60 && speed > 2 && speed < 8 && !flying && !riding) hint("run"); if (foot && quest.near && !quest.on && stars() && Math.hypot(quest.near.at[0] - p.x, quest.near.at[1] - p.z) < 9) hint("ring");
+function hints(dt) { const p = RIG.position; quest.age += dt; const foot = !DRIVE.now; hint.t = (hint.t || 0) - dt; if (hint.now && FOLLOWED[hint.now] && FOLLOWED[hint.now]()) { hint.now = null; hint.t = 0; hush(); }
+  if ((hint.t > 0 && walked > 2.5) || card.open || cards.length || $("say2").classList.contains("on")) return; if (foot && quest.age > 1.4 && walked < 2) hint("go");   // one at a time, and never over a card
+  if (foot && walked > 5 && speed > 2 && !INP.run && !flying && !riding) hint("run"); if (foot && walked > 4 && !SAVE.told.includes("jump") && (SAVE.told.includes("run") || INP.run) && !quest.on && p.z < 18) hint("jump"); if (foot && quest.near && !quest.on && stars() && Math.hypot(quest.near.at[0] - p.x, quest.near.at[1] - p.z) < 9) hint("ring");
   if (foot && SAVE.friend && !quest.on && walked > 160 && SAVE.ride < 1 && !flying && !(quest.rocket > 0) && !(quest.adrift > 0)) hint("ride"); if (quest.on && race.t > 6 && !thumbs) hint("again"); }
 
 // ---------- every frame ----------
