@@ -1,18 +1,22 @@
 // Emma's world: walking, camera, light, everything that moves, and the few buttons on top. Needs engine.js and places.js.
 "use strict";
 const $ = id => document.getElementById(id);
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let calm = OPT.still;                                 // less motion: from the settings, which start from what the device asks for
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 // ---------- picture ----------
 const canvas = $("stage"); let gl;
 try { gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); }
-catch (e) { worldFail("This browser can't show 3D graphics, so the world can't open here."); throw e; }
+catch (e) { worldFail("This browser can't show 3D graphics, so the world can't open here. The website works without it."); throw e; }
+const oops = text => { const o = $("oops"); o.hidden = !text; o.firstElementChild.textContent = text; };
+canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); gl.lost = true; if (typeof store === "object") store.save(); gl.lostT = setTimeout(() => oops("The picture was cleared to save memory. Your progress is safe."), 1200); });
+canvas.addEventListener("webglcontextrestored", () => { gl.lost = false; clearTimeout(gl.lostT); oops(""); });
 gl.outputEncoding = THREE.sRGBEncoding; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false;
 { // soft shadows for half the price: only at the edge of a shadow are all sixteen looks needed. A radius of 0 means no shadows, without building the shaders again
   const C = THREE.ShaderChunk, k = "shadowmap_pars_fragment", i = C[k].indexOf("shadow = (", C[k].indexOf("TYPE_PCF_SOFT )")), at = (x, y) => `texture2DCompare(shadowMap, uv + texelSize * vec2(${x}., ${y}.), shadowCoord.z)`;
   C[k] = (C[k].slice(0, i) + `float few = ${[[0, 0], [1, 0], [0, 1], [1, 1], [-1, -1], [2, -1], [-1, 2], [2, 2]].map(q => at(...q)).join(" + ")}; if (few < .5) return 0.; if (few > 7.5) return 1.;\n` + C[k].slice(i)).replace("float shadow = 1.0;", "float shadow = 1.0; if (shadowRadius == 0.) return shadow;");
+  C.fog_fragment = C.fog_fragment.replace("smoothstep( fogNear, fogFar, vFogDepth )", "smoothstep(fogNear, fogFar, vFogDepth) * .74");   // haze never hides a thing completely: beyond the last chunk the far view goes on in the same tint
 }
 const cam = new THREE.PerspectiveCamera(46, 1, .1, 420), hemi = new THREE.HemisphereLight(0xffffff, 0x888866, 1), key = new THREE.DirectionalLight(0xffffff, 2), fill = new THREE.DirectionalLight(0xffffff, .5);
 key.castShadow = true; key.shadow.bias = -.0006; key.shadow.normalBias = .02; key.shadow.radius = 2.5; scene.add(hemi, key, key.target, fill); scene.fog = new THREE.Fog(0xffffff, 40, 100); scene.matrixAutoUpdate = false;   // the scene never moves, so what stands still in it needs no sums
@@ -20,7 +24,7 @@ const RIG = new THREE.Group(); RIG.add(EMMA.root); scene.add(RIG);
 
 // quality: starts at a level that suits the device and steps down by itself when frames take too long
 const LEVELS = [{ px: 2, near: 46, far: 150, map: 2048, half: 20 }, { px: 1.5, near: 38, far: 118, map: 1536, half: 16 }, { px: 1.25, near: 34, far: 104, map: 1024, half: 13 }, { px: 1.05, near: 30, far: 90, map: 1024, half: 11 }, { px: .9, near: 26, far: 78, map: 768, half: 9 }, { px: .75, near: 24, far: 66, map: 0, half: 9 }];
-let level = LOW ? 1 : 0;
+const HOME = LOW ? 1 : 0; let level = chosenLevel();
 function setLevel(n) {
   level = clamp(n, 0, LEVELS.length - 1); const L = LEVELS[level]; RN = L.near; RF = L.far; scene.fog.near = RF * .42; scene.fog.far = RF * .96; MAT_SIGN.uniforms.fogNear.value = scene.fog.near; MAT_SIGN.uniforms.fogFar.value = sea.material.uniforms.fogFar.value = scene.fog.far;
   key.shadow.radius = L.map ? 2.5 : 0; if (L.map) { key.shadow.mapSize.set(L.map, L.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } Object.assign(key.shadow.camera, { left: -L.half, right: L.half, top: L.half, bottom: -L.half, near: 1, far: 70 }); key.shadow.camera.updateProjectionMatrix(); } resize();
@@ -31,27 +35,47 @@ function resize() {
   cam.fov = cam.aspect > 1.9 ? 42 : cam.aspect < .7 ? 52 : 46; cam.updateProjectionMatrix();   // sideways phones are very wide: a tighter lens keeps Emma big and draws less
 }
 if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas); else addEventListener("resize", resize);
-const pace = { sum: 0, n: 0, rest: 0, slow: 0, good: 0, top: 0, fine: 21, first: 0, from: 0 };
+const pace = { sum: 0, n: 0, rest: 0, slow: 0, good: 0, top: 0, fine: 21, probe: 0, asked: false };
 function governor(ms) {                              // judges once a second; one long frame alone counts little
-  if (ms > 250 || pace.rest-- > 0) return; pace.sum += Math.min(ms, 60); pace.n++; if (pace.sum < 1000) return; const avg = pace.avg = pace.sum / pace.n; pace.sum = pace.n = 0; pace.slow = avg > pace.fine ? pace.slow + (avg > 28 ? 2 : 1) : 0; pace.good = avg < 17.8 ? pace.good + 1 : 0; if (pace.good) { pace.first = 0; pace.fine = 21; }
-  const go = n => { pace.slow = pace.good = 0; pace.rest = 12; setLevel(n); };
+  if (OPT.quality !== "auto" || ms > 250 || pace.rest-- > 0) return; pace.sum += Math.min(ms, 60); pace.n++; if (pace.sum < 1000) return; const avg = pace.avg = pace.sum / pace.n; pace.sum = pace.n = 0; pace.slow = avg > pace.fine ? pace.slow + (avg > 28 ? 2 : 1) : 0; pace.good = avg < 17.8 ? pace.good + 1 : 0;
+  const go = n => { pace.slow = pace.good = 0; pace.rest = 12; setLevel(n); try { localStorage.setItem("emma-level", level); } catch { /* it learns again next time */ } };
   if (pace.slow >= 2 && level < LEVELS.length - 1) {
-    if (pace.tried) pace.top = level + 1; pace.tried = false; if (!pace.first) { pace.first = avg; pace.from = level; }
-    if (level >= pace.from + 3 && avg > pace.first * .92) { pace.fine = pace.first * 1.15; pace.first = 0; go(pace.from + 1); }   // three steps changed nothing, so it's the screen that is slow (a phone saving power): keep the better picture
-    else go(level + 1);
-  } else if (pace.good > 25 && level > Math.max(pace.top, LOW ? 1 : 0)) { pace.tried = true; go(level - 1); }   // steady for half a minute: try one step nicer again
+    if (!pace.asked && avg > 28 && avg < 38) { pace.asked = true; pace.slow = 0; pace.probe = 5; return; }   // a phone saving power shows 30 pictures a second, however light they are: look first, then judge
+    if (pace.tried) pace.top = level + 1; pace.tried = false; go(level + (avg > 30 ? 2 : 1));
+  } else if (pace.good > 25 && level > Math.max(pace.top, HOME)) { pace.tried = true; go(level - 1); }   // steady for half a minute: try one step nicer again
 }
+function idlePace(times) {                           // how often the screen asks for a picture while nothing is drawn
+  const mid = [...times].sort((a, b) => a - b)[times.length >> 1]; pace.fine = mid > 29 && mid < 40 ? 38 : 21; return pace.fine > 30;
+}
+function chosenLevel() { let l = NaN; try { l = parseInt(localStorage.getItem("emma-level")); } catch { /* none */ } return OPT.quality === "high" ? 0 : OPT.quality === "low" ? 4 : clamp(l >= 0 ? l : HOME, HOME, LEVELS.length - 1); }
 
 // ---------- sky and light: a blend of the places nearby, so walking turns sunrise into noon into night ----------
 const NUM = ["night", "day"], HEX = ["top", "low", "haze", "deep", "shallow", "cloud", "bits"], env = {};
 const flat = e => { const o = {}; for (const k of NUM) o[k] = [e[k]]; for (const k of HEX) o[k] = rgbOf(e[k]); o.hs = rgbOf(e.hemi[0]); o.hg = rgbOf(e.hemi[1]); o.hi = [e.hemi[2]]; o.kc = rgbOf(e.key[0]); o.ki = [e.key[1]]; o.fc = rgbOf(e.fill[0]); o.fi = [e.fill[1]]; o.sun = e.sun; return o; };
-const ENVS = PLACES.map(p => flat(p.env)), OPEN = flat(COUNTRY), lit3 = (c, v) => c.setRGB(v[0] / 255, v[1] / 255, v[2] / 255, THREE.SRGBColorSpace), raw3 = (c, v) => c.setRGB(v[0] / 255, v[1] / 255, v[2] / 255);
+const ENVS = PLACES.map(p => flat(p.env)), OPEN = flat(COUNTRY), PARTY = flat({ top: "#0f1238", low: "#7a3a70", haze: "#3a2a5e", hemi: ["#9a94e8", "#7a5670", .62], key: ["#b0acff", .5], fill: ["#ffb070", .4], sun: [.4, .6, .5], night: 1, day: .45, deep: "#1a1f55", shallow: "#4a4f8a", cloud: "#8a5a88", bits: "#ffd08a" }), lit3 = (c, v) => c.setRGB(v[0] / 255, v[1] / 255, v[2] / 255, THREE.SRGBColorSpace), raw3 = (c, v) => c.setRGB(v[0] / 255, v[1] / 255, v[2] / 255);
+const lightAt = [1e9, 0];                            // the light follows Emma a second late, so a fast ride or flight never flips the sky
 function light(x, z) {
-  const w = PLACES.map(p => 1 - smooth(2, 30, rectDist(x, z, p))), rest = Math.max(0, 1 - w.reduce((a, b) => a + b, 0)), sum = rest + w.reduce((a, b) => a + b, 0);
-  for (const k in OPEN) { const v = OPEN[k].map(n => n * rest / sum); ENVS.forEach((e, i) => { if (w[i]) e[k].forEach((n, j) => { v[j] += n * w[i] / sum; }); }); env[k] = v; }
+  const L = lightAt, late = Math.hypot(x - L[0], z - L[1]) < 45 ? .06 : 1; x = L[0] += (x - L[0]) * late; z = L[1] += (z - L[1]) * late;
+  const w = PLACES.map(p => 1 - smooth(-16, 32, rectDist(x, z, p))), rest = Math.max(0, 1 - w.reduce((a, b) => a + b, 0)), sum = rest + w.reduce((a, b) => a + b, 0);
+  for (const k in OPEN) { const v = OPEN[k].map(n => n * rest / sum); ENVS.forEach((e, i) => { if (w[i]) e[k].forEach((n, j) => { v[j] += n * w[i] / sum; }); }); const f = (FESTA.night || 0) * w[0]; env[k] = f ? v.map((n, j) => lerp(n, PARTY[k][j], f)) : v; }
   U.uNight.value = env.night[0]; U.uDay.value = env.day[0]; raw3(U.uSkyTop.value, env.top); raw3(U.uSkyLow.value, env.low); raw3(sky.material.uniforms.haze.value, env.haze); raw3(MAT_SIGN.uniforms.fogColor.value, env.haze); raw3(U.uDeep.value, env.deep); raw3(U.uShallow.value, env.shallow); raw3(U.uSunCol.value, env.kc.map(v => v * lerp(1, .8, env.night[0]))); U.uSun.value.set(...env.sun).normalize();
   lit3(scene.fog.color, env.haze); lit3(hemi.color, env.hs); lit3(hemi.groundColor, env.hg); hemi.intensity = env.hi[0]; lit3(key.color, env.kc); key.intensity = env.ki[0]; lit3(fill.color, env.fc); fill.intensity = env.fi[0]; lit3(clouds.material.color, env.cloud); lit3(clouds.material.emissive, env.cloud.map(v => v * .55));
 }
+// the whole island from afar, in one drawing: hills, houses and landmarks as plain shapes. It fades in where the last chunks end
+ON.setup.push(() => {
+  const b = new Builder(), S = 8, nx = Math.ceil(BOUND.w / S), nz = Math.ceil(BOUND.d / S), at = []; b.room((nx + 1) * (nz + 1), nx * nz * 6);
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = BOUND.x0 + i * S, z = BOUND.z0 + j * S, h = groundH(x, z), sand = h < .5; at.push(h); b.v(x, h - .8, z, ...(sand ? [214, 196, 150] : grassAt(x, z))); }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, q = [a, a + nx + 1, a + 1, a + nx + 2]; if (Math.max(...q.map(k => at[k])) < -.6) continue; b.t(q[0], q[1], q[2]); b.t(q[2], q[1], q[3]); }
+  for (const [x, z, ry, y, w, d, h, c] of SKYLINE) b.box(w - .3, h, d - .3, c, x, y, z, { ry, shade: 1 });
+  const red = "#ff4a3a", sail = "#fff3df", glow = 255; b.box(6, 27, 6, red, 147, 1, -11, { tx: .3, tz: .3, glow }); b.box(7, .8, 7, "#ffd23f", 147, 10.2, -11, { glow }); b.box(5, .8, 5, "#ffd23f", 147, 18.6, -11, { glow }); b.cyl(.5, .1, 9, 5, red, 147, 28, -11, { glow });   // glow here means: a landmark, less hidden by the haze
+  b.cyl(1.9, 1.3, 11, 7, sail, -58, groundH(-58, 63), 63, { glow }); b.cyl(2, .2, 3, 7, red, -58, groundH(-58, 63) + 11, 63, { glow }); b.blob(3.4, 3.8, 3.4, "#e8604f", BALLOON.x, BALLOON.top, BALLOON.z, { rough: .02, glow });
+  b.blob(4, 4.6, 4, red, -152, 26, -22.6, { rough: .02, glow }); b.cyl(4.1, 4.1, 1.6, 8, "#ffd23f", -152, 25.6, -22.6, { glow }); b.box(4.4, .5, 4.4, "#c98d4a", -152, 19, -22.6);
+  const far = new THREE.Mesh(b.geometry(), new THREE.ShaderMaterial({ transparent: true, uniforms: { ...U, haze: MAT_SIGN.uniforms.fogColor, fogFar: MAT_SIGN.uniforms.fogFar }, extensions: { derivatives: true },
+    vertexShader: `attribute vec4 col; varying vec3 vC, vW; varying float vS; void main(){ vC = col.rgb; vS = col.a; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `uniform vec3 haze, uSun; uniform float fogFar, uDay, uNight; varying vec3 vC, vW; varying float vS; void main(){ float d = distance(vW, cameraPosition), a = smoothstep(fogFar * .74, fogFar * .94, d); if (a < .01) discard; vec3 n = normalize(cross(dFdx(vW), dFdy(vW))), c = vC * (.62 + .5 * max(dot(n, uSun), 0.)) * mix(uDay, .8, uNight * .5);
+      vec2 w = vec2(vW.x + vW.z, vW.y) * vec2(.7, .54); c += vec3(1., .72, .4) * uNight * step(abs(n.y), .5) * step(5., vW.y) * step(.45, fract(w.x)) * step(.45, fract(w.y)) * step(.55, fract(sin(dot(floor(w), vec2(12.9, 78.2))) * 437.5));
+      gl_FragColor = vec4(mix(c, haze, .68 - .22 * vS + .12 * smoothstep(fogFar, 320., d)), a); }` })); far.frustumCulled = far.matrixAutoUpdate = false; far.renderOrder = -6; scene.add(far);
+});
 const LAMP = { value: new THREE.Color() };           // the lamps around Emma, as one colour
 function lampAt(x, y, z, out) { const c = cellAt(x, z); let r = 0, g = 0, b = 0; if (c) for (const l of c.lamps) { const d = (x - l.x) ** 2 + (y - l.y) ** 2 + (z - l.z) ** 2, R = l.r * l.r; if (d < R) { const f = (1 - d / R) ** 2 / 255; r += l.c[0] * f; g += l.c[1] * f; b += l.c[2] * f; } } out[0] = Math.min(1, r); out[1] = Math.min(1, g); out[2] = Math.min(1, b); return out; }
 function lampLight(m) { const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.uniforms.uLamp = LAMP; s.fragmentShader = "uniform vec3 uLamp;\n" + s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLamp;"); }; const k = m.type + Math.random(); m.customProgramCacheKey = () => k; }
@@ -64,7 +88,7 @@ const MAXP = 48, people = (() => {
   const b = new Builder(), part = [], add = (kind, swing, pivot, arm, fn) => { const n = b.n; fn(); for (let i = n; i < b.n; i++) part.push(kind, swing, pivot, arm); }, W = "#ffffff";
   for (const s of [-1, 1]) { add(2, s, .46, 0, () => b.box(.12, .38, .13, W, s * .075, .08, 0)); add(4, s, .46, 0, () => b.box(.13, .09, .2, W, s * .075, 0, .03)); add(1, -s, .78, 1, () => b.box(.085, .2, .1, W, s * .2, .6, 0)); add(0, -s, .78, 1, () => b.box(.07, .17, .08, W, s * .2, .44, 0)); }
   add(2, 0, 0, 0, () => b.box(.28, .12, .18, W, 0, .43, 0)); add(1, 0, 0, 0, () => b.box(.36, .32, .22, W, 0, .52, 0, { tx: .82, tz: .85 })); add(0, 0, 0, 0, () => { b.box(.09, .08, .09, W, 0, .83, 0); b.blob(.185, .19, .18, W, 0, 1.05, .01, { rough: .02 }); b.box(.05, .05, .05, W, 0, 1.0, .185); });
-  add(3, 0, 0, 0, () => { b.blob(.205, .17, .2, W, 0, 1.13, -.035, { rough: .16 }); b.blob(.19, .2, .11, W, 0, 1.03, -.12, { rough: .16 }); }); for (const s of [-1, 1]) add(4, 0, 0, 0, () => b.box(.028, .045, .02, W, s * .07, 1.04, .175));
+  add(3, 0, 0, 0, () => { b.blob(.205, .17, .2, W, 0, 1.13, -.035, { rough: .16 }); b.blob(.19, .2, .11, W, 0, 1.03, -.12, { rough: .16 }); }); for (const s of [-1, 1]) { add(4, 0, 0, 0, () => b.box(.03, .05, .02, W, s * .07, 1.03, .175)); add(3, 0, 0, 0, () => b.box(.062, .014, .02, W, s * .072, 1.105, .172)); add(0, 0, 0, 0, () => b.box(.05, .03, .014, "#ffb0a0", s * .112, .985, .156)); }
   const g = new THREE.InstancedBufferGeometry().copy(b.geometry()); g.deleteAttribute("lit"); g.setAttribute("part", new THREE.BufferAttribute(Float32Array.from(part), 4));
   const inst = {}; for (const k of ["iSkin", "iShirt", "iPants", "iHair", "iLamp", "iWalk"]) g.setAttribute(k, (inst[k] = new THREE.InstancedBufferAttribute(new Float32Array(MAXP * 3), 3)));
   const m = new THREE.MeshLambertMaterial({ flatShading: true }); m.onBeforeCompile = s => {
@@ -79,25 +103,26 @@ const lin = h => rgbOf(h).map(v => SRGB_LUT[Math.round(v)]), any = (a, r) => lin
 const route = pts => { const L = [0]; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; L.push(L[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); } return L; };
 function along(o, s) { const T = o.len[o.len.length - 1]; s = ((s % T) + T) % T; let i = 0; while (o.len[i + 1] < s) i++; const a = o.pts[i], b = o.pts[(i + 1) % o.pts.length], u = (s - o.len[i]) / (o.len[i + 1] - o.len[i] || 1); return [lerp(a[0], b[0], u), lerp(a[1], b[1], u), Math.atan2(b[0] - a[0], b[1] - a[1])]; }
 function castPeople() {
-  const r = mulberry32(77); WALKERS.forEach((w, i) => { w.look = [any(["#f0c8a0", "#c98d5e", "#8a5a3a", "#e8b48a", "#5f3d28"], r), any(["#e0604f", "#3f8fc4", "#f0b83a", "#5fae6a", "#c96fa8", "#f4efe0", "#7a6fd0", "#2f4f7a"], r), any(["#33415e", "#5a4a3f", "#7a8aa0", "#2f2f38", "#a8835a"], r), any(["#2a1a14", "#5a3520", "#c99a4a", "#1c1c22", "#8a3f24", "#b8b4b0"], r)]; w.v = .75 + r() * .4; w.p = r() * 6; w.go = 0; w.wave = 0; w.side = (r() - .5) * 1.1; w.s = .96 + r() * .16; if (w.pts) { w.len = route(w.pts); w.d = w.from * w.len[w.len.length - 1]; } w.w = i; });
+  const r = mulberry32(77); WALKERS.forEach((w, i) => { const look = [any(["#f0c8a0", "#c98d5e", "#8a5a3a", "#e8b48a", "#5f3d28"], r), any(["#e0604f", "#3f8fc4", "#f0b83a", "#5fae6a", "#c96fa8", "#f4efe0", "#7a6fd0", "#2f4f7a"], r), any(["#33415e", "#5a4a3f", "#7a8aa0", "#2f2f38", "#a8835a"], r), any(["#2a1a14", "#5a3520", "#c99a4a", "#1c1c22", "#8a3f24", "#b8b4b0"], r)], size = r(), F = Object.values(FRIENDS).find(F => F.w === w); w.look = F ? [F.skin, F.shirt, F.pants, F.hair].map(lin) : w.look || look; w.v = .75 + r() * .4; w.p = r() * 6; w.go = 0; w.wave = 0; w.side = (r() - .5) * 1.1; w.s = w.s || (size < .18 && !F && !w.keeper && !w.dance ? .72 + size * .5 : .92 + size * .22); if (w.pts) { w.len = route(w.pts); w.d = w.from * w.len[w.len.length - 1]; } w.w = i; });
 }
 const mtx = new THREE.Matrix4(), quat = new THREE.Quaternion(), UP = V3(0, 1, 0), tmp = V3(0, 0, 0), siz = V3(1, 1, 1), lampC = [0, 0, 0];
 let talker = null, talkT = 0;
 function movePeople(dt, t) {
-  const p = RIG.position, waving = action && action.label === "Wave", I = people.inst, walk = I.iWalk.array; let n = 0, near = null, best = 2.5, fresh = false;
+  const p = RIG.position, waving = action && action.label === "Wave", I = people.inst, walk = I.iWalk.array; let n = 0, near = null, best = 3.2, fresh = false;
+  const show = dance.on || melody.on || song.on || fete.on, cx = cam.position.x - p.x, cz = cam.position.z - p.z;   // nobody walks through the picture during a dance, a song or the festa
   for (const w of WALKERS) {
     if (w.nap > 0) { w.nap -= dt; if (w.pts) w.d += w.v * w.dir * dt; continue; }
     let x, z, ry; if (w.still) [x, z, ry] = w.still; else { [x, z, ry] = along(w, w.d); if (w.dir < 0) ry += Math.PI; x += Math.cos(ry) * w.side; z -= Math.sin(ry) * w.side; }
-    const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d > RF * .55) { w.nap = Math.min(1, (d - RF * .55) / 30); if (w.pts) w.d += w.v * w.dir * dt; continue; } if (n >= MAXP) break;
+    const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d > RF * .55) { w.nap = Math.min(1, (d - RF * .55) / 30); if (w.pts) w.d += w.v * w.dir * dt; continue; } if (show && !w.friend && d < 9 && dx * cx + dz * cz < 0) { w.nap = .3; continue; } if (n >= MAXP) break;
     const ahead = d < 1.5 && Math.abs(turnTo(ry, Math.atan2(dx, dz))) < 1.1, go = !w.still && !ahead && !(talker === w && talkT > 0 && d < 2.2) ? 1 : 0; w.go += (go - w.go) * ease(6, dt); if (w.pts) w.d += w.v * w.dir * w.go * dt; w.p += dt * (w.go * w.v * 8 + (w.wave > .1 ? 5 : 0));
-    if (d < 2.6 && w.go < .5 && !w.keeper) ry = Math.atan2(dx, dz); w.ry = w.ry === undefined ? ry : w.ry + turnTo(w.ry, ry) * ease(7, dt); w.wave += ((waving && d < 7 ? 1 : 0) - w.wave) * ease(6, dt);
-    const y = floorAt(x, z, (w.y ?? groundH(x, z)) + .3); w.y = y; w.x = x; w.z = z; mtx.compose(tmp.set(x, y + (w.up || 0), z), quat.setFromAxisAngle(UP, w.ry), siz.setScalar(w.s)); people.mesh.setMatrixAt(n, mtx);
+    if (d < 2.6 && w.go < .5 && !w.keeper) ry = Math.atan2(dx, dz); w.ry = w.ry === undefined ? ry : w.ry + turnTo(w.ry, ry) * ease(7, dt); w.wave += ((waving && d < 7 || fete.on && fete.step !== "speech" ? 1 : 0) - w.wave) * ease(6, dt);
+    const y = floorAt(x, z, (w.y ?? groundH(x, z)) + .3); w.y = y; w.x = x; w.z = z; mtx.compose(tmp.set(x, y + (w.up || 0) + (fete.on && fete.step !== "speech" && !calm ? Math.abs(Math.sin(t * 6.4 + w.p * .1)) * .09 : 0), z), quat.setFromAxisAngle(UP, w.ry), siz.setScalar(w.s)); people.mesh.setMatrixAt(n, mtx);
     if (people.who[n] !== w) { people.who[n] = w; fresh = true; I.iSkin.array.set(w.look[0], n * 3); I.iShirt.array.set(w.look[1], n * 3); I.iPants.array.set(w.look[2], n * 3); I.iHair.array.set(w.look[3], n * 3); } I.iLamp.array.set(lampAt(x, y + .8, z, lampC), n * 3); walk[n * 3] = w.p; walk[n * 3 + 1] = w.go * .75; walk[n * 3 + 2] = w.wave; n++;
-    if (w.words && d < best && Math.abs(y - p.y) < 1.6) { best = d; near = w; }
+    if ((w.words || w.friend) && d < best && Math.abs(y - p.y) < 1.6) { best = d; near = w; }
   }
   people.mesh.count = n; people.mesh.instanceMatrix.needsUpdate = I.iLamp.needsUpdate = I.iWalk.needsUpdate = true; if (fresh) I.iSkin.needsUpdate = I.iShirt.needsUpdate = I.iPants.needsUpdate = I.iHair.needsUpdate = true;
-  talkT -= dt; if (near && near !== talker && talkT < 1.2 && speed < 3.5 && walked > 4 && !race.on) { talker = near; talkT = 4.2; $("say").textContent = near.words[Math.floor(Math.random() * near.words.length)]; } else if (!near && talkT < -.5) talker = null;
-  const say = $("say"), on = talker && talkT > 0 && Math.hypot(talker.x - p.x, talker.z - p.z) < 4; if (on) { tmp.set(talker.x, talker.y + 1.5, talker.z).project(cam); say.style.transform = `translate(${(tmp.x + 1) / 2 * VW}px, ${(1 - tmp.y) / 2 * VH}px) translate(-50%, -100%)`; } say.classList.toggle("on", !!on && tmp.z < 1);
+  talkT -= dt; if (near && near !== talker && talkT < 1.2 && walked > 4 && !race.on && !TALK.on && !fete.on) { talker = near; talkT = 3.4; $("say").textContent = near.friend ? `${FRIENDS[near.friend].name}: ${QUESTS.callers.has(near.friend) ? "Emma! Got a minute?" : "Oi, Emma!"}` : near.words[(near.said = ((near.said ?? near.w) + 1) % near.words.length)]; } else if (!near && talkT < -.5) talker = null;
+  const say = $("say"), on = talker && talkT > 0 && Math.hypot(talker.x - p.x, talker.z - p.z) < 4; if (on) { tmp.set(talker.x, talker.y + 1.5, talker.z).project(cam); const half = say.offsetWidth / 2 + 12; say.style.transform = `translate(${clamp((tmp.x + 1) / 2 * VW, half, VW - half)}px, ${clamp((1 - tmp.y) / 2 * VH, 110, VH * .56)}px) translate(-50%, -100%)`; } say.classList.toggle("on", !!on && tmp.z < 1);
 }
 
 // ---------- traffic, animals, the ball (the train is in town2.js) ----------
@@ -139,14 +164,38 @@ function arrive(P) {
 const fold = f => { $("place").classList.toggle("folded", f); $("more").setAttribute("aria-expanded", !f); }; $("more").onclick = () => { clearTimeout(arrive.t); fold(!$("place").classList.contains("folded")); };
 function words(dt) { const p = RIG.position, P = PLACES.find(q => rectDist(p.x, p.z, q) < -3); if (P && P !== here) arrive(P); toldT -= dt; if (toldT < 0) $("toast").classList.remove("on"); if ((walked > 5 || (shownT += dt) > 14) && !words.gone) { words.gone = true; $("help").classList.add("gone"); } }
 
-// ---------- the map ----------
-function drawMap() {
-  const c = $("mapPic"), T = U.uSplat.value.image, w = c.width = T.width, h = c.height = T.height, g = c.getContext("2d"), I = g.createImageData(w, h), a = T.data, mix = (p, q, u) => p.map((v, i) => lerp(v, q[i], u));
+// ---------- the map: lies on its side on an upright phone, so it is twice as big there ----------
+const chart = { tall: false, pic: null, el: document.querySelector(".chart"), info: null, stars: [] };
+const onMap = (x, z) => { const u = (x - BOUND.x0) / BOUND.w * 100, v = (z - BOUND.z0) / BOUND.d * 100; return chart.tall ? [100 - v, u] : [u, v]; };
+const putPin = (e, x, z) => { const [l, t] = onMap(x, z); e.style.left = l + "%"; e.style.top = t + "%"; return e; };
+const tag = (name, cls, text) => { const e = document.createElement(name); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const SPOTS = [["Festa", -112, 26], ["Lookout", -152, -16], ["Lighthouse", -58, 66], ["Pier", 71, -50], ["Shrine", 158, 9], ["Neon tower", 150, -32]];
+function paintMap() {                                // the island once, from the picture the ground uses, with every house on it
+  const c = chart.pic = document.createElement("canvas"), T = U.uSplat.value.image, w = c.width = T.width, h = c.height = T.height, g = c.getContext("2d"), I = g.createImageData(w, h), a = T.data, mix = (p, q, u) => p.map((v, i) => lerp(v, q[i], u));
   for (let i = 0; i < w * h; i++) { const d = (a[i * 4 + 1] / 255 - .5) * 40, x = BOUND.x0 + (i % w) / w * BOUND.w, G = grassAt(x, 0); let q = d < -1 ? mix([88, 178, 200], [52, 136, 172], smooth(2, 14, -d)) : d < 1.5 ? [232, 214, 164] : G.map(v => v * 1.12); if (d > -1 && a[i * 4] > 127) q = a[i * 4 + 2] < 60 ? [214, 176, 124] : a[i * 4 + 2] < 190 ? [206, 200, 188] : [92, 84, 120]; I.data.set([q[0], q[1], q[2], 255], i * 4); } g.putImageData(I, 0, 0);
   const X = x => (x - BOUND.x0) / BOUND.w * w, Z = z => (z - BOUND.z0) / BOUND.d * h, seen = new Set(); for (const c of CELLS.values()) for (const s of c.solids) { if (s.r || seen.has(s) || s.w * s.d < 3.5 || !s.cam) continue; seen.add(s); g.save(); g.translate(X(s.x), Z(s.z)); g.rotate(-Math.atan2(s.s, s.c)); g.fillStyle = s.x > 60 ? "#ffcf7a" : s.x < -60 ? "#c4613a" : "#f4f0e6"; g.fillRect(-s.w * w / BOUND.w, -s.d * h / BOUND.d, s.w * 2 * w / BOUND.w, s.d * 2 * h / BOUND.d); g.restore(); }
-  for (const P of PLACES) { const b = document.createElement("button"); b.className = "pin"; b.style.left = (P.x - BOUND.x0) / BOUND.w * 100 + "%"; b.style.top = (P.z - BOUND.z0) / BOUND.d * 100 + "%"; b.textContent = P.name; b.onclick = () => travel(P); $("pins").append(b); }
 }
-function openMap() { if (open() || !ready) return; if (!drawMap.done) { drawMap.done = true; drawMap(); } const p = RIG.position, m = $("me"); m.style.left = (p.x - BOUND.x0) / BOUND.w * 100 + "%"; m.style.top = (p.z - BOUND.z0) / BOUND.d * 100 + "%"; { const g = tracked(), q = g && g.at(p), a = $("aim"); a.hidden = !q; if (q) { a.style.left = (q[0] - BOUND.x0) / BOUND.w * 100 + "%"; a.style.top = (q[1] - BOUND.z0) / BOUND.d * 100 + "%"; } } held.clear(); $("map").showModal(); }
+function drawMap() {
+  if (!chart.pic) { paintMap(); chart.info = tag("div"); chart.info.id = "mapInfo"; chart.info.setAttribute("aria-live", "polite"); chart.el.after(chart.info); }
+  const tall = chart.tall = innerHeight > innerWidth && innerWidth < 700, c = $("mapPic"), p = chart.pic, g = c.getContext("2d"), pins = $("pins"); chart.el.classList.toggle("tall", tall); [c.width, c.height] = tall ? [p.height, p.width] : [p.width, p.height]; if (tall) { g.translate(p.height, 0); g.rotate(Math.PI / 2); } g.drawImage(p, 0, 0); pins.replaceChildren();
+  for (const [name, x, z] of SPOTS) pins.append(putPin(tag("span", "spot", name), x, z));
+  for (const P of PLACES) { const been = typeof seenPlace !== "function" || seenPlace(P.id), b = putPin(tag(been ? "button" : "span", been ? "pin" : "pin new", P.name), P.x, tall ? -62 : -73); if (been) { b.setAttribute("aria-label", "Travel to " + P.name); b.onclick = () => travel(P); } pins.append(b); }
+}
+function starsOnMap() {                              // stars that would touch become one with a number
+  const R = chart.el.getBoundingClientRect(), groups = []; for (const e of chart.stars) e.remove(); chart.stars = [];
+  for (const g of QUESTS.pins ? QUESTS.pins() : []) { const [l, t] = onMap(g.x, g.z), x = l / 100 * R.width, y = t / 100 * R.height, near = groups.find(q => Math.hypot(q.x - x, q.y - y) < 34); if (near) { near.all.push(g); near.now = near.now || g.now; } else groups.push({ x, y, g, now: g.now, all: [g] }); }
+  for (const q of groups) { const b = putPin(tag("button", "mapstar" + (q.now ? " now" : "")), q.g.x, q.g.z); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l3.2 6.9 7.5.9-5.6 5.1 1.5 7.4L12 18.2l-6.6 3.7 1.5-7.4L1.3 9.4l7.5-.9z"/></svg>'; if (q.all.length > 1) b.append(tag("b", "", String(q.all.length))); b.setAttribute("aria-label", q.all.map(g => g.name).join(", ")); b.onclick = () => { for (const e of chart.stars) e.classList.toggle("on", e === b); tellStar(q.all); }; chart.stars.push(b); chart.el.append(b); }
+}
+function tellStar(list) {                            // one star: what to do and the way there; several: choose one
+  const box = chart.info, key = (cls, text) => { const p = tag("p", "", text); p.prepend(tag("i", cls)); return p; }; box.replaceChildren(); $("map").classList.toggle("told", !!list);
+  if (!list) { box.append(key("k-star", "A light to win. Tap it."), key("k-place", "Travel there."), key("k-me", "You.")); return; }
+  if (list.length > 1) { box.append(tag("h3", "", list.length + " lights here")); for (const g of list) { const b = tag("button", "key", g.name); b.onclick = () => tellStar([g]); box.append(b); } return; }
+  const g = list[0], G = GOALS.find(o => o.id === g.id), b = tag("button", "key", "Show the way"); b.onclick = () => { SAVE.track = g.id; store.save(); hud(); $("map").close(); }; box.append(tag("h3", "", g.name), tag("p", "", g.text || G && G.about || ""), b);
+}
+function openMap() {
+  if (open() || !ready) return; const p = RIG.position, a = facing(); drawMap(); putPin($("me"), p.x, p.z).style.setProperty("--turn", (chart.tall ? Math.atan2(-Math.cos(a), -Math.sin(a)) : Math.atan2(Math.sin(a), -Math.cos(a))) + "rad"); held.clear(); tellStar(null); $("map").showModal(); starsOnMap();
+}
+addEventListener("resize", () => { if ($("map").open) { drawMap(); starsOnMap(); } });
 $("mapBtn").onclick = openMap; $("mapClose").onclick = () => $("map").close(); $("map").onclick = e => { if (e.target === $("map")) $("map").close(); };
 const frameDone = () => new Promise(r => requestAnimationFrame(r));
 async function settle(x, z, tick) { let first = 0; for (let i = 0; i < 900; i++) { const left = stream(x, z, 26); first = Math.max(first, left); if (tick) tick(first ? 1 - left / first : 1); if (!left && i > 1) break; await frameDone(); } }

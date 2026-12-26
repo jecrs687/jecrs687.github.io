@@ -74,9 +74,19 @@ function drawPops() {
     o.el.style.visibility = tmp.z < 1 ? "visible" : "hidden"; o.el.style.opacity = u > .7 ? (1 - u) / .3 : 1; o.el.style.transform = `translate(${((tmp.x + 1) / 2 * VW).toFixed(1)}px, ${((1 - tmp.y) / 2 * VH).toFixed(1)}px) translate(-50%, -50%) scale(${s.toFixed(2)})`; }
 }
 
+// ---------- fireworks: a spark climbs with a tail and bursts into a ball of light that hangs and falls ----------
+const rockets = [], NIGHTS = ["#ffd35c", "#ff6f91", "#6fd3ff", "#9dff8a", "#c79bff", "#ff9a4a"];
+function firework(x, y, z, color) { if (rockets.length > 5) return; const p = RIG.position; rockets.push({ x, y, z, c: color || NIGHTS[Math.floor(Math.random() * NIGHTS.length)], t: 0, g: floorAt(x, z, y), id: "sky" + turnN }); SFX.firework(Math.hypot(x - p.x, y - p.y, z - p.z)); }
+function fly1(dt) {
+  for (let i = rockets.length; i--;) {
+    const o = rockets[i], u = (o.t += dt) / .62; if (u < 1) { trail1(o.x + Math.sin(o.t * 21) * .12, lerp(o.g, o.y, 1 - (1 - u) ** 2), o.z, "#ffe9b0", .09, o.id, .45); continue; } rockets.splice(i, 1);
+    const n = calm ? 14 : LOW ? 34 : 56, c = hue(o.c), w = hue("#fffbe8"), v = 7 + Math.random() * 3; for (let k = 0; k < n; k++) { const h = 1 - 2 * (k + .5) / n, r = Math.sqrt(1 - h * h), a = k * 2.4; emit(SPARK, o.x, o.y, o.z, Math.sin(a) * r * v, h * v + 1, Math.cos(a) * r * v, 1.1 + Math.random() * .7, .3, k % 5 ? c : w, 2.6, 1.7); }
+  }
+}
+
 // what the others call; "told" keeps the automatic effects from doubling one that was already asked for in this frame
 let told = -1; const tell1 = f => (x, y, z, a, b) => { if (Math.hypot(x - RIG.position.x, z - RIG.position.z) < 2) told = turnN; f(x, y, z, a, b); };
-const PO = {}; Object.assign(FX, { puff: tell1((x, y, z, o = NONE) => { PO.n = o.n; PO.up = o.up; PO.size = (o.size || .28) * .5; PO.color = o.color || DUST[SND.ground]; puff(x, y, z, PO); }), ring: tell1((x, y, z, c) => shockRing(x, y, z, c)), splash: tell1(splash), spark, leaf, text, shake, kick, slow, trail: (x, y, z, c, w) => trail1(x, y, z, c, w) });
+const PO = {}; Object.assign(FX, { puff: tell1((x, y, z, o = NONE) => { PO.n = o.n; PO.up = o.up; PO.size = (o.size || .28) * .5; PO.color = o.color || DUST[SND.ground]; puff(x, y, z, PO); }), ring: tell1((x, y, z, c) => shockRing(x, y, z, c)), splash: tell1(splash), spark, leaf, text, shake, kick, slow, firework, trail: (x, y, z, c, w) => trail1(x, y, z, c, w) });
 
 // ---------- watching Emma: every step, jump, landing, skid and dash gets its answer ----------
 const DUST = { grass: "#f4f0c4", sand: "#fbeec6", dirt: "#f3d9b0", stone: "#f2efe8", wood: "#f3dfbd", water: "#e9fbff" }, LEAVES = { hills: ["#ffd84a", "#ff8fb0", "#8fbf4a"], city: ["#8fd05a", "#ffb3cf", "#d9e86a"], tokyo: ["#ffb3cf", "#ffd3e2", "#ff8fb8"] }, GLOW = { hills: "#fff0b8", city: "#ffffff", tokyo: "#8fe9ff" };
@@ -89,7 +99,7 @@ function watch(dt, t) {
     if (flying && !was.flying) { was.fall = 0; if (vy > 1 && !quiet) puff(p.x, p.y, p.z, { n: 5, color: col, size: .1 * big, up: .3 }); }
     else if (flying && vy > was.vy + 2.2 && was.air > .06) { if (!quiet) { shockRing(p.x, p.y - .1, p.z, GLOW[here1], .85); puff(p.x, p.y, p.z, { n: 4, color: "#ffffff", size: .09, up: -.6 }); } was.fall = 0; }
     if (flying) was.fall = Math.min(was.fall, vy);
-    if (!flying && was.flying) { const hard = clamp((-was.fall - 7) / 12, 0, 1), at = p.y; if (!quiet) { puff(p.x, at, p.z, { n: 5 + hard * 9, color: col, size: (.1 + hard * .13) * big, up: .35 + hard * .5 }); if (hard > .3) shockRing(p.x, at, p.z, GLOW[here1], 1 + hard * 1.4); } if (hard > .4) { SFX.thud(); shake(.2 + hard * .4); } }
+    if (!flying && was.flying) { const hard = clamp((-was.fall - 7) / 12, 0, 1), at = p.y; if (!quiet) { puff(p.x, at, p.z, { n: 5 + hard * 9, color: col, size: (.1 + hard * .13) * big, up: .35 + hard * .5 }); if (hard > .3) shockRing(p.x, at, p.z, GLOW[here1], 1 + hard * 1.4); } if (hard > .4) { SFX.thud(); shake(.2 + hard * .4); BUZZ(15 + hard * 20); } }
     if (!flying) { const f = Math.floor(phase / Math.PI); if (f !== was.foot && speed > 1.4) { const side = f % 2 ? .1 : -.1, x = p.x + c * side - s * .12, z = p.z - s * side - c * .12, run = smooth(3, 10, speed); if (kind === "water") { splash(x, -.36, z, .35); } else if (run > .1 || kind === "sand") puff(x, p.y, z, { n: 1 + run * 3, color: col, size: (.055 + run * .06) * big, up: .35 }); if (speed > 7 && kind === "grass" && !calm) leaf(x, p.y + .12, z, LEAVES[here1][f % 3 < 0 ? 0 : f % 3], 2); } was.foot = f;
       const bend = Math.abs(turnTo(rotY, heading)); if ((speed > 4 && bend > 1.5) || (was.speed > 5.2 && speed < was.speed - 14 * dt && speed > 2)) { if ((was.turn += dt) > .035) { was.turn = 0; puff(p.x + s * .2, p.y, p.z + c * .2, { n: 2, color: col, size: .1 * big, up: .5 }); } }
       if (speed > was.speed + 2.6 && speed > 7 && !quiet) { puff(p.x - s * .3, p.y, p.z - c * .3, { n: 9, color: col, size: .14 * big, up: .5 }); shockRing(p.x, p.y, p.z, GLOW[here1], 1.1); kick(6); }
@@ -103,13 +113,13 @@ function watch(dt, t) {
   const want = SND.hot || race.on ? 1 : clamp(smooth(4, 12, v), .12, 1); SND.energy += (want - SND.energy) * ease(want > SND.energy ? 1.6 : .28, dt); SND.air += ((was.air > .75 ? 1 : 0) - SND.air) * ease(1.5, dt); was.flying = flying; was.vy = vy; was.speed = speed;
 }
 
-// ---------- light: each place keeps its own, drifts slowly towards evening and back, or shows the one you choose ----------
+// ---------- light: each place keeps its own, or shows the one you choose. The hills and the country drift a little towards evening and back; the city stays at midday and Tokyo at night ----------
 const live = [...ENVS, OPEN], own = e => { const o = {}; for (const k in e) o[k] = [...e[k]]; return o; }, BASE = live.map(own), CYCLE = 420; for (const e of live) Object.assign(e, own(e));   // own copies: rgbOf hands out one shared array per colour
 const MOODS = { morning: flat(PLACES[0].env), noon: flat(COUNTRY), sunset: flat({ top: "#5a4a94", low: "#ff9a62", haze: "#ee9a86", hemi: ["#ffd0b8", "#6d5f62", .84], key: ["#ff9d62", 2.05], fill: ["#a99cf0", .55], sun: [-.72, .3, .5], night: .4, day: .86, deep: "#30548c", shallow: "#d99a94", cloud: "#ffab8f", bits: "#ffd08a" }), night: flat({ top: "#0b1236", low: "#2c3f7a", haze: "#25305e", hemi: ["#93a6e2", "#3f4a5a", .8], key: ["#b4c6ff", .9], fill: ["#7f9cff", .3], sun: [.4, .7, -.5], night: 1, day: .45, deep: "#0a1a44", shallow: "#28507a", cloud: "#46507e", bits: "#fff0a0" }) };
 const SKY = { now: "auto", names: ["auto", ...Object.keys(MOODS)], set(name) { if (SKY.names.includes(name)) { SKY.now = name; skyT = 0; } return SKY.now; } }; let skyT = 0, dayT = 0;
 function shadeSky(dt) {
-  dayT += dt; if ((skyT -= dt) > 0) return; skyT = .1; const evening = SKY.now === "auto" ? .5 * (.5 - .5 * Math.cos(dayT / CYCLE * TAU)) ** 1.5 : 1, M = MOODS[SKY.now === "auto" ? "sunset" : SKY.now], k = ready ? .09 : 1;
-  for (let i = 0; i < live.length; i++) { const w = SKY.now === "auto" && BASE[i].night[0] > .5 ? 0 : evening; for (const q in live[i]) { const a = live[i][q], b = BASE[i][q], m = M[q]; for (let j = 0; j < a.length; j++) a[j] += (b[j] + (m[j] - b[j]) * w - a[j]) * k; } }
+  dayT += dt; if ((skyT -= dt) > 0) return; skyT = .1; const evening = SKY.now === "auto" ? .25 * (.5 - .5 * Math.cos(dayT / CYCLE * TAU)) ** 1.5 : 1, M = MOODS[SKY.now === "auto" ? "sunset" : SKY.now], k = ready ? .09 : 1;
+  for (let i = 0; i < live.length; i++) { const w = SKY.now === "auto" && PLACES[i] && PLACES[i].id !== "hills" ? 0 : evening; for (const q in live[i]) { const a = live[i][q], b = BASE[i][q], m = M[q]; for (let j = 0; j < a.length; j++) a[j] += (b[j] + (m[j] - b[j]) * w - a[j]) * k; } }
 }
 
 // ---------- weather: petals over Tokyo, a rainbow by day, a shooting star by night, clouds and glare up high ----------
@@ -151,15 +161,16 @@ const LIFE = {
     if (life.joy > 0) { const u = 1 - life.joy, a = smooth(0, .12, u) * smooth(1, .8, u); life.joy = Math.max(0, life.joy - dt); for (const k of ["L", "R"]) { const s = k === "L" ? -1 : 1; mixArm(P.arms[k], { sx: -.15, sz: s * 2.45, ex: -.3, ez: s * .3 * Math.sin(t * 16), hy: s * 1.4, curl: 0, thumb: .3 }, a); } if (free) { P.eyes = a > .5 ? "happy" : P.eyes; P.smile = 1; P.headX -= .1 * a; } if (!calm && free && !flying && !riding) { const h = Math.abs(Math.sin(u * TAU)); P.y += h * .2 * a; for (const k of ["L", "R"]) { P.legs[k].hx -= h * .5 * a; P.legs[k].kx += h * 1.1 * a; } } }
   },
 };
-for (const k of ["done", "star", "unlock"]) { const f = SFX[k]; SFX[k] = () => { f(); CHEER(); }; }
+for (const k of ["done", "star", "unlock", "win"]) { const f = SFX[k]; SFX[k] = (...a) => { f(...a); CHEER(); }; }
 addEventListener("click", e => { if (e.target.closest("button, a.key") && !e.target.closest(".pad, .feet, #danceStop")) SFX.tick(); });
+let dashed = 0;
 
 // ---------- every frame ----------
 let lastT = 0;
 ON.setup.push(() => { ACTS.push(LIFE); });
 ON.put.push(() => { was.x = 1e6; rib.end = dots.end = 0; fast = 0; });
 ON.step.push((dt, t) => {
-  const real = clamp(t - lastT, 0, .1); lastT = t; now += dt; life.d = dt; if (slowT > 0) { slowT -= real; fxTime = .3; } else if (fxTime < 1) fxTime = Math.min(1, fxTime + real * 4.5); watch(dt, t); shadeSky(real); weather(dt, t); ambience(real);
+  const real = clamp(t - lastT, 0, .1); lastT = t; now += dt; life.d = dt; if (slowT > 0) { slowT -= real; fxTime = .3; } else if (fxTime < 1) fxTime = Math.min(1, fxTime + real * 4.5); watch(dt, t); shadeSky(real); fly1(dt); if (MV.dashT > dashed) BUZZ(10); dashed = MV.dashT; weather(dt, t); ambience(real);
 });
 ON.draw.push((dt, t) => {
   FOGGY.uNow.value = now; dots.m.visible = now < dots.end; if (dots.hi >= 0) { dots.buf.updateRange.offset = dots.lo * 16; dots.buf.updateRange.count = (dots.hi - dots.lo + 1) * 16; dots.buf.needsUpdate = true; dots.lo = MAXN; dots.hi = -1; }

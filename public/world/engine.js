@@ -9,12 +9,16 @@ const segDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = 
 const rectDist = (x, z, r) => { const dx = Math.abs(x - r.x) - r.w, dz = Math.abs(z - r.z) - r.d; return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0); };
 
 // ---------- terrain: described in places.js by LAND (island outline), HILLS, FLATS and PATHS ----------
-const LAND = [], HILLS = [], FLATS = [], PATHS = [];
+const LAND = [], HILLS = [], FLATS = [], PATHS = [], SKYLINE = [];   // SKYLINE: [x, z, turn, foot, width, depth, height, colour] of every house, drawn from afar too
 function landDist(x, z) {                          // metres inside the coast; negative at sea
   let s = 0; for (const c of LAND) s += Math.exp((c.r - segDist(x, z, c.a, c.b || [c.a[0] + .01, c.a[1]])) / 9);
   return Math.log(s + 1e-9) * 9 + 3.2 * noise(x * .06, z * .06) + 1.2 * noise(x * .17 + 9, z * .17);
 }
-function pathDist(x, z) { let d = 99, paved = 0; for (const p of PATHS) for (let i = 1; i < p.pts.length; i++) { const e = segDist(x, z, p.pts[i - 1], p.pts[i]) - p.w; if (e < d) { d = e; paved = p.paved || 0; } } return [d, paved]; }
+const ringsOf = p => p.pts.slice(1).map((b, i) => { const a = p.pts[i]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + p.w, a, b]; });   // a circle round every piece of a path
+function pathDist(x, z) {                              // pieces whose circle is farther than the best so far are skipped
+  let d = 99, paved = 0; for (const p of PATHS) for (const [cx, cz, r, a, b] of p.rings || (p.rings = ringsOf(p))) { const q = d + r; if (q <= 0 || (x - cx) ** 2 + (z - cz) ** 2 >= q * q) continue; const e = segDist(x, z, a, b) - p.w; if (e < d) { d = e; paved = p.paved || 0; } }
+  return [d, paved];
+}
 function rawHeight(x, z) {
   const d = landDist(x, z); let h = lerp(-3.4, 1, smooth(-12, 8, d)), wild = smooth(6, 24, d);
   h += wild * (.55 * noise(x * .055 + 3, z * .055) + .2 * noise(x * .16, z * .16));
@@ -48,6 +52,7 @@ const W3D = {
     const e = PACK.head[name]; if (!e) { console.warn("world: no model", name); return; }
     y = (y ?? groundH(x, z)) + dy; const w = (e.max[0] - e.min[0]) * s, h = (e.max[1] - e.min[1]) * s, d = (e.max[2] - e.min[2]) * s, big = h > 1.7 || Math.max(w, d) > 2.6; if (!MODELS[name]) KITS.set(name, big);
     this.put(x, z, M => M.model(model(name), 0, 0, 0, 0, s), big ? M => M.model(coarse(name), 0, 0, 0, 0, s) : null, { y, ry });
+    const top = LEAVES[name]; if (top) for (let k = 0; k < top.length; k += 2) CROWNS.add(x, y + e.max[1] * s * top[k], z, top[k + 1] * s);
     if (!solid || SOFT.test(name)) return;
     if (THIN.test(name)) this.round(x, z, .28 * Math.min(s, 1.2), h, y);
     else if (Math.max(w, d) > 1.25) { const [cx, cz] = turn((e.min[0] + e.max[0]) / 2 * s, (e.min[2] + e.max[2]) / 2 * s, ry); this.block(x + cx, z + cz, w * .9, d * .9, ry, y - .5, y + (HOLD[name] * s || h), h > 2.4 && Math.min(w, d) > 1.4); }
@@ -55,17 +60,33 @@ const W3D = {
   },
 };
 const SOFT = /^(grass|flowers|rug|rocks_small|fern|reeds|picnic|butterfly|bush|seagull|plant_hanging|string_pole|paper_lantern|cushion|torii|crane|airplane|rock_b)/, THIN = /^(tree|palm|lamp|traffic|sign_post|utility|mailbox|bird|floor_lamp|parasol|bollard|cone|mic)/;
+// where the leaves of a tree are: how far up (of its height) and how wide. The camera keeps out of them
+const LEAVES = { palm_a: [.78, 2.1], palm_b: [.78, 1.9], tree_oak: [.68, 1.7], tree_small: [.75, .9], tree_pine: [.25, 1.2, .52, .9], tree_blossom: [.7, 2], tree_ipe_yellow: [.8, 1.9], tree_ipe_pink: [.72, 1.6] };
 // where the top that holds Emma is well below the tallest part
-const HOLD = { bicycle: .93, scooter: .74, workbench: .92, bench_city: .5, airport_seats: .75, sofa: .5, tv_set: .53, bookshelf_low: .9, checkin_desk: .94, luzzu: .65, sailboat: 1 };
+const HOLD = { bicycle: .93, scooter: .74, workbench: .92, bench_city: .5, airport_seats: .75, sofa: .5, fountain: .5, forklift: .95, tv_set: .53, bookshelf_low: .9, checkin_desk: .94, luzzu: .65, sailboat: 1 };
 const LEAFY = /^(tree|palm|bush|fern|reeds|flowers|grass|butterfly|plant)/;
 
-// ---------- models: unpacked from props.bin the first time a chunk needs them ----------
+// ---------- models: unpacked the first time a chunk needs them ----------
 let PACK = null; const MODELS = {}, COARSE = {}, KITS = new Map();   // KITS: models that are placed somewhere but not unpacked yet, and whether they need a far version
-async function loadPack(url, progress) {
-  const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status);
-  const total = +r.headers.get("content-length") || 3231336; let buf;
-  if (r.body && r.body.getReader) { const rd = r.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; progress(Math.min(1, got / total)); } buf = await new Blob(parts).arrayBuffer(); } else buf = await r.arrayBuffer();
-  const { head, base } = readPack(buf); PACK = { buf, head, base };
+// world.pack holds Emma and only the models used here, zipped about seven times smaller (made by tools/pack-world.py). index.html fetches it
+// before anything else, or the film's bigger files where a browser can't unzip. Gives back Emma's file; the models go to PACK
+async function loadPack(file) {
+  const blob = await file, f = ZIP ? unpackWorld(await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()) : { props: await blob.arrayBuffer() };
+  const { head, base } = readPack(f.props); PACK = { buf: f.props, head, base }; return f.emma;
+}
+function unpackWorld(buf) {                          // tables of different corners back into plain arrays, exactly as Blender wrote them
+  const u8 = new Uint8Array(buf), n0 = new DataView(buf).getUint32(0, true), files = JSON.parse(new TextDecoder().decode(u8.subarray(4, 4 + n0))), out = {}; let at = 4 + n0;
+  for (const { name, head, size, runs } of files) {
+    const h = new TextEncoder().encode(head), base = 4 + h.length, file = new ArrayBuffer(base + size); new DataView(file).setUint32(0, h.length, true); new Uint8Array(file).set(h, 4);
+    for (const [off, n, bytes, step, rows] of runs) {
+      const T = [, Uint8Array, Uint16Array, , Uint32Array][bytes], to = new T(file, base + off, n), corners = n / step, back = step > 1 ? at : -1; if (step > 1) at += corners * 2;
+      const table = new T(rows * step); for (let b = 0; b < bytes; b++) for (let c = 0; c < step; c++) for (let i = 0; i < rows; i++) table[i * step + c] |= u8[at++] << (8 * b);
+      for (let i = step; i < table.length; i++) table[i] += table[i - step];
+      if (back < 0) to.set(table); else for (let i = 0, fresh = 0; i < corners; i++) { const d = u8[back + i] | (u8[back + corners + i] << 8), row = (d ? fresh - d : fresh++) * step; for (let c = 0; c < step; c++) to[i * step + c] = table[row + c]; }
+    }
+    out[name] = file;
+  }
+  return out;
 }
 function model(name) {
   if (MODELS[name]) return MODELS[name];
@@ -73,6 +94,10 @@ function model(name) {
   const lit = e.idx ? typed(PACK.buf, PACK.base, e.idx, Uint16Array) : [], hot = e.gidx ? typed(PACK.buf, PACK.base, e.gidx, Uint16Array) : [], i = new Uint16Array(lit.length + hot.length); i.set(lit); i.set(hot, lit.length);
   for (let k = 0; k < n; k++) { col[k * 4] = c[k * 3]; col[k * 4 + 1] = c[k * 3 + 1]; col[k * 4 + 2] = c[k * 3 + 2]; }
   for (const k of hot) col[k * 4 + 3] = 255;
+  if (/^tree_(blossom|ipe)/.test(name)) for (let t = 0; t < lit.length; t += 3) {   // the plate of blossom under the tree becomes single petals
+    const v = [i[t], i[t + 1], i[t + 2]]; if (col[v[0] * 4] < 200 || v.some(k => p[k * 3 + 1] > .25)) continue; const m = [0, 2].map(a => (p[v[0] * 3 + a] + p[v[1] * 3 + a] + p[v[2] * 3 + a]) / 3), flat = Math.min(...v.map(k => p[k * 3 + 1])) > .02;
+    for (const k of v) for (const a of [0, 1, 2]) p[k * 3 + a] = a === 1 ? .1 : m[a / 2] * 1.5 + (flat ? (p[k * 3 + a] - m[a / 2]) * .32 : 0);
+  }
   if (LEAFY.test(name)) for (let k = 0; k < n; k++) sway[k] = clamp((p[k * 3 + 1] - e.min[1]) / Math.max(1, e.max[1] - e.min[1]), 0, 1) ** 1.6 * 200;
   return (MODELS[name] = { p, col, sway, i });
 }
@@ -169,11 +194,12 @@ class Builder {
 }
 
 // ---------- signs: all lettering is painted once into one shared picture ----------
-const ATLAS = (() => { const c = document.createElement("canvas"); c.width = 2048; c.height = 2048; return { c, x: 0, y: 0, row: 0, g: c.getContext("2d"), tex: null }; })();
+const ATLAS = (() => { const c = document.createElement("canvas"); c.width = 2048; c.height = 2048; return { c, y: 0, rows: [], g: c.getContext("2d"), tex: null }; })();
 function paintSign(w, h, draw, glow = 0) {
-  const A = ATLAS; if (A.x + w > 2048) { A.x = 0; A.y += A.row + 4; A.row = 0; } if (A.y + h > 2048) { console.warn("world: sign sheet is full"); A.y = 0; }
-  const g = A.g; g.save(); g.beginPath(); g.rect(A.x, A.y, w, h); g.clip(); g.translate(A.x, A.y); draw(g, w, h); g.restore();
-  const S = { u0: (A.x + 1) / 2048, v1: 1 - (A.y + 1) / 2048, u1: (A.x + w - 1) / 2048, v0: 1 - (A.y + h - 1) / 2048, glow }; A.x += w + 4; A.row = Math.max(A.row, h); return S;
+  const A = ATLAS; let q = A.rows.find(q => h <= q.h && h > q.h * .7 && q.x + w <= 2048);   // signs of about the same height share a row
+  if (!q) { if (A.y + h > 2048) { console.warn("world: sign sheet is full"); A.y = 0; } A.rows.push(q = { x: 0, y: A.y, h }); A.y += h + 4; }
+  const { x, y } = q, g = A.g; q.x += w + 4; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); draw(g, w, h); g.restore();
+  return { u0: (x + 1) / 2048, v1: 1 - (y + 1) / 2048, u1: (x + w - 1) / 2048, v0: 1 - (y + h - 1) / 2048, glow };
 }
 function sign(text, { w = 256, h = 72, bg = "#20304c", fg = "#fff", size, glow = 0, vertical = false, border = null, sub = null, font = "'Dela Gothic One', 'Hiragino Sans', sans-serif" } = {}) {
   return paintSign(w, h, g => {
@@ -211,7 +237,9 @@ const MAT_GROUND = worldMaterial(function ground(s) {
     vec4 sp = texture2D(uSplat, (vW.xz - uBox.xy) / uBox.zw); vec3 gc = vC.rgb * (.92 + .16 * sn(vW.xz * 1.3));
     float wob = (sn(vW.xz * 2.2) - .5) * .06 * (1. - step(.25, sp.b)); float on = smoothstep(.49, .51, sp.r + wob);
     vec2 tl = abs(fract(vW.xz * .8) - .5); float joint = step(.47, max(tl.x, tl.y));
-    vec3 dirt = vec3(.42, .24, .12) * (.86 + .2 * sn(vW.xz * 1.1) + .08 * sn(vW.xz * 5.)), stone = vec3(.3, .262, .22) * (1. - .2 * joint) * (.93 + .14 * h21(floor(vW.xz * .8))), tar = vec3(.085, .08, .12) * (.86 + .28 * sn(vW.xz * .8));
+    vec3 dirt = vec3(.42, .24, .12) * (.86 + .2 * sn(vW.xz * 1.1) + .08 * sn(vW.xz * 5.)), stone = vec3(.262, .222, .182) * (1. - .22 * joint) * (.9 + .2 * h21(floor(vW.xz * .8))), tar = vec3(.105, .1, .16) * (.86 + .28 * sn(vW.xz * .8));
+    vec2 bl = abs(fract(vW.xz * .125) - .5); stone = mix(stone, vec3(.3, .13, .085) * (.9 + .2 * h21(floor(vW.xz * 1.6))), step(.462, max(bl.x, bl.y)) * step(.49, sp.b)); tar *= 1. - .16 * step(.485, max(bl.x, bl.y));
+    float edge = smoothstep(.5, .52, sp.r) * (1. - smoothstep(.585, .6, sp.r)) * step(.25, sp.b); stone = mix(stone, vec3(.36, .32, .27), edge); tar = mix(tar, vec3(.27, .25, .36), edge);
     gc = mix(gc, sp.b < .25 ? dirt : sp.b < .75 ? stone : tar, on); diffuseColor.rgb *= gc;`);
 });
 const uHole = { value: new THREE.Vector4() };       // where things in front of Emma open up (see world.js)
@@ -219,7 +247,7 @@ const HOLE = d => `if (${d} < uHole.w) { float hd = distance(gl_FragCoord.xy, uH
 const MAT_SIGN = new THREE.ShaderMaterial({
   uniforms: { ...U, uHole, map: { value: null }, fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 2 } },
   vertexShader: `attribute float glow; varying vec2 vU; varying float vG, vD; void main(){ vU = uv; vG = glow; vec4 p = modelViewMatrix * vec4(position, 1.); vD = -p.z; gl_Position = projectionMatrix * p; }`,
-  fragmentShader: `uniform sampler2D map; uniform float uDay, fogNear, fogFar; uniform vec3 fogColor; uniform vec4 uHole; varying vec2 vU; varying float vG, vD; void main(){ ${HOLE("vD")} vec3 c = texture2D(map, vU).rgb * mix(uDay, 1.06, vG); gl_FragColor = vec4(mix(c, fogColor, smoothstep(fogNear, fogFar, vD)), 1.); }`,
+  fragmentShader: `uniform sampler2D map; uniform float uDay, fogNear, fogFar; uniform vec3 fogColor; uniform vec4 uHole; varying vec2 vU; varying float vG, vD; void main(){ ${HOLE("vD")} vec3 c = texture2D(map, vU).rgb * mix(uDay, 1.06, vG); gl_FragColor = vec4(mix(c, fogColor, smoothstep(fogNear, fogFar, vD) * .74), 1.); }`,
 });
 const MAT_HALO = new THREE.ShaderMaterial({
   uniforms: { ...U, map: { value: null }, fogNear: MAT_SIGN.uniforms.fogNear, fogFar: MAT_SIGN.uniforms.fogFar }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -251,12 +279,13 @@ function meshFrom(ox, oz, cast) {
     M.signs.forEach(({ S, q }, k) => { q.forEach((v, i) => { P.set(v, (k * 4 + i) * 3); T.set([i === 1 || i === 2 ? S.u1 : S.u0, i > 1 ? S.v1 : S.v0], (k * 4 + i) * 2); L[k * 4 + i] = S.glow; }); const f = k * 4; I.push(f, f + 1, f + 2, f, f + 2, f + 3); });
     g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.BufferAttribute(T, 2)); g.setAttribute("glow", new THREE.BufferAttribute(L, 1)); g.setIndex(I); g.computeBoundingSphere(); out.push(new THREE.Mesh(g, MAT_SIGN));
   }
-  if (M.halos.length) {
-    const g = new THREE.BufferGeometry(), n = M.halos.length, P = new Float32Array(n * 12), O = new Float32Array(n * 12), C = new Float32Array(n * 16), I = [];
-    M.halos.forEach(([x, y, z, size, c, kk, bill], k) => { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => { const v = k * 4 + i; P.set([x, y, z], v * 3); O.set([a, bill ? b : -b, bill], v * 3); C.set([c[0] / 255 * kk, c[1] / 255 * kk, c[2] / 255 * kk, size / 8], v * 4); }); const f = k * 4; I.push(f, f + 1, f + 2, f, f + 2, f + 3); });
-    g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("off", new THREE.BufferAttribute(O, 3)); g.setAttribute("tint", new THREE.BufferAttribute(C, 4)); g.setIndex(I); g.computeBoundingSphere(); g.boundingSphere.radius += 8; const m = new THREE.Mesh(g, MAT_HALO); m.renderOrder = 5; out.push(m);
-  }
+  if (M.halos.length) { const m = new THREE.Mesh(haloShape(M.halos), MAT_HALO); m.renderOrder = 5; out.push(m); }
   for (const m of out) { m.position.set(ox, 0, oz); m.matrixAutoUpdate = false; m.updateMatrix(); m.updateMatrixWorld(); scene.add(m); } return out;
+}
+function haloShape(halos) {
+  const g = new THREE.BufferGeometry(), n = halos.length, P = new Float32Array(n * 12), O = new Float32Array(n * 12), C = new Float32Array(n * 16), I = [];
+  halos.forEach(([x, y, z, size, c, kk, bill], k) => { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => { const v = k * 4 + i; P.set([x, y, z], v * 3); O.set([a, bill ? b : -b, bill], v * 3); C.set([c[0] / 255 * kk, c[1] / 255 * kk, c[2] / 255 * kk, size / 8], v * 4); }); const f = k * 4; I.push(f, f + 1, f + 2, f, f + 2, f + 3); });
+  g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("off", new THREE.BufferAttribute(O, 3)); g.setAttribute("tint", new THREE.BufferAttribute(C, 4)); g.setIndex(I); g.computeBoundingSphere(); g.boundingSphere.radius += 8; return g;
 }
 function drop(list) { if (list) for (const m of list) { scene.remove(m); m.geometry.dispose(); STATS.deleted++; } return null; }
 // all the ground is one mesh, so it is one draw call: every square has the same corners and takes a numbered place in it
@@ -354,7 +383,7 @@ const SEA_CELL = LOW ? 8 : 6, sea = new THREE.Mesh(new THREE.PlaneGeometry(480, 
   uniforms: { ...U, fogColor: MAT_SIGN.uniforms.fogColor, fogNear: MAT_SIGN.uniforms.fogNear, fogFar: { value: 200 } }, extensions: { derivatives: true },
   vertexShader: `uniform float uTime; varying vec3 vW; varying float vD; void main(){ vec3 p = (modelMatrix * vec4(position, 1.)).xyz; p.y += sin(p.x * .32 + uTime * .9) * .09 + sin(p.z * .41 - uTime * 1.1 + p.x * .13) * .08; vW = p; vec4 m = viewMatrix * vec4(p, 1.); vD = -m.z; gl_Position = projectionMatrix * m; }`,
   fragmentShader: `uniform vec3 uDeep, uShallow, uSkyLow, uSkyTop, uSun, uSunCol, fogColor; uniform float fogNear, fogFar, uTime, uDay; uniform sampler2D uSplat; uniform vec4 uBox; varying vec3 vW; varying float vD;
-  void main(){ vec2 q = (vW.xz - uBox.xy) / uBox.zw; float land = -20.; if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) land = (texture2D(uSplat, q).g - .5) * 40.;
+  void main(){ vec2 q = (vW.xz - uBox.xy) / uBox.zw; vec2 rim = min(q, 1. - q) * uBox.zw; float land = mix(-20., (texture2D(uSplat, clamp(q, 0., 1.)).g - .5) * 40., smoothstep(0., 13., min(rim.x, rim.y)));
   vec3 n = normalize(cross(dFdy(vW), dFdx(vW))); if (n.y < 0.) n = -n; vec3 v = normalize(cameraPosition - vW); float fr = pow(1. - max(dot(n, v), 0.), 3.); vec3 c = mix(uDeep, uShallow, smoothstep(-15., -3., land));
   c = c * (.8 + .5 * max(dot(n, uSun), 0.)); c = mix(c, mix(uSkyLow, uSkyTop, .4), fr * .6); c += uSunCol * pow(max(dot(reflect(-uSun, n), v), 0.), 40.) * .5;
   float w = sin(land * 1.5 + uTime * .9 + sin(vW.x * .3) + sin(vW.z * .27)); c = mix(c, vec3(1.) * (.35 + .65 * uDay), smoothstep(.86, .96, w) * smoothstep(-9., -4.5, land) * .75);

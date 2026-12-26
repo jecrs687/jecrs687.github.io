@@ -105,8 +105,8 @@ function capyPrint() {
     blob(196, 122, 41, 37, 0, "#ffc629"); blob(184, 110, 13, 9, -.5, "#ffe587"); x.beginPath(); x.moveTo(198, 88); x.quadraticCurveTo(222, 58, 248, 74); x.quadraticCurveTo(230, 98, 198, 88); x.fillStyle = "#4e9a3d"; x.fill();
   });
 }
-async function loadEmma(E) {
-  const buf = await fetchBin("/film/emma.bin?v=3");
+async function loadEmma(E, file) {                    // file: emma.bin when it is already here, or a promise of it
+  const buf = (await file) || await fetchBin("/film/emma.bin?v=3");
   const { head: H, base } = readPack(buf), B = {}, skel = new THREE.Group();
   for (const b of H.bones) B[b.name] = new THREE.Bone();
   skel.add(B.body);

@@ -1,6 +1,8 @@
 # Emma's world
 
-The home page (`/`) is an island visitors walk around. It is built with plain scripts and Three.js r149, with no build step.
+The home page (`/`) is an island visitors walk around. It is built with plain scripts and Three.js r149 (kept in `public/world/lib`, with the two fonts), with no build step.
+
+**The story.** Tonight is Emma's festa and the wind blew every light away. Each of the 24 lights (stars) lights one more part of the festa in the village. From 14 lights Bia can start it: that is the ending, and the game goes on afterwards. All 24 give a bigger one.
 
 | File | What it holds |
 | --- | --- |
@@ -10,15 +12,17 @@ The home page (`/`) is an island visitors walk around. It is built with plain sc
 | `public/world/kit.js` | The shared names the scripts use to talk to each other: hooks, buttons, skills, breath, rails, wind |
 | `public/world/world.js` | Light, moving things, map, quality steps |
 | `public/world/move.js` | Input, the buttons under the right thumb, all of Emma's moves, poses and the camera |
-| `public/world/start.js` | The frame loop and the opening |
+| `public/world/start.js` | The frame loop, the pause screen and the settings (`OPT`) |
 | `public/world/hills2.js` | Waterfall, treehouses, pier, beach, fort, balloon, islets, animals and the people of the hills |
 | `public/world/toys.js` | Things to push, topple, kick and throw, with their physics |
 | `public/world/rides.js` | Skateboard, scooters, karts, jet skis, paper plane and the ramps |
 | `public/world/juice.js`, `sound.js` | Dust, trails, shake, weather, Emma's reactions; every sound and the music |
 | `public/world/town2.js` | City roofs, crane, park, market, Tokyo roofs, neon tower, garden, the train and everything that moves there |
-| `public/world/game.js` | Capybara friend, first goals, arrows, football, dance, deliveries, photos, saved progress |
-| `public/world/quests.js` | The reason to play: coins, stars, challenges, rivals, combos, unlocks, hints and the goals screen |
-| `public/film/emma.js`, `props.bin`, `emma.bin` | Emma, the poses and the prop models, shared with the film |
+| `public/world/game.js` | The named people (`FRIENDS`), what they ask and what Emma says (`LIGHTS`), capybara, arrows, football, dance, deliveries, photos, saved progress |
+| `public/world/quests.js` | The reason to play: coins, lights, challenges, rivals, combos, unlocks, hints, the guide and the goals screen |
+| `public/world/festa.js` | Talking (`TALK`), the opening, Nico's stall, the two music games and the ending |
+| `public/world/world.pack` | Emma and only the models the island uses, zipped. Made by `python3 tools/pack-world.py` |
+| `public/film/emma.js`, `props.bin`, `emma.bin` | Emma, the poses and the prop models, shared with the film. The island reads its copies from `world.pack` |
 
 ## How loading and deleting works
 
@@ -47,23 +51,28 @@ Lamps are baked into the corners of nearby meshes when a chunk is built and fade
 - `move()` splits each frame into steps of about 1/120 s, so jumps and speeds are the same on slow and fast screens. `MV.mode` says what Emma is doing: ground, slide, air, glide, fly, pound, rail, zip or swim.
 - Speeds in metres a second: walk 5, run 9.4, dash 15, fly 8.5 or 15 (fast), dive 24. They are at the top of the movement part of `move.js`.
 - Running is a switch, `MV.run`: the Run button, two quick touches of the stick, or a direction key twice; Shift runs while held. It ends when Emma stops. While she runs the same button dashes.
-- Flying opens at `FLYAT` stars (`kit.js`). Then Jump twice, or the Fly button, takes off; until then the button shows how many stars it needs.
+- Flying opens at `FLYAT` stars (`kit.js`). Then Jump twice, or the Fly button, takes off; until then there is no Fly button.
 - Turning bends the speed instead of losing it, and Emma runs along walls. In a corner between two walls (`MV.nook`) she stops. Toys she pushes slow her down by their weight (`TOYS.load`).
 - The page never zooms: `touch-action: none` everywhere except lists, and `move.js` stops the double-tap and pinch gestures. Two fingers still move the camera closer when Emma stands still. A jump is 1.3 m high, a double jump 2.5 m.
 - The top of every solid (`W3D.block`, wide `W3D.round`) and every room holds Emma, so give solids the height that is drawn. Ledges up to 0.97 m above the feet are climbed when she jumps at them.
 - Another script can set `speed`, `vy` and `flying`; the next step goes along with it. Upward launches rise `vy * vy / 19.6` metres.
 - `RAILS` are drawn and ridden by `move.js`: "rail" points are where the feet go, "zip" points where the wire hangs. `WINDS` lift her while she glides or flies.
-- Extra buttons: `PAD.add({ id, text, key, when, down, up, icon, rank })`. On phones they take a free place in the arc around Jump, lowest rank first; Run, Slide, Do and Fly have fixed places.
+- Buttons: `PAD.add({ id, text, key, when, down, up, icon, rank })`. On phones every button has a fixed place and there are never more than five. `act` puts one on the action button. In a crowd the action button picks the person the guide names; from a scooter or the capybara it talks without getting off first.
+- The camera (end of `move.js`) looks for a free place around Emma ten times a second. `CROWNS` holds the leafy tops it should not enter.
 - `ENERGY` pays for dashes and flying. It refills on the ground, in wind and over coins.
 - Stuck inside something or below the ground for 0.7 s: back to the last good spot.
 - `/#fly` opens the world with flying unlocked.
 
 ## The game
 
-- `GOALS` lists the 30 stars: when each is earned and where its arrow points. `game.js` holds the errands, `quests.js` adds the challenges and the stars that hang in the air. Anything in the list shows up in the goals screen, the guide and the map.
+- `GOALS` lists the 24 lights: when each is earned and where its arrow points. `LIGHTS` (`game.js`) gives each one the friend who asks for it, the words, and `truth`, a sentence from Emma. **Only use sentences that are already on the website or in the film**: they are about a real person.
+- Everything the player does is asked for first by a friend (`askFor`), then guided (`plan`, `aim`, `trip`) along the paths. The guide keeps one light in mind and lets go of it after a loss.
+- One message at a time: `later()` queues a card, and cards wait until a challenge or a talk is over.
 - `PAR` and `TOP`, at the top of `quests.js`, hold every medal time and count and the speeds they are worked out from. Change the numbers there when Emma's speed changes.
-- `TRIALS` lists the challenges. Each has a start ring (`at`: x, z, facing) and a `kind`; `KINDS` holds the rules of each kind. Stepping into the ring starts it. Z or Retry starts again, Escape or Leave stops it.
-- `UNLOCKS` says what opens at how many stars. The glider opens at 3 and flying at 12, through `SKILL`.
+- `TRIALS` lists the challenges. Each has a start ring (`at`: x, z, facing) and a `kind`; `KINDS` holds the rules of each kind. Play in the ring starts it. Z or Retry starts again, Escape or Leave stops it.
+- `UNLOCKS` says what opens at how many lights: glider 3, coin magnet 5, flying 8 (`FLYAT`), super jump 11, the festa 14, time of day 17, endless energy 21.
+- About 310 coins, each once. `SAVE.purse` pays for hats, coats and trails at Nico's stall.
+- `FESTA.set(lit, all)` lights the village, `FESTA.party(true)` turns everything on. `SND.party` plays the samba, `SND.quiet` silences the music for the music games.
 - `COMBO.add(name, points)` adds to the trick chain. `COINS.push([x, y, z])` places a coin; its position is its saved name, so moved coins count as new.
 - Coins, rings, hoops, pins and stars are instanced, one draw call for each kind on screen. The three rivals are ordinary `WALKERS`.
 - `NAV`, together with `PATHS`, is the net of points the arrows follow. Every new place needs its paths joined to it, or the arrows cut straight across.
@@ -71,9 +80,9 @@ Lamps are baked into the corners of nearby meshes when a chunk is built and fade
 - `FRUIT`, `LOST`, `BOUNCE` and `PADS` are the yuzu, lost pups, trampolines and boost arrows. A third number on a yuzu is its height.
 - Riding lets Emma swim, up to 40 m from land and inside the map's edge.
 - Progress is saved in the browser under `emma-world`. Nothing is sent anywhere.
-- All sound is made in the browser with Web Audio, so there are no sound files.
+- All sound is made in the browser with Web Audio, so there are no sound files. The list of effects and their arguments is at the top of `sound.js`.
 
-- A challenge starts when the player presses Play in its ring or stands still in it. Flying ones take off by themselves. The pins of Big strike are real toys, in the group `tumble`.
+- Flying challenges take off by themselves. The pins of Big strike are real toys, in the group `tumble`.
 - The numbers to tune (`TOP`, `PAR`, `RIVAL`) are at the top of `quests.js`.
 - `/#fly` in the address turns flying on, for testing.
 
@@ -94,4 +103,6 @@ Lamps are baked into the corners of nearby meshes when a chunk is built and fade
 
 Open: hills, city, tokyo. Still to build: departures hall, home studio, lab, workshop, park, piano lounge, karaoke box, living room, bookshop, Malta coast, Swieqi by night, festa rooftop.
 
-After changing a file in `public/world/`, raise its `?v=` number in `index.html`.
+After changing a file in `public/world/`, raise its `?v=` number in `index.html`. After using a model that was not on the island before, run `python3 tools/pack-world.py` and raise the number of `world.pack` too: a model that is not in the pack is not drawn.
+
+All scripts share one global scope: two files must not declare the same top-level name, or the page does not load.

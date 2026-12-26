@@ -73,9 +73,9 @@ const RIDE_MAT = worldMaterial(function ride(s) { s.uniforms.uLamp = LAMP; s.fra
 
 // top speed, push, brakes, grip, turning, slope pull; circ: the circles that bump into things; half: half the wheelbase; seat: how high Emma is raised
 const KINDS = {
-  skate: { name: "Skateboard", top: 8.6, acc: 6, brake: 9, drag: .22, g: 12.5, grip: 7, turn: 3, slope: .95, max: 17, r: .24, circ: [-.2, .2], half: .24, hop: 4.7, spin: 8.2, lean: .3, camD: 4.6 },
+  skate: { name: "Skateboard", verb: "Skate", top: 8.6, acc: 6, brake: 9, drag: .22, g: 12.5, grip: 7, turn: 3, slope: .95, max: 17, r: .24, circ: [-.2, .2], half: .24, hop: 4.7, spin: 8.2, lean: .3, camD: 4.6 },
   scooter: { name: "Scooter", verb: "Ride the scooter", top: 13, acc: 9.5, brake: 17, drag: .7, g: 16, grip: 8.5, slip: 4.4, turn: 2.9, slope: .45, max: 21, r: .3, circ: [-.35, .4], half: .4, hop: 3.4, spin: 4.6, lean: .42, seat: .115, sit: -.1, camD: 5 },
-  kart: { name: "Go-kart", verb: "Drive the kart", top: 16, acc: 12, brake: 20, drag: .8, g: 17, grip: 7.5, slip: 3.6, turn: 2.6, slope: .4, max: 25, r: .43, circ: [-.4, .42], half: .44, hop: 3.2, spin: 4, lean: -.07, seat: -.075, camD: 5.2 },
+  kart: { name: "Go-kart", verb: "Drive the kart", top: 16, acc: 12, brake: 20, drag: .8, g: 17, grip: 8.5, slip: 4, turn: 2.75, slope: .4, max: 25, r: .43, circ: [-.4, .42], half: .44, hop: 3.2, spin: 4, lean: -.07, seat: -.075, camD: 5.2 },
   jet: { name: "Jet ski", verb: "Ride the jet ski", top: 17, acc: 10, brake: 9, drag: .75, g: 14, grip: 2.7, slip: 2, turn: 2.2, slope: .3, max: 25, r: .4, circ: [-.35, .5], half: .5, hop: 3.1, spin: 4.4, lean: .34, seat: .1, sit: -.12, camD: 5.6, sea: true },
   plane: { name: "Paper plane", verb: "Fly the paper plane", top: 13, turn: 1.5, r: .4, circ: [0], half: .5, seat: -.02, camD: 6, fly: true },
 };
@@ -83,14 +83,14 @@ const SPARKS = ["#6fdcff", "#ffb13c", "#ff5fb0"], ridePt = { x: 0, z: 0 };
 function rideMake(kind, x, z, ry, paint) {
   const k = KINDS[kind], v = { ...k, k, kind, paint, home: [x, z, ry], x, y: 0, z, ry, vx: 0, vz: 0, sp: 0, sl: 0, st: 0, pitch: 0, roll: 0, drift: 0, charge: 0, hold: false, air: 0, turned: 0, yaw: 0, rate: 0, flip: 0, sus: 0, susV: 0, tilt: 0, wob: 0, wheel: 0, dunk: 0, wants: 0, still: 0, stopX: x, stopZ: z, out: 1, tries: 0, wedgeX: 0, wedgeZ: 0, in: 1, safe: [x, z, ry], tick: 0, mesh: null, parts: null, away: false };
   v.move = (dt, I) => (k.fly ? planeMove : rideMove)(v, dt, I); v.pose = (P, t, dt) => ridePose(v, P, t, dt); v.jump = () => rideJump(v);
-  if (kind !== "skate") { v.hot = { x, z, r: k.sea ? 2.6 : 1.8, label: k.verb, when: () => !DRIVE.now && !v.away, run: () => rideOn(v) }; HOT.push(v.hot); RIDES.push(v); } return v;
+  v.hot = { x, z, r: k.sea ? 2.6 : 1.8, label: k.verb, when: () => !DRIVE.now && !v.away, run: () => rideOn(v) }; HOT.push(v.hot); RIDES.push(v); return v;
 }
 
 // ---------- getting on and off ----------
 function rideOn(v) {
-  if (riding) toggleRide(); if (riding || DRIVE.now) return; act(null); const p = RIG.position; if (v.kind === "skate") Object.assign(v, { x: p.x, y: p.y, z: p.z, ry: rotY, vx: Math.sin(rotY) * speed, vz: Math.cos(rotY) * speed }); else v.vx = v.vz = 0;
+  if (riding) toggleRide(); if (riding || DRIVE.now) return; act(null); const p = RIG.position; v.vx = v.vz = 0;
   v.from = [p.x - v.x, p.y - v.y, p.z - v.z]; p.set(v.x, v.y, v.z); rotY = heading = v.ry; speed = v.sp = Math.hypot(v.vx, v.vz); Object.assign(v, { in: 0, sl: 0, drift: 0, hold: false, flip: 0, air: 0, yaw: 0, rate: 0, turned: 0, dunk: 0, wob: 0, boost: 0, tick: 0, safe: [v.x, v.z, v.ry] }); flying = false; vy = 0; swimming = !!v.sea;
-  v.viewD = view.d; view.d = v.camD; DRIVE.enter(v); rideParts(v); rideVoice(v); SFX.jump(); label(); $("help").classList.add("gone");
+  v.viewD = view.d; view.d = v.camD; DRIVE.enter(v); rideParts(v); SFX.jump(); label(); $("help").classList.add("gone");
   if (!rideOn.told[v.kind]) { rideOn.told[v.kind] = true; say2(v.kind === "skate" ? "Jump and steer to spin. Jump again to flip." : v.fly ? "Pull back to climb, push to dive." : v.sea ? "Hit the floating ramps. Jump in the air to show off." : "Hop and steer to drift. Let go to boost."); }
 }
 rideOn.told = {};
@@ -99,9 +99,9 @@ function rideSpot(v, far, r0 = .26) {                          // the closest dr
 }
 function rideOff() { const v = DRIVE.now; if (!v || !v.k || v.dunk > 0) return; if (v.sea && !rideSpot(v, 6)) return tell("Go closer to the shore first"); DRIVE.leave(); SFX.jump(); }
 DRIVE.leave = (leave => () => {                      // also called by travelling, dancing or hopping on the capybara
-  const v = DRIVE.now; leave(); if (!v || !v.k) return; const p = RIG.position, near = Math.hypot(p.x - v.x, p.z - v.z) < 3, run = v.kind === "skate" ? speed * .45 : 0; $("fade").classList.toggle("on", busy); view.d = v.viewD; EMMA.root.position.set(0, 0, 0); EMMA.root.rotation.set(0, rotY, 0, "XYZ"); rideHush(); rideParts(null);
+  const v = DRIVE.now; leave(); if (!v || !v.k) return; const p = RIG.position, near = Math.hypot(p.x - v.x, p.z - v.z) < 3, run = v.kind === "skate" ? speed * .45 : 0; $("fade").classList.toggle("on", busy); view.d = v.viewD; EMMA.root.position.set(0, 0, 0); EMMA.root.rotation.set(0, rotY, 0, "XYZ"); rideParts(null);
   if (near && !riding) { const wet = !v.sea && rideFloor(p.x, p.z, p.y) < -.2, q = v.kind === "skate" && !wet ? null : rideSpot(v, wet ? 12 : v.sea ? 6 : 3); if (q) { p.set(...q); swimming = false; } flying = p.y > floorAt(p.x, p.z, p.y) + .3; if (!flying) vy = 0; speed = run; squash = 1; } swimming = riding && swimming;
-  v.vx = v.vz = v.sp = 0; v.pitch = v.roll = v.tilt = 0; if (v.kind === "skate") return; v.y = rideFloor(v.x, v.z, v.y + .1, v.sea); v.away = v.sea ? landDist(v.x, v.z) < -3.5 : v.y < -.35 || v.fly; rideRest(v); trail.length = 0;
+  v.vx = v.vz = v.sp = 0; v.pitch = v.roll = v.tilt = 0; v.y = rideFloor(v.x, v.z, v.y + .1, v.sea); v.away = v.sea ? landDist(v.x, v.z) < -3.5 : v.y < -.35 || v.fly; rideRest(v); trail.length = 0;
 })(DRIVE.leave);
 function rideRest(v) { v.hot.x = v.x; v.hot.z = v.z; if (!v.mesh) return; const f = v.half, s = Math.sin(v.ry), c = Math.cos(v.ry); v.pitch = v.sea || v.fly ? 0 : Math.atan2(rideFloor(v.x + s * f, v.z + c * f, v.y + .3) - rideFloor(v.x - s * f, v.z - c * f, v.y + .3), f * 2); v.mesh.position.set(v.x, v.y, v.z); v.mesh.rotation.set(-v.pitch, v.ry, v.kind === "scooter" ? .12 : 0, "YXZ"); }
 function rideHome(v) { [v.x, v.z, v.ry] = v.home; v.y = rideFloor(v.x, v.z, v.high || groundH(v.x, v.z) + 1, v.sea); v.away = false; rideRest(v); }
@@ -112,7 +112,7 @@ function rideJump(v) {
   if (flying) { if (v.flip > 0) return; const x = INP.x; v.flip = 1; v.flipKind = v.kind === "skate" ? (x < -.4 ? "Heelflip" : x > .4 ? "Shove-it" : "Kickflip") : "No hands"; SFX.jump(); return; }
   vy = v.hop + (v.sl > 0 ? v.sp * v.sl * .8 : 0); if (v.grind) { v.grind = null; } flying = true; v.air = 0; v.turned = 0; v.sus = -.05; SFX.jump(); FX.puff(p.x, p.y, p.z, { n: 3, size: .1 }); if (v.slip && Math.abs(v.st) > .25 && v.sp > 5) v.wants = Math.sign(v.st);
 }
-function rideBump(v, hard, x, z) { if (hard < 2 || v.wob > .8) return; const p = RIG.position; v.wob = 1; SFX.kick(); FX.shake(Math.min(.6, hard / 24)); FX.spark(x, p.y + .3, z, "#ffd23f", Math.min(14, Math.round(hard))); }
+function rideBump(v, hard, x, z) { if (hard < 2 || v.wob > .8) return; const p = RIG.position; v.wob = 1; hard > 9 ? SFX.crash(clamp(hard / 16, .5, 1)) : SFX.bump(clamp(hard / 10, .3, 1), madeOf(x, p.y, z)); BUZZ(hard > 9 ? 30 : 15); FX.shake(Math.min(.6, hard / 24)); FX.spark(x, p.y + .3, z, "#ffd23f", Math.min(14, Math.round(hard))); }
 function rideTouch(q, x, z, r) { const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz) || 1; if (d < r) { q.x = x + dx / d * r; q.z = z + dz / d * r; return true; } return false; }
 function ridePush(p, y, r) {                         // like pushOut in engine.js, but poles count with their true width, so a kart fits between bollards
   solidsNear(p.x, p.z, s => {
@@ -128,7 +128,7 @@ function rideCollide(v, q) {                         // keep every circle of the
     if (q.y < 2.4) { if (Math.abs(m.x) < 38 && Math.abs(m.z) < 26) for (const e of CARS) if (e.x !== undefined) for (const l of e.model === "bus" ? [-1.9, 0, 1.9] : [-.65, .65]) if (rideTouch(m, e.x + Math.sin(e.ry) * l, e.z + Math.cos(e.ry) * l, (e.model === "bus" ? 1.2 : .85) + v.r)) e.now = 0; }
     for (const w of WALKERS) if (w.x !== undefined && Math.abs(w.x - m.x) < 2 && Math.abs(w.z - m.z) < 2 && Math.abs(w.y - q.y) < 1.2 && !w.stale) rideTouch(m, w.x, w.z, v.r + .24);
     for (const e of RIDES) if (e !== v && !e.fly) rideTouch(m, e.x, e.z, v.r + .5); if (v.sea) for (const [x, z, r] of SEA_THINGS) rideTouch(m, x, z, r + v.r);
-    const dx = m.x - a, dz = m.z - b, d = Math.hypot(dx, dz); if (d < 1e-4) continue; q.x += dx; q.z += dz; const into = (v.vx * dx + v.vz * dz) / d; if (into < 0) { v.vx -= dx / d * into * 1.28; v.vz -= dz / d * into * 1.28; rideBump(v, -into, a - dx / d * v.r, b - dz / d * v.r); if (v.drift && into < -4) v.drift = 0; }
+    const dx = m.x - a, dz = m.z - b, d = Math.hypot(dx, dz); if (d < 1e-4) continue; q.x += dx; q.z += dz; const into = (v.vx * dx + v.vz * dz) / d; if (into < 0) { v.vx -= dx / d * into * 1.4; v.vz -= dz / d * into * 1.4; rideBump(v, -into, a - dx / d * v.r, b - dz / d * v.r); if (v.drift && into < -4) v.drift = 0; if (!flying && -(s * dx + c * dz) / d > .5) { if (!(v.wall > 0)) { const l = turnTo(rotY, Math.atan2(dz, -dx)), k = turnTo(rotY, Math.atan2(-dz, dx)); v.along = Math.abs(v.st) > .3 ? (l * v.st < 0 ? l : k) : Math.abs(l) < Math.abs(k) ? l : k; v.along += rotY + Math.sign(v.along) * .12; } v.wall = .4; } }
     if (!flying) rotY += clamp((dx * c - dz * s) / (o || 1) * .55, -.12, .12);   // glance off: the nose turns along the wall
   }
 }
@@ -156,7 +156,7 @@ const RAFT = [15.5, 88, 18];                         // x, z, length of the land
 function rideLand(v, fall) {
   const p = RIG.position, S = Math.sin(rotY) * v.half, K = Math.cos(rotY) * v.half; flying = false; v.sl = clamp((rideFloor(p.x + S, p.z + K, p.y + .3, v.sea) - rideFloor(p.x - S, p.z - K, p.y + .3, v.sea)) / (2 * v.half), -.6, .6); v.susV -= Math.min(2.6, fall * .3); const dir = Math.atan2(v.vx, v.vz), off = v.sp > 1 ? turnTo(rotY, dir) : 0, rev = Math.abs(off) > Math.PI * .62, miss = rev ? Math.PI - Math.abs(off) : Math.abs(off), turns = Math.round(Math.abs(v.turned) / Math.PI);
   if (rev) { v.yaw += turnTo(dir, rotY); rotY = dir; } if (v.air > .35 || turns) { if (miss > .75 || v.flip > .25) { v.wob = 1.4; const k = .6; v.vx *= k; v.vz *= k; SFX.no(); } else { if (turns) COMBO.add(`${turns * 180} spin`, turns * 120); if (v.air > .8 && Math.abs(p.x - RAFT[0]) < 4.5 && Math.abs(p.z - RAFT[1]) < RAFT[2] / 2) COMBO.add("Raft landing", 500); if (v.air > .95) COMBO.add("Big air", Math.round(v.air * 100)); if (!rev && Math.abs(off) > .02) rotY += off * .8; } }
-  v.flip = 0; v.turned = 0; if (fall > 3) { v.sea ? (FX.splash(p.x, p.y, p.z, Math.min(1, fall / 12)), SFX.splash()) : (FX.puff(p.x, p.y, p.z, { n: Math.min(10, Math.round(fall * 1.2)), size: .15 }), SFX.land()); FX.shake(Math.min(.5, (fall - 3) / 24)); } if (v.wants && Math.sign(v.st) === v.wants && v.slip) { v.drift = v.wants; v.charge = 0; } v.wants = 0; v.air = 0;
+  v.flip = 0; v.turned = 0; if (fall > 3) { v.sea ? (FX.splash(p.x, p.y, p.z, Math.min(1, fall / 12)), SFX.splash()) : (FX.puff(p.x, p.y, p.z, { n: Math.min(10, Math.round(fall * 1.2)), size: .15 }), SFX.land(clamp(fall / 14, .1, 1))); FX.shake(Math.min(.5, (fall - 3) / 24)); } if (v.wants && Math.sign(v.st) === v.wants && v.slip) { v.drift = v.wants; v.charge = 0; } v.wants = 0; v.air = 0;
 }
 function rideMove(v, dt, I) {
   const p = RIG.position; if (v.dunk > 0) return rideRescue(v, dt); rideCalm(v, dt); if (Math.abs(speed - v.sp) > .05) { const m = v.sp > .01 ? speed / v.sp : 0; v.vx *= m; v.vz *= m; }   // someone else changed Emma's speed
@@ -168,15 +168,16 @@ function rideMove(v, dt, I) {
     f = clamp(f - 9.8 * v.slope * v.sl * dt, -6, v.max * (boost > 0 ? 1.15 : 1));
     // drifting: held by the button or started by a hop, it ends when you steer straight again and pays out a boost
     if (v.slip) { if (!v.drift && v.hold && Math.abs(st) > .25 && f > 5) { v.drift = Math.sign(st); v.charge = 0; } if (v.drift) { v.charge += dt * (.65 + .6 * Math.max(0, st * v.drift)); if (f < 4 || st * v.drift < (v.hold ? -.75 : .12)) { const n = v.charge > 2.1 ? 3 : v.charge > 1.25 ? 2 : v.charge > .6 ? 1 : 0; v.drift = 0; if (n) { boost = [0, .55, 1, 1.6][n]; SFX.boost(); FX.kick(6 + n * 2); COMBO.add("Drift", n * 50); } } } }
-    const w = (v.drift ? v.drift * (.62 + .55 * st * v.drift) * v.turn * 1.08 : st * v.turn * (1 - .32 * clamp(Math.abs(f) / v.top, 0, 1))) * clamp((f + (gas ? 1.1 : 0)) / 3, -1, 1); rotY -= w * dt; v.rate += (w - v.rate) * ease(12, dt);
+    const w = (v.drift ? v.drift * (.72 + .72 * st * v.drift) * v.turn * 1.16 : st * v.turn * (1 - .32 * clamp(Math.abs(f) / v.top, 0, 1))) * clamp((f + (gas ? 1.1 : 0)) / 3, -1, 1); rotY -= w * dt; v.rate += (w - v.rate) * ease(12, dt);
     // the speed keeps its old direction; the tyres bend it round, and most of the sideways part becomes forward speed
     const X = s * f + c * l, Z = c * f - s * l; s = Math.sin(rotY); c = Math.cos(rotY); f = X * s + Z * c; l = X * c - Z * s; const m = l * Math.exp(-(v.drift ? v.slip : v.grip) * dt); f = Math.sign(f || 1) * Math.sqrt(f * f + (l * l - m * m) * (v.drift ? .96 : .85)); l = m; if (v.drift) { const k = Math.min(1, top / Math.hypot(f, l)); f *= k; l *= k; } v.vx = s * f + c * l; v.vz = c * f - s * l;
   } else {
     v.air += dt; const want = st * v.spin * (v.kind === "skate" || (Math.abs(st) > .5 && v.air > .4) ? 1 : .35); v.rate += (want - v.rate) * ease(Math.abs(want) > .1 ? 8 : 3, dt); if (Math.abs(st) < .15 && v.air > .15) { const o = turnTo(rotY, Math.atan2(v.vx, v.vz)), to = Math.abs(o) > Math.PI / 2 ? turnTo(rotY + Math.PI, Math.atan2(v.vx, v.vz)) : o; rotY += to * ease(5, dt); }   // stick released: line up for the landing
     rotY -= v.rate * dt; v.turned += v.rate * dt; vy -= v.g * dt; if (v.flip > 0) { v.flip -= dt / .5; if (v.flip <= 0) { v.flip = 0; COMBO.add(v.flipKind, v.kind === "skate" ? 100 : 80); } }
   }
+  if (v.wall > 0 && !flying) { v.wall -= dt; if (gas) { const k = clamp(turnTo(rotY, v.along), -4.6 * dt, 4.6 * dt); rotY += k; if (v.sp < 7) { v.vx += Math.sin(v.along) * 16 * dt; v.vz += Math.cos(v.along) * 16 * dt; } } }   // stopped by a wall: swing round along it and pull away
   if (!(gas || back) || flying || (race.on && race.t < 0) || Math.hypot(p.x - v.stopX, p.z - v.stopZ) > .4) { v.still = 0; v.stopX = p.x; v.stopZ = p.z; }   // pushing but going nowhere: bounce back and try another angle
-  else if ((v.still += dt) > .9) { v.still = 0; v.out = -v.out; v.tries = Math.hypot(p.x - v.wedgeX, p.z - v.wedgeZ) < 1.5 ? v.tries + 1 : 1; v.wedgeX = p.x; v.wedgeZ = p.z; const free = v.tries > 2 && rideSpot(v, 5, v.r + .3); if (free) { p.set(...free); v.tries = 0; }   // wedged for good: lift it to the closest open spot
+  else if ((v.still += dt) > .6) { v.still = 0; v.out = -v.out; v.tries = Math.hypot(p.x - v.wedgeX, p.z - v.wedgeZ) < 1.5 ? v.tries + 1 : 1; v.wedgeX = p.x; v.wedgeZ = p.z; const free = v.tries > 2 && rideSpot(v, 5, v.r + .3); if (free) { p.set(...free); v.tries = 0; }   // wedged for good: lift it to the closest open spot
     rotY += v.out * (.35 + Math.random() * .5); const w = back ? 4 : -4; v.vx = Math.sin(rotY) * w; v.vz = Math.cos(rotY) * w; }
   v.sp = Math.hypot(v.vx, v.vz); rideAside(v, dt); v.sp = Math.hypot(v.vx, v.vz); const n = Math.max(1, Math.ceil(Math.max(v.sp, Math.abs(vy)) * dt / .2)), h = dt / n, q = rideQ; q.x = p.x; q.y = p.y; q.z = p.z;
   for (let i = 0; i < n && v.dunk <= 0; i++) {
@@ -196,7 +197,7 @@ function rideShove(v, dt) {                          // toys and the football fl
   const dx = ball.x - x, dz = ball.z - z, d = Math.hypot(dx, dz) || 1; if (d < v.r + .3 && Math.abs(ball.y - p.y) < .9) { ball.vx = v.vx * 1.25 + dx / d * 2; ball.vz = v.vz * 1.25 + dz / d * 2; ball.vy = 2.4 + v.sp * .16; ball.x += dx / d * .2; ball.z += dz / d * .2; SFX.kick(); }
 }
 function rideView(v, dt) {                           // the camera swings in behind; after a drag it waits a moment
-  if (fingers.size || performance.now() - view.touched < 900) return; const to = (v.sp > 2.5 && v.f > 0 ? rotY + turnTo(rotY, Math.atan2(v.vx, v.vz)) * (flying ? 1 : .45) : v.lastDir ?? rotY); if (!flying || v.sp > 2.5) v.lastDir = to; view.az += turnTo(view.az, (flying && v.sp <= 2.5 ? v.lastDir : to) + Math.PI) * ease(v.in < 1 ? 5 : 3.4, dt); view.el += ((v.sea ? .26 : .25) - view.el) * ease(1.2, dt);
+  if (fingers.size || performance.now() - view.touched < 900) return; const to = (v.sp > 2.5 && v.f > 0 ? rotY + turnTo(rotY, Math.atan2(v.vx, v.vz)) * (flying ? 1 : .45) : v.lastDir ?? rotY); if (!flying || v.sp > 2.5) v.lastDir = to; view.az += turnTo(view.az, (flying && v.sp <= 2.5 ? v.lastDir : to) + Math.PI) * ease(v.in < 1 ? 5 : 3.4, dt); view.el += ((v.fly ? .42 : v.sea ? .22 : .25) - view.el) * ease(1.2, dt);
 }
 function rideFeel(v, dt) {                           // springs, lean, dust, sparks and the engine note
   const p = RIG.position, fast = v.sp / v.top; v.susV += (-v.sus * 190 - v.susV * 17) * dt; v.sus = clamp(v.sus + v.susV * dt, -.13, .1); const k = ease(9, dt); v.wheel += v.f * dt; v.wob = Math.max(0, v.wob - dt * 2.2); v.yaw *= 1 - ease(9, dt);
@@ -223,7 +224,7 @@ function planeMove(v, dt, I) {
   flying = true; v.st += (I.x - v.st) * ease(5, dt); v.nose = (v.nose || 0) + ((I.go ? I.y : 0) * .55 - (v.nose || 0)) * ease(3, dt); v.rate = v.st * v.turn; rotY -= v.rate * dt;
   v.sp = clamp(v.sp + (-9.8 * Math.sin(v.nose) * .55 - (v.sp - 8.5) * .22 + (boost > 0 ? 8 : 0)) * dt, 4.5, 20); let lift = v.sp * Math.sin(v.nose) - .85 - Math.max(0, 6.5 - v.sp) * 1.1; for (const w of WINDS) if (Math.hypot(p.x - w.x, p.z - w.z) < w.r && p.y < w.top) lift += w.up || 4; vy += (lift - vy) * ease(4, dt);
   const q = rideQ; q.x = p.x + Math.sin(rotY) * v.sp * dt; q.z = p.z + Math.cos(rotY) * v.sp * dt; q.y = p.y + vy * dt; v.vx = Math.sin(rotY) * v.sp; v.vz = Math.cos(rotY) * v.sp; const x0 = q.x, z0 = q.z; ridePt.x = q.x; ridePt.z = q.z; pushOut(ridePt, q.y, .45); const hit = Math.hypot(ridePt.x - x0, ridePt.z - z0) > .01; if (hit) { rotY += turnTo(rotY, Math.atan2(ridePt.x - x0, ridePt.z - z0)) * .5; v.sp *= .8; rideBump(v, 4, q.x, q.z); } p.set(ridePt.x, Math.min(q.y, 26), ridePt.z);
-  p.x = clamp(p.x, BOUND.x0 + 8, BOUND.x0 + BOUND.w - 8); p.z = clamp(p.z, BOUND.z0 + 6, BOUND.z0 + BOUND.d - 6); v.sp = speed = Math.max(4, v.sp); heading = v.ry = rotY; v.x = p.x; v.y = p.y; v.z = p.z; v.f = v.sp; v.air += dt; v.wob = Math.max(0, v.wob - dt * 2); const k = ease(5, dt); v.roll += (v.rate * .42 - v.roll) * k; v.pitch += (Math.atan2(vy, v.sp) - v.pitch) * k; rideView(v, dt); for (const e of [-1, 1]) FX.trail(p.x + Math.cos(rotY) * e * 1.2, p.y + .2, p.z - Math.sin(rotY) * e * 1.2, "#ffffff"); rideSing(v, v.sp / 13);
+  p.x = clamp(p.x, BOUND.x0 + 8, BOUND.x0 + BOUND.w - 8); p.z = clamp(p.z, BOUND.z0 + 6, BOUND.z0 + BOUND.d - 6); v.sp = speed = Math.max(4, v.sp); heading = v.ry = rotY; v.x = p.x; v.y = p.y; v.z = p.z; v.f = v.sp; v.air += dt; v.wob = Math.max(0, v.wob - dt * 2); const k = ease(5, dt); v.roll += (v.rate * .6 - v.roll) * k; v.pitch += (Math.atan2(vy, v.sp) - v.pitch) * k; rideView(v, dt); for (const e of [-1, 1]) FX.trail(p.x + Math.cos(rotY) * e * 1.2, p.y + .2, p.z - Math.sin(rotY) * e * 1.2, "#ffffff"); rideSing(v, v.sp / 13);
   const g = floorAt(p.x, p.z, p.y); if (v.air < 1) return; if (g < -.5 && p.y < -.25) { if (v.air > 6) COMBO.add("Long glide", Math.round(v.air * 20)); FX.splash(p.x, SEA_Y, p.z, .7); SFX.splash(); planeEnd(v); } else if (p.y < g + .12) { p.y = g; if (v.air > 6) COMBO.add("Long glide", Math.round(v.air * 20)); FX.puff(p.x, p.y, p.z, { n: 8, size: .16 }); DRIVE.leave(); rideHome(v); }
 }
 function planeEnd(v) {                               // down in the sea: a quick fade, then the nearest beach
@@ -268,26 +269,18 @@ ON.step.push((dt, t) => {
   for (const o of RIDES) { if (o === DRIVE.now) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (o.away && d > 22) rideHome(o); if (!o.mesh) continue; o.mesh.visible = d < RN + 14; o.mesh.castShadow = d < 24; if (!o.mesh.visible) continue; if (o.sea) { o.mesh.position.y = seaAt(o.x, o.z); o.mesh.rotation.z = Math.sin(t * 1.3 + o.x) * .05; o.mesh.rotation.x = Math.sin(t * .9 + o.z) * .04; } else if (!DRIVE.now && !flying && d < .5 && d > .01 && Math.abs(o.y - p.y) < .6) { p.x += (p.x - o.x) / d * (.5 - d); p.z += (p.z - o.z) / d * (.5 - d); } }
 });
 const RIDE_ICON = {
-  skate: "M1.500 8.500c1.200 2 2.300 3 4.500 3h12c2.200 0 3.300-1 4.500-3l1 2.500c-1.300 2.300-3 3.300-5.500 3.300H6c-2.500 0-4.200-1-5.500-3.300zM7 15.500a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400zM17 15.500a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400z",
   drift: "M3 20C3 12 7 8 13 8V3l8 7.500-8 7.500v-5c-4.500 0-7.500 2-10 7z",
   off: "M12 16 5 9h4.400V3h5.200v6H19zM4 18h16v3H4z",
 };
 ON.setup.push(() => {
   for (const v of RIDES) { v.y = rideFloor(v.x, v.z, v.high || groundH(v.x, v.z) + 1, v.sea); v.mesh = rideMesh(rideGeo(v.kind, "whole", v.paint)); scene.add(v.mesh); rideRest(v); }
-  const SK = rideMake("skate", 0, 0, 0, "#ff6f61"); PAD.add({ id: "skate", text: "Skate", icon: RIDE_ICON.skate, key: "KeyB", rank: 6, when: () => !DRIVE.now && !riding && !flying && !room && !swimming && !dance.on && !quest.on && walked > 30, down: () => rideOn(SK) }); PAD.add({ id: "drift", text: "Drift", icon: RIDE_ICON.drift, key: "ShiftLeft", when: () => !!(DRIVE.now && DRIVE.now.slip), down: () => { if (DRIVE.now) DRIVE.now.hold = true; }, up: () => { if (DRIVE.now) DRIVE.now.hold = false; } }); PAD.add({ id: "off", text: "Get off", icon: RIDE_ICON.off, key: "KeyX", when: () => !!(DRIVE.now && DRIVE.now.k), down: rideOff });
+  PAD.add({ id: "drift", text: "Drift", icon: RIDE_ICON.drift, key: "ShiftLeft", when: () => !!(DRIVE.now && DRIVE.now.slip), down: () => { if (DRIVE.now) DRIVE.now.hold = true; }, up: () => { if (DRIVE.now) DRIVE.now.hold = false; } }); const chat = () => (speed < 5 && spotNow && spotNow.run && /^(Talk|Shop)/.test(spotNow.label) ? spotNow : null); PAD.add({ id: "off", text: () => (chat() ? chat().label.split(" ")[0] : "Get off"), icon: RIDE_ICON.off, key: "KeyX", when: () => !!(DRIVE.now && DRIVE.now.k), down: () => { const h = chat(); if (h) h.run(); else rideOff(); } });
 });
 
 // ---------- engines ----------
-const VOICE = { on: null };
-function rideVoice(v) {
-  rideHush(); const c = SND.ctx; if (!c || c.state !== "running" || !SND.out) return; const g = c.createGain(), lp = c.createBiquadFilter(), o = c.createOscillator(), o2 = c.createOscillator(), og = c.createGain(), n = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain(); if (!VOICE.buf) { VOICE.buf = c.createBuffer(1, c.sampleRate, c.sampleRate); const a = VOICE.buf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
-  o.type = v.kind === "scooter" ? "square" : "sawtooth"; o2.type = "triangle"; lp.type = "lowpass"; lp.frequency.value = 500; og.gain.value = 0; ng.gain.value = 0; g.gain.value = 1; nf.type = "bandpass"; nf.Q.value = .7; n.buffer = VOICE.buf; n.loop = true; o.connect(lp); o2.connect(lp); lp.connect(og).connect(g); n.connect(nf).connect(ng).connect(g); g.connect(SND.out); o.start(); o2.start(); n.start(); VOICE.on = { g, lp, o, o2, og, n, nf, ng };
-}
-function rideHush() { const V = VOICE.on; VOICE.on = null; if (!V) return; const t = SND.ctx.currentTime; V.g.gain.setTargetAtTime(0, t, .06); for (const s of [V.o, V.o2, V.n]) s.stop(t + .4); }
-function rideSing(v, fast) {
-  const V = VOICE.on; if (!V) { if (SND.ctx && SND.ctx.state === "running") rideVoice(v); return; } const t = SND.ctx.currentTime, set = (a, x) => a.setTargetAtTime(x, t, .05), gas = INP.go && INP.y < .5, k = v.kind, base = { scooter: [62, 150, .05], kart: [46, 120, .075], jet: [54, 105, .06], skate: [0, 0, 0], plane: [0, 0, 0] }[k], gear = k === "kart" ? .55 + .45 * ((fast * 3) % 1) + Math.floor(fast * 3) * .16 : .4 + fast * .75;
-  if (base[0]) { const f = base[0] + base[1] * (fast < .04 ? .1 : gear) * (flying ? 1.18 : 1); set(V.o.frequency, f); set(V.o2.frequency, f * .5); set(V.lp.frequency, 260 + fast * 900 + (gas ? 350 : 0)); set(V.og.gain, base[2] * (gas ? 1 : .55)); }
-  const roll = k === "skate" ? (flying ? 0 : clamp(fast, 0, 1.4) * .16) : k === "plane" ? .1 * fast : k === "jet" ? (flying ? .01 : .02 + .07 * fast) : v.drift && !flying ? .06 : 0; set(V.ng.gain, roll); set(V.nf.frequency, v.grind ? 3400 : k === "skate" ? 380 + fast * 500 : k === "plane" ? 420 + fast * 300 : k === "jet" ? 900 : 2300);
+function rideSing(v, fast) {                         // the note of the engine, the tyres when they slide, and the rail
+  SFX.motor(v.kind, flying && v.kind === "skate" ? 0 : clamp(fast * (INP.go && INP.y < .5 || v.sea ? 1 : .7), 0, 1)); if (v.grind) return SFX.grind(clamp(v.sp / 15, 0, 1));
+  const side = Math.abs(v.vx * Math.cos(rotY) - v.vz * Math.sin(rotY)); if (!flying && !v.sea && (v.drift || side > 2)) SFX.skid(clamp(side / 7, v.drift ? .35 : 0, 1));
 }
 
 // ---------- where everything stands ----------
@@ -328,6 +321,6 @@ BUILDERS.rides = () => {
   dock(66, -52, -1, -1); dock(-18, 50, 1, 1); dock(-120, 48, 1, 1);
   // parking bays
   const bay = (kind, x, z, ry, paint) => { rideMake(kind, x, z, ry, paint); const w = kind === "kart" ? 1.5 : 1, d = kind === "kart" ? 2 : 1.7; put(x, z, ry, M => { const col = kind === "kart" ? CREAM : "#ffc93c"; for (const s of [-1, 1]) { M.floor(.09, d, col, s * w / 2, .05, 0); } M.floor(w + .09, .09, col, 0, .05, -d / 2); if (kind === "kart") for (const s of [-1, 1]) for (let i = 0; i < 3; i++) M.cyl(.2, .2, .14, 9, i % 2 ? CREAM : "#c93a3a", s * (w / 2 + .3), i * .145, -d / 2 + .1); }); if (kind === "kart") for (const s of [-1, 1]) { const [a, b] = turn(s * (w / 2 + .3), -d / 2 + .1, ry); W3D.round(x + a, z + b, .2, .45); } KEEP.push([x, z, 1.6]); };
-  bay("scooter", -109.8, 19.6, -2.5, "#7fd0c4"); bay("scooter", 10.5, 14.6, 0, "#ff8f7a"); bay("scooter", 78.4, 1, 1.57, "#c9a0ff"); bay("kart", -95.6, 15.9, 1.95, "#e8453c"); bay("kart", 18, 28.2, -.4, "#3a86c8"); bay("kart", 76.4, -1.8, 1.57, "#ff4f9a");
+  bay("skate", -86.4, 15.4, 1.57, "#ff6f61"); bay("skate", 38.8, 21.6, 0, "#3a86c8"); bay("skate", 81.4, 1, 1.57, "#ff4f9a"); bay("scooter", -109.8, 19.6, -2.5, "#7fd0c4"); bay("scooter", 10.5, 14.6, .35, "#ff8f7a"); bay("scooter", 78.4, 1, 1.57, "#c9a0ff"); bay("kart", -95.6, 15.9, 1.95, "#e8453c"); bay("kart", 18, 28.2, -.4, "#3a86c8"); bay("kart", 76.2, -2.2, -1.57, "#ff4f9a");
   { const v = rideMake("plane", -149.4, -17.6, 1, "#ff6f61"); v.high = 12; KEEP.push([-149.4, -17.6, 3], [-146.4, -15.6, 3]); }
 };
