@@ -185,7 +185,7 @@ const VERT = `attribute vec4 col; attribute vec4 lit; uniform float uTime; varyi
 const VERT_MAIN = `vC = vec4(pow(col.rgb, vec3(2.2)), col.a); vL = lit.rgb; vec3 wp = (modelMatrix * vec4(position, 1.)).xyz;
   float sw = lit.a * lit.a; transformed.x += sin(uTime * 1.5 + wp.x * .5 + wp.z * .3) * .16 * sw; transformed.z += cos(uTime * 1.2 + wp.z * .5) * .1 * sw;`;
 const FRAG = `uniform float uNight; varying vec4 vC; varying vec3 vL;\n`;
-const FRAG_GLOW = `float gl = vC.a > .6 ? 1.15 : vC.a > .2 ? uNight * .62 : 0.; totalEmissiveRadiance += diffuseColor.rgb * (gl + vL * max(uNight, .3) * 1.35);`;
+const FRAG_GLOW = `float gl = vC.a > .6 ? 1.15 : vC.a > .45 ? .55 : vC.a > .2 ? uNight * .62 : 0.; totalEmissiveRadiance += diffuseColor.rgb * (gl + vL * max(uNight, .3) * 1.35);`;
 function worldMaterial(extra) {
   const m = new THREE.MeshLambertMaterial({ flatShading: true });
   m.onBeforeCompile = s => {
