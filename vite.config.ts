@@ -25,7 +25,7 @@ export default defineConfig({
     minify: 'terser',
     rollupOptions: {
       input: {
-        film: path.resolve(__dirname, 'index.html'),
+        world: path.resolve(__dirname, 'index.html'),
         app: path.resolve(__dirname, 'app.html'),
       },
       output: {

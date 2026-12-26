@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Move Emma around</title>
+<meta name="description" content="Walk Emma around a small garden, play guitar, pet the capybara, or pose the arms, legs and head by hand." />
+<link rel="icon" type="image/svg+xml" href="/vite.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" />
+<style>
+  /* A toy garden on a plate, under a flat sky. Controls are chunky keycaps, because the keyboard drives most of it. */
+  :root {
+    --sky: #a5dcf0; --ink: #14353f; --paper: #fffdf4; --edge: #c9d6cf; --yuzu: #ffc93c; --yuzu-edge: #cf8f10; --ipe: #c93a74;
+    --display: "Dela Gothic One", "Hiragino Sans", "Arial Black", sans-serif;
+    --body: "Zen Kaku Gothic New", "Hiragino Sans", system-ui, sans-serif;
+    --gap: max(16px, env(safe-area-inset-left, 0px)); --low: max(16px, env(safe-area-inset-bottom, 0px));
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky); color: var(--ink); font: 500 15px/1.45 var(--body); }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #stage.turning { cursor: grabbing; }
+  button { font: 700 14px/1.2 var(--body); color: inherit; cursor: pointer; touch-action: manipulation; }
+  :focus-visible { outline: 3px solid var(--ipe); outline-offset: 3px; }
+
+  .intro { position: fixed; top: max(14px, env(safe-area-inset-top, 0px)); left: var(--gap); width: 292px; padding: 14px 16px; border-radius: 14px; background: var(--paper); pointer-events: none; }
+  h1 { margin: 0; font: 400 clamp(26px, 3.4vw, 40px)/1 var(--display); }
+  .intro p { margin: 8px 0 0; }
+  .touch-help { display: none; }
+
+  .key { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--paper); box-shadow: 0 4px 0 var(--edge); transition: transform .08s, box-shadow .08s; }
+  .key:active, .key[aria-pressed="true"] { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
+  .key[aria-pressed="true"] { background: var(--yuzu); box-shadow: 0 1px 0 var(--yuzu-edge); }
+
+  .modes { position: fixed; top: max(16px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
+
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px var(--gap) calc(var(--low) + 4px); display: flex; justify-content: safe center; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .dock .key { flex: none; display: grid; justify-items: start; gap: 2px; min-width: 88px; text-align: left; }
+  .dock kbd { font: 500 12px/1 var(--body); opacity: .75; }
+
+  .pad { display: none; }
+  .stick { position: fixed; left: calc(var(--gap) + 4px); bottom: calc(var(--low) + 84px); width: 124px; height: 124px; border-radius: 50%; background: rgba(255,253,244,.55); touch-action: none; }
+  .stick i { position: absolute; left: 34px; top: 34px; width: 56px; height: 56px; border-radius: 50%; background: var(--paper); box-shadow: 0 4px 0 var(--edge); }
+  .jump { position: fixed; right: 22px; bottom: calc(var(--low) + 106px); width: 80px; height: 80px; border-radius: 50%; }
+
+  .dot { position: fixed; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; touch-action: none; cursor: grab; }
+  .dot::after { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: var(--paper); border: 4px solid var(--ink); transition: inset .12s; }
+  .dot:hover::after { inset: 9px; }
+  .dot.on::after { background: var(--yuzu); inset: 9px; }
+  .dot:active { cursor: grabbing; }
+
+  .panel { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: 84px; width: 308px; max-height: calc(100% - 100px); overflow: auto; padding: 18px; border-radius: 14px; background: var(--paper); }
+  .panel p { margin: 0 0 14px; }
+  .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; margin-bottom: 20px; }
+  .parts .key, .panel .row .key { background: #e9f3ec; }
+  .parts .key[aria-pressed="true"] { background: var(--yuzu); }
+  .slide { display: grid; grid-template-columns: 1fr auto; margin-bottom: 10px; }
+  .slide output { font-variant-numeric: tabular-nums; }
+  .slide input { grid-column: 1 / -1; width: 100%; height: 28px; margin: 0; accent-color: var(--ipe); }
+  .slide input:focus-visible { outline-offset: -2px; border-radius: 6px; }
+  .panel .row { display: flex; flex-wrap: wrap; gap: 10px 8px; margin-top: 8px; padding-bottom: 4px; }
+
+  #note { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: var(--sky); font-size: 18px; transition: opacity .4s; }
+  #note.done { opacity: 0; pointer-events: none; }
+  #note a { color: inherit; }
+
+  @media (pointer: coarse) {
+    .pad { display: block; } .key-help { display: none; } .touch-help { display: block; } .dock kbd { display: none; }
+    .dock .key { min-width: 0; align-content: center; }
+  }
+  @media (max-width: 1040px) { .dock { justify-content: flex-start; } }
+  @media (max-width: 700px) {
+    .intro { width: calc(100% - 176px); padding: 10px 12px; font-size: 13px; line-height: 1.35; } .intro p { margin-top: 4px; }
+    .modes { flex-direction: column; }
+    .panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 44%; border-radius: 14px 14px 0 0; padding: 14px 16px var(--low); }
+    .panel p { display: none; }
+    .parts { grid-template-columns: repeat(3, 1fr); margin-bottom: 14px; } .parts .key { padding: 8px 4px; }
+  }
+  body.posing .intro p { display: none; } body.posing .intro { width: auto; }
+  @media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="Emma, a low-poly 3D character in a capybara T-shirt, standing in a small round garden"></canvas>
+
+<header class="intro">
+  <h1>Emma</h1>
+  <p class="key-help" id="help">Arrow keys or WASD to walk, Shift to run, Space to jump. Drag to look around, scroll to zoom.</p>
+  <p class="touch-help">Walk with the stick; push it all the way to run. Drag to look around, pinch to zoom.</p>
+</header>
+
+<div class="modes" role="group" aria-label="How to control Emma">
+  <button class="key" id="mMove" aria-pressed="true">Walk around</button>
+  <button class="key" id="mPose" aria-pressed="false">Pose by hand</button>
+</div>
+
+<div class="dock" id="dock" role="group" aria-label="Actions"></div>
+<div class="pad" id="pad">
+  <div class="stick" id="stick" aria-hidden="true"><i></i></div>
+  <button class="key jump" id="jump">Jump</button>
+</div>
+
+<div id="dots" aria-hidden="true" hidden></div>
+<section class="panel" id="panel" aria-label="Pose controls" hidden>
+  <p>Drag a dot on Emma, or pick a part and use the sliders.</p>
+  <div class="parts" id="parts" role="group" aria-label="Body part"></div>
+  <div id="sliders"></div>
+  <div class="row"><button class="key" id="mirror">Copy to other side</button><button class="key" id="straight">Stand straight</button></div>
+</section>
+
+<div id="note" role="status">Waking Emma up…</div>
+<noscript><style>#note{display:none}</style><p style="position:fixed;inset:40% 24px auto;text-align:center">Turn on JavaScript to move Emma.</p></noscript>
+
+<script>
+  function fail(why) { var n = document.getElementById("note"); n.classList.remove("done"); n.innerHTML = why + ' <a href="/app.html">Open the website</a>'; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="/film/emma.js?v=3" onerror="fail('Emma could not load. Check your connection and reload.')"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt);          // frame-rate independent smoothing
+const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+// ---------- stage ----------
+const canvas = $("stage");
+let gl;
+try { gl = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" }); }
+catch (e) { fail("This browser can't show 3D graphics, so Emma can't appear here."); throw e; }
+gl.outputEncoding = THREE.sRGBEncoding; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.setClearColor(0x000000, 0);
+gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .05, 80);
+const sun = new THREE.DirectionalLight(0xfff0dc, 2.3), fill = new THREE.DirectionalLight(0xc8d6ff, .55), rim = new THREE.DirectionalLight(0xffffff, 1.1);
+sun.position.set(-4, 8, 6); fill.position.set(6, 3, 6); rim.position.set(2.5, 5, -7);
+sun.castShadow = true; sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048); sun.shadow.radius = 4; sun.shadow.bias = -.0005; sun.shadow.normalBias = .02;
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: .5, far: 24 });
+scene.add(new THREE.HemisphereLight(0xe6f4ff, 0x7d8a55, .85), sun, fill, rim);
+const RIG = new THREE.Group(); scene.add(RIG); RIG.add(EMMA.root);
+
+// ---------- the garden: a round lawn cut like a cake, planted from the film's prop kit ----------
+const LAWN = 6.4, blocks = [], tall = [];
+{
+  const top = mk(new THREE.CylinderGeometry(LAWN, LAWN, .18, 40), new THREE.MeshStandardMaterial({ color: 0x4c8a35, roughness: 1, flatShading: true }), 0, -.09, 0);
+  const soil = mk(jitter(new THREE.CylinderGeometry(LAWN - .05, LAWN - 1.3, 1.1, 28, 2), .22), new THREE.MeshStandardMaterial({ color: 0x7a4a2c, roughness: 1, flatShading: true }), 0, -.7, 0);
+  top.castShadow = soil.castShadow = false; scene.add(top, soil);
+}
+function plant() {
+  const big = (name, x, z, r, o) => {            // trees fade when they stand between the camera and Emma
+    const m = kit(scene, name, x, z, { cast: true, ...o }); if (!m.isMesh) return;
+    m.material = KIT_MATS.map(k => k.clone()); blocks.push({ x, z, r }); tall.push({ m, x, z });
+  };
+  big("tree_ipe_yellow", -3.7, -3.4, .4, { s: .85 }); big("tree_ipe_pink", 3.5, -3.7, .4, { s: .85, ry: .5 }); big("palm_a", 5.1, .3, .3, { s: .6 });
+  big("tree_blossom", -5, .9, .4, { s: .6, ry: 1 }); big("lamp_classic", 1.5, -5.2, .25, { s: .7 });
+  for (const [n, x, z, r, o] of [["picnic", -2.7, 3, .75, { ry: .4, s: .9 }], ["bush_flower", 0, -5.4, .55], ["bush_a", -1.7, -5.2, .6, { ry: 1 }], ["rock_a", 4.2, 3.1, .6, { s: .8 }], ["stump", 3.1, 4.1, .4], ["sign_post", -5, -1.6, .3, { ry: .5, s: .8 }], ["duck", 2.6, -1.7, .2, { ry: -.6 }], ["duck", 3, -1.35, .2, { ry: -.9, s: .7 }]]) { kit(scene, n, x, z, o); blocks.push({ x, z, r }); }
+  const r = mulberry32(12), scatter = n => Array.from({ length: n }, () => { const a = r() * TAU, d = 2 + Math.sqrt(r()) * (LAWN - 2.5); return [Math.cos(a) * d, Math.sin(a) * d, r() * TAU, .6 + r() * .5]; });
+  kitMany(scene, "grass_tuft", scatter(26)); kitMany(scene, "flowers_yellow", scatter(12)); kitMany(scene, "flowers_pink", scatter(12));
+}
+
+// ---------- actions: each borrows its pose and props from the film ----------
+const ACTIONS = [
+  { name: "Wave", yaw: 0, pose: (P, t, a) => addWave(P, t, a, "R") },
+  { name: "Celebrate", yaw: 0, pose: addJoy },
+  { name: "Sing", yaw: .1, props: ["mic", "spot", "notes"], pose: addSing },
+  { name: "Play guitar", yaw: .1, props: ["guitar", "notes", "bench"], pose: (P, t, a) => { addGuitar(P, t, a); addSit(P, a); } },
+  { name: "Play piano", yaw: 1.5, props: ["piano", "notes"], pose: addPiano },
+  { name: "Write code", yaw: .25, props: ["desk"], pose: addType },
+  { name: "Read", yaw: .15, props: ["book", "cards"], pose: addRead },
+  { name: "Take a selfie", yaw: .1, props: ["camera"], pose: addSelfie },
+  { name: "Eat popcorn", yaw: .15, props: ["popcorn"], pose: addPopcorn },
+  { name: "Pet capybara", yaw: .95, props: ["capy"], pose: addPet },
+];
+let PROPS = null, action = null;
+ACTIONS.forEach((A, i) => {
+  A.a = 0;
+  const b = A.btn = document.createElement("button"); b.className = "key"; b.setAttribute("aria-pressed", "false");
+  b.innerHTML = `<kbd>${(i + 1) % 10}</kbd><span>${A.name}</span>`;
+  b.onclick = () => act(action === A ? null : A); $("dock").append(b);
+});
+function act(A) {
+  action = A; ACTIONS.forEach(x => x.btn.setAttribute("aria-pressed", x === A));
+  if (A) { if (PROPS) PROPS.world.rotation.y = view.az; heading = view.az + A.yaw; }   // play to the camera
+}
+
+// ---------- posing: one flat set of joint angles, edited by sliders or by dragging a dot ----------
+// Emma faces the viewer, so the rig's "R" bones are Emma's own left side.
+const S = { L: -1, R: 1 };
+const arm = k => [["sz", "Raise sideways", -.1, 2.8, S[k]], ["sx", "Swing forward", -1, 2.7, -1], ["ex", "Bend elbow", 0, 2.4, -1], ["ez", "Fold inward", -.8, 2, -S[k]]].map(([n, label, min, max, sign]) => ({ key: `arm.${k}.${n}`, label, min, max, sign }));
+const leg = k => [["hx", "Swing forward", -.9, 1.7, -1], ["hz", "Raise sideways", -.1, 1, S[k]], ["kx", "Bend knee", 0, 2.1, 1]].map(([n, label, min, max, sign]) => ({ key: `leg.${k}.${n}`, label, min, max, sign }));
+const PARTS = {
+  head: { name: "Head", p: [{ key: "headY", label: "Turn", min: -1.1, max: 1.1, sign: 1 }, { key: "headX", label: "Nod", min: -.5, max: .6, sign: 1 }, { key: "headZ", label: "Tilt", min: -.5, max: .5, sign: 1 }], drag: ["headY", "headX"], at: () => headDot },
+  body: { name: "Body", p: [{ key: "crouch", label: "Crouch", min: 0, max: 1.1, sign: 1 }, { key: "twist", label: "Twist", min: -.8, max: .8, sign: -1 }, { key: "lean", label: "Lean forward", min: -.35, max: .7, sign: 1 }, { key: "hipRoll", label: "Sway hips", min: -.3, max: .3, sign: 1 }], at: () => bodyDot },
+  armR: { name: "Left arm", p: arm("R"), at: () => EMMA.rig.arms.R.hand, twin: "armL" }, armL: { name: "Right arm", p: arm("L"), at: () => EMMA.rig.arms.L.hand, twin: "armR" },
+  legR: { name: "Left leg", p: leg("R"), at: () => EMMA.rig.legs.R.foot, twin: "legL" }, legL: { name: "Right leg", p: leg("L"), at: () => EMMA.rig.legs.L.foot, twin: "legR" },
+};
+const bodyDot = new THREE.Object3D(), headDot = new THREE.Object3D();   // where those two dots sit: chest and fringe
+const LIMIT = {}; for (const part of Object.values(PARTS)) for (const d of part.p) LIMIT[d.key] = d.sign > 0 ? [d.min, d.max] : [-d.max, -d.min];
+let q = {}, part = "armR", posing = false, poseW = 0, groundY = 0;
+function readPose(P) {
+  const o = { headX: P.headX, headY: P.headY, headZ: P.headZ, lean: P.lean, twist: P.twist, hipRoll: P.hipRoll, crouch: 0 };
+  for (const k of ["L", "R"]) { for (const n of ["sx", "sz", "ex", "ez", "hy"]) o[`arm.${k}.${n}`] = P.arms[k][n]; for (const n of ["hx", "hz", "kx", "hy"]) o[`leg.${k}.${n}`] = P.legs[k][n]; }
+  for (const k in LIMIT) o[k] = clamp(o[k], ...LIMIT[k]);
+  return o;
+}
+function toPose(q) {
+  const P = basePose(0, true);
+  for (const k of ["headX", "headY", "headZ", "lean", "twist", "hipRoll"]) P[k] = q[k];
+  for (const k of ["L", "R"]) {
+    for (const n of ["sx", "sz", "ex", "ez", "hy"]) P.arms[k][n] = q[`arm.${k}.${n}`];
+    for (const n of ["hx", "hz", "kx", "hy"]) P.legs[k][n] = q[`leg.${k}.${n}`];
+    P.legs[k].hx -= q.crouch; P.legs[k].kx += 2 * q.crouch;
+  }
+  P.rotY = rotY; return P;
+}
+const v = new THREE.Vector3();
+const footRest = .056;
+function stand(P) {                              // apply a pose, then drop the body until the lowest foot touches the lawn
+  P.y = 0; applyPose(EMMA, P); RIG.updateMatrixWorld(true);
+  const low = Math.min(...["L", "R"].map(k => EMMA.rig.legs[k].foot.getWorldPosition(v).y)) - footRest;
+  P.y = Math.max(-low, -.2); EMMA.rig.body.position.y = P.y; RIG.updateMatrixWorld(true); return P;
+}
+const onScreen = o => { o.getWorldPosition(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+// move a hand, foot or the face toward the pointer: damped least squares over that limb's angles
+function reach(id, x, y) {
+  const { at, p, drag } = PARTS[id], keys = drag || p.map(d => d.key), h = .02, damp = (innerHeight * .035) ** 2;
+  for (let n = 0; n < 5; n++) {
+    stand(toPose(q)); const [x0, y0] = onScreen(at()); let ex = x - x0, ey = y - y0;
+    const far = Math.hypot(ex, ey); if (far < .5) break; if (far > 60) { ex *= 60 / far; ey *= 60 / far; }
+    const J = keys.map(k => { const was = q[k]; q[k] = was + h; stand(toPose(q)); const [a, b] = onScreen(at()); q[k] = was; return [(a - x0) / h, (b - y0) / h]; });
+    let a = damp, b = 0, c = damp; for (const [i, j] of J) { a += i * i; b += i * j; c += j * j; }
+    const det = a * c - b * b, u = (c * ex - b * ey) / det, w = (a * ey - b * ex) / det;
+    keys.forEach((k, i) => { q[k] = clamp(q[k] + J[i][0] * u + J[i][1] * w, ...LIMIT[k]); });
+  }
+}
+const inputs = new Map();
+function choose(id) {
+  part = id; const D = PARTS[id];
+  for (const [k, o] of Object.entries(PARTS)) { o.btn.setAttribute("aria-pressed", k === id); o.dot.classList.toggle("on", k === id); }
+  $("mirror").hidden = !D.twin; inputs.clear(); $("sliders").replaceChildren(...D.p.map(d => {
+    const l = document.createElement("label"), s = document.createElement("span"), out = document.createElement("output"), i = document.createElement("input");
+    l.className = "slide"; s.textContent = d.label; Object.assign(i, { type: "range", min: d.min, max: d.max, step: .01 });
+    i.oninput = () => { q[d.key] = i.value * d.sign; showAngles(); }; l.append(s, out, i); inputs.set(d, [i, out]); return l;
+  })); showAngles();
+}
+function showAngles() { for (const [d, [i, out]] of inputs) { const n = q[d.key] * d.sign || 0; i.value = n; out.textContent = `${Math.round(n * 57.3) || 0}°`; i.setAttribute("aria-valuetext", out.textContent); } }
+for (const [id, D] of Object.entries(PARTS)) {
+  const b = D.btn = document.createElement("button"); b.className = "key"; b.textContent = D.name; b.onclick = () => choose(id); $("parts").append(b);
+  const dot = D.dot = document.createElement("div"); dot.className = "dot"; $("dots").append(dot);
+  let off = null, last;
+  dot.onpointerdown = e => { e.preventDefault(); dot.setPointerCapture(e.pointerId); choose(id); const [x, y] = onScreen(D.at()); off = [x - e.clientX, y - e.clientY]; last = [e.clientX, e.clientY]; };
+  dot.onpointermove = e => {
+    if (!off) return;
+    if (id === "body") { q.twist = clamp(q.twist - (e.clientX - last[0]) / 160, ...LIMIT.twist); q.crouch = clamp(q.crouch + (e.clientY - last[1]) / 110, ...LIMIT.crouch); last = [e.clientX, e.clientY]; }
+    else reach(id, e.clientX + off[0], e.clientY + off[1]);
+    showAngles();
+  };
+  dot.onpointerup = dot.onpointercancel = () => { off = null; };
+}
+$("mirror").onclick = () => {
+  for (const [k, o] of Object.entries(q)) { const [limb, side, n] = k.split("."); if (limb === part.slice(0, 3) && side === part[3]) q[`${limb}.${side === "L" ? "R" : "L"}.${n}`] = /^(sz|ez|hz|hy)$/.test(n) ? -o : o; }
+};
+$("straight").onclick = () => { q = readPose(basePose(0, true)); act(null); heading = view.az; showAngles(); };
+function setMode(pose) {
+  if (pose === posing) return;
+  if (pose) { q = readPose(lastPose); poseW = 1; jumpY = vy = 0; if (!action) heading = view.az; choose(part); }     // start from whatever Emma was doing
+  posing = pose; document.body.classList.toggle("posing", pose); held.clear(); stick.x = stick.y = 0;
+  $("mMove").setAttribute("aria-pressed", !pose); $("mPose").setAttribute("aria-pressed", pose);
+  $("dock").hidden = $("pad").hidden = pose; $("dots").hidden = $("panel").hidden = !pose;
+}
+$("mMove").onclick = () => setMode(false); $("mPose").onclick = () => setMode(true);
+
+// ---------- input ----------
+const held = new Set(), stick = { x: 0, y: 0 };
+const WALK = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
+addEventListener("keydown", e => {
+  if (posing || !ready || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (WALK[e.code]) { held.add(WALK[e.code]); e.preventDefault(); }
+  else if (e.code === "Space" && !e.target.closest("button, a")) { e.preventDefault(); if (!e.repeat) jump(); }
+  else if (/^Digit\d$/.test(e.code) && !e.repeat) { const A = ACTIONS[(+e.code[5] + 9) % 10]; act(action === A ? null : A); }
+});
+addEventListener("keyup", e => { if (WALK[e.code]) held.delete(WALK[e.code]); });
+let shift = false; for (const n of ["keydown", "keyup"]) addEventListener(n, e => { shift = e.shiftKey; });
+addEventListener("blur", () => { held.clear(); shift = false; });
+addEventListener("click", e => { const b = e.target.closest("button"); if (b && e.detail) b.blur(); });   // so Space jumps after a mouse click
+$("jump").onclick = () => jump();
+{
+  const el = $("stick"), nub = el.firstElementChild; let id = null;
+  const set = e => { const r = el.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const m = Math.max(1, Math.hypot(x, y)); stick.x = x / m; stick.y = y / m; nub.style.transform = `translate(${stick.x * 34}px, ${stick.y * 34}px)`; };
+  el.onpointerdown = e => { id = e.pointerId; el.setPointerCapture(id); set(e); };
+  el.onpointermove = e => { if (e.pointerId === id) set(e); };
+  el.onpointerup = el.onpointercancel = () => { id = null; stick.x = stick.y = 0; nub.style.transform = ""; };
+}
+// the camera: drag to orbit, wheel or pinch to zoom
+const view = { az: .35, el: .2, d: 5, x: 0, z: 0, ox: 0, oy: 0 }, fingers = new Map();
+const zoom = k => { view.d = clamp(view.d * k, 2.4, 11); };
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.classList.add("turning"); };
+canvas.onpointermove = e => {
+  const was = fingers.get(e.pointerId); if (!was) return;
+  const now = [e.clientX, e.clientY];
+  if (fingers.size === 1) { view.az -= (now[0] - was[0]) * .007; view.el = clamp(view.el + (now[1] - was[1]) * .005, .03, 1.2); }
+  else { const o = [...fingers].find(([k]) => k !== e.pointerId)[1], len = p => Math.hypot(p[0] - o[0], p[1] - o[1]); zoom(len(was) / Math.max(1, len(now))); }
+  fingers.set(e.pointerId, now);
+};
+canvas.onpointerup = canvas.onpointercancel = e => { fingers.delete(e.pointerId); if (!fingers.size) canvas.classList.remove("turning"); };
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoom(Math.exp(e.deltaY * .0012)); }, { passive: false });
+
+// ---------- moving ----------
+let ready = false, rotY = 0, heading = 0, speed = 0, phase = 0, walkW = 0, jumpY = 0, vy = 0, air = 0, squash = 0, lastPose = basePose(0, true);
+function jump() { if (posing || jumpY > 0 || vy) return; act(null); vy = 3.1; }
+function move(dt) {
+  let x = stick.x, y = stick.y;
+  if (held.size) { x = held.has("right") - held.has("left"); y = held.has("down") - held.has("up"); }
+  const push = Math.min(1, Math.hypot(x, y)), go = push > .12 && !posing;
+  const run = held.size ? shift : push > .92;
+  if (go) {
+    if (action) act(null);
+    const c = Math.cos(view.az), s = Math.sin(view.az); heading = Math.atan2(x * c + y * s, -x * s + y * c);
+  }
+  speed += ((go ? (run ? 2.7 : 1.15 * (held.size ? 1 : Math.max(.5, push))) : 0) - speed) * ease(10, dt);
+  rotY += turnTo(rotY, heading) * ease(11, dt);
+  if (speed > .01) {
+    const p = RIG.position; p.x += Math.sin(rotY) * speed * dt; p.z += Math.cos(rotY) * speed * dt;
+    for (const b of blocks) { const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz) || 1e-4, r = b.r + .24; if (d < r) { p.x = b.x + dx / d * r; p.z = b.z + dz / d * r; } }
+    const d = Math.hypot(p.x, p.z), max = LAWN - .35; if (d > max) { p.x *= max / d; p.z *= max / d; }
+  }
+  const fast = clamp((speed - 1.15) / 1.55, 0, 1);
+  walkW = clamp(speed / 1, 0, 1) * (1 + .5 * fast); phase += speed * dt * lerp(8.5, 6, fast);
+  if (vy || jumpY > 0) { vy -= 9.8 * dt; jumpY += vy * dt; if (jumpY <= 0) { jumpY = vy = 0; squash = 1; } }
+  air += ((jumpY > 0 ? 1 : 0) - air) * ease(14, dt); squash *= 1 - ease(9, dt);
+}
+function movingPose(t, dt) {
+  const P = basePose(t, calm); addWalk(P, phase, walkW * (1 - air));
+  for (const A of ACTIONS) { A.a += ((A === action && !posing ? 1 : 0) - A.a) * ease(7, dt); if (A.a > .002) A.pose(P, t, A.a); }
+  if (air > .01) { mixArm(P.arms.L, { sx: -.3, sz: -1.5, ex: -.5, ez: 0 }, air); mixArm(P.arms.R, { sx: -.3, sz: 1.5, ex: -.5, ez: 0 }, air); }
+  const bend = air * .35 + squash * .4;
+  for (const k of ["L", "R"]) { P.legs[k].hx -= bend; P.legs[k].kx += 2 * bend; }
+  P.y += jumpY - squash * .025; P.rotY = rotY; return P;
+}
+function blend(A, B, w) { const P = { ...A, rotY }; for (const k of ["headX", "headY", "headZ", "lean", "twist", "hipRoll", "y", "bob"]) P[k] = lerp(A[k], B[k], w); for (const s of ["arms", "legs"]) for (const k of ["L", "R"]) for (const n in A[s][k]) P[s][k][n] = lerp(A[s][k][n], B[s][k][n], w); return P; }
+
+// ---------- frame ----------
+function resize() { gl.setPixelRatio(Math.min(devicePixelRatio || 1, LOW ? 1.5 : 2)); gl.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; }
+addEventListener("resize", resize); resize();
+function placeCamera(dt) {
+  const W = innerWidth, H = innerHeight, k = calm ? 1 : ease(7, dt), narrow = W <= 700, p = RIG.position;
+  view.x += (p.x - view.x) * k; view.z += (p.z - view.z) * k;
+  view.ox += ((posing && !narrow ? 162 : 0) - view.ox) * k; view.oy += ((narrow ? (posing ? H * .17 : 40) : posing ? 0 : 24) - view.oy) * k;   // keep Emma clear of the panels
+  const d = view.d * Math.max(1, .8 / cam.aspect) ** .5, c = Math.cos(view.el), y = .62;
+  cam.position.set(view.x + Math.sin(view.az) * c * d, y + Math.sin(view.el) * d, view.z + Math.cos(view.az) * c * d); cam.lookAt(view.x, y, view.z);
+  cam.setViewOffset(W, H, view.ox, view.oy, W, H); cam.updateMatrixWorld();
+  for (const o of tall) {
+    const ax = cam.position.x - p.x, az = cam.position.z - p.z, u = ((o.x - p.x) * ax + (o.z - p.z) * az) / (ax * ax + az * az);
+    const near = u > .08 && u < 1.25 && Math.hypot(p.x + ax * u - o.x, p.z + az * u - o.z) < 1.3;
+    for (const m of o.m.material) { m.opacity += ((near ? .12 : 1) - m.opacity) * k; m.transparent = m.opacity < .98; }
+  }
+}
+let before = 0;
+function frame(now) {
+  const t = now / 1000, dt = Math.min(.05, t - before || .016); before = t;
+  move(dt); let P = movingPose(t, dt);
+  if (posing) { P = toPose(q); P.blink = blinkAt(t); stand(P); }
+  else if (poseW > .002) { poseW *= 1 - ease(8, dt); P = blend(P, stand(toPose(q)), poseW); applyPose(EMMA, P); }
+  else applyPose(EMMA, P);
+  if (!posing) lastPose = P;
+  if (PROPS) {
+    updateProps(PROPS, new Set(action && action.props || []), t);
+    if (PROPS.all.camera.visible) { RIG.updateMatrixWorld(true); PROPS.all.camera.lookAt(EMMA.rig.F.getWorldPosition(v)); }
+  }
+  placeCamera(dt); RIG.updateMatrixWorld(true);
+  if (posing) for (const D of Object.values(PARTS)) { const [x, y] = onScreen(D.at()); D.dot.style.transform = `translate(${x}px, ${y}px)`; }
+  gl.render(scene, cam); requestAnimationFrame(frame);
+}
+loadEmma(EMMA).then(() => {
+  EMMA.rig.chest.add(bodyDot); bodyDot.position.set(0, .06, .16);
+  EMMA.rig.head.add(headDot); headDot.position.copy(EMMA.rig.F.position).add(V3(0, .25, .03));
+  PROPS = buildProps(EMMA); RIG.add(PROPS.world);
+  rotY = heading = view.az; ready = true;
+  requestAnimationFrame(t => { before = t / 1000; frame(t); $("note").classList.add("done"); act(ACTIONS[0]); setTimeout(() => { if (action === ACTIONS[0]) act(null); }, 2600); });
+  return loadKit().then(plant).catch(e => console.warn("The garden props did not load; Emma still works.", e));
+}).catch(e => { console.error(e); fail("Emma could not load. Check your connection and reload."); });
+</script>
+</body>
+</html>
