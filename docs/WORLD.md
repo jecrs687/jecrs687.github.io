@@ -7,6 +7,7 @@ The home page (`/`) is an island visitors walk around. It is built with plain sc
 | `index.html` | The page: buttons, place card, map, loader, and the redirect that sends deep links to `/app.html` |
 | `public/world/engine.js` | Terrain, chunks, mesh builder, materials, signs, collisions, sky and sea |
 | `public/world/places.js` | What stands where: island outline, paths, the places, people, cars and actions |
+| `public/world/game.js` | The game: capybara friend, goals, arrows, football, race, dance, deliveries, photos, sound, saved progress |
 | `public/world/world.js` | Walking, camera, light, moving things, map, quality steps and the opening |
 | `public/film/emma.js`, `props.bin`, `emma.bin` | Emma, the poses and the prop models, shared with the film |
 
@@ -24,11 +25,23 @@ Wild plants come from the chunk's own number, so a chunk always grows back the s
 
 ## Quality steps
 
-`LEVELS` in `world.js` sets sharpness, view distances and shadows. Phones start one step down. When frames take longer than 23 ms for a few seconds, the world drops one step.
+`LEVELS` in `world.js` sets sharpness, view distances and shadows. Phones start one step down. When frames take longer than 22 ms for a few seconds, the world drops one step. After half a minute of steady frames it tries one step up again, and remembers if that was too much.
+
+Phones held sideways get a tighter lens and their own layout (`max-height: 500px` in `world.css`).
 
 ## Night light
 
 Lamps are baked into the corners of nearby meshes when a chunk is built and faded in by the `uNight` value. There are no real point lights, so a hundred lamps cost nothing extra to draw.
+
+## The game
+
+- `GOALS` lists the 12 goals: when each is done and where its arrow points. Add one there and it shows up in the list, the guide and the map.
+- `NAV`, together with `PATHS`, is the net of points the arrows follow. Every new place needs its paths joined to it, or the arrows cut straight across.
+- `HOT` entries are the spots with a button. One with `run` does something; one with `pose` makes Emma act; `when` says if it is available.
+- `FRUIT`, `LOST`, `BOUNCE` and `PADS` are the yuzu, lost pups, trampolines and boost arrows. A third number on a yuzu is its height.
+- Riding lets Emma swim, up to 40 m from land and inside the map's edge.
+- Progress is saved in the browser under `emma-world`. Nothing is sent anywhere.
+- All sound is made in the browser with Web Audio, so there are no sound files.
 
 ## Adding a place
 

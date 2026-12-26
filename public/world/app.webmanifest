@@ -1,0 +1,1 @@
+{ "name": "Emma's world", "short_name": "Emma", "start_url": "/", "display": "fullscreen", "orientation": "any", "background_color": "#4f6fb0", "theme_color": "#4f6fb0", "icons": [{ "src": "/world/icon.png", "sizes": "512x512", "type": "image/png" }] }
