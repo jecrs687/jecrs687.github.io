@@ -7,8 +7,17 @@ The home page (`/`) is an island visitors walk around. It is built with plain sc
 | `index.html` | The page: buttons, place card, map, loader, and the redirect that sends deep links to `/app.html` |
 | `public/world/engine.js` | Terrain, chunks, mesh builder, materials, signs, collisions, sky and sea |
 | `public/world/places.js` | What stands where: island outline, paths, the places, people, cars and actions |
-| `public/world/game.js` | The game: capybara friend, goals, arrows, football, race, dance, deliveries, photos, sound, saved progress |
-| `public/world/world.js` | Walking, camera, light, moving things, map, quality steps and the opening |
+| `public/world/kit.js` | The shared names the scripts use to talk to each other: hooks, buttons, skills, breath, rails, wind |
+| `public/world/world.js` | Light, moving things, map, quality steps |
+| `public/world/move.js` | Input, the buttons under the right thumb, all of Emma's moves, poses and the camera |
+| `public/world/start.js` | The frame loop and the opening |
+| `public/world/hills2.js` | Waterfall, treehouses, pier, beach, fort, balloon, islets, animals and the people of the hills |
+| `public/world/toys.js` | Things to push, topple, kick and throw, with their physics |
+| `public/world/rides.js` | Skateboard, scooters, karts, jet skis, paper plane and the ramps |
+| `public/world/juice.js`, `sound.js` | Dust, trails, shake, weather, Emma's reactions; every sound and the music |
+| `public/world/town2.js` | City roofs, crane, park, market, Tokyo roofs, neon tower, garden, the train and everything that moves there |
+| `public/world/game.js` | Capybara friend, first goals, arrows, football, dance, deliveries, photos, saved progress |
+| `public/world/quests.js` | The reason to play: coins, stars, challenges, rivals, combos, unlocks, hints and the goals screen |
 | `public/film/emma.js`, `props.bin`, `emma.bin` | Emma, the poses and the prop models, shared with the film |
 
 ## How loading and deleting works
@@ -33,15 +42,42 @@ Phones held sideways get a tighter lens and their own layout (`max-height: 500px
 
 Lamps are baked into the corners of nearby meshes when a chunk is built and faded in by the `uNight` value. There are no real point lights, so a hundred lamps cost nothing extra to draw.
 
+## Moving
+
+- `move()` splits each frame into steps of about 1/120 s, so jumps and speeds are the same on slow and fast screens. `MV.mode` says what Emma is doing: ground, slide, air, glide, fly, pound, rail, zip or swim.
+- Speeds in metres a second: run 6, sprint 9, dash 15, fly 12.5, dive 24. A jump is 1.3 m high, a double jump 2.5 m.
+- The top of every solid (`W3D.block`, wide `W3D.round`) and every room holds Emma, so give solids the height that is drawn. Ledges up to 0.97 m above the feet are climbed when she jumps at them.
+- Another script can set `speed`, `vy` and `flying`; the next step goes along with it. Upward launches rise `vy * vy / 19.6` metres.
+- `RAILS` are drawn and ridden by `move.js`: "rail" points are where the feet go, "zip" points where the wire hangs. `WINDS` lift her while she glides or flies.
+- Extra buttons: `PAD.add({ id, text, key, when, down, up, icon, rank })`. On phones they take a free place in the arc around Jump, at most five at once, lowest rank first.
+- `ENERGY` pays for dashes and flying. It refills on the ground, in wind and over coins.
+- Stuck inside something or below the ground for 0.7 s: back to the last good spot.
+- `/#fly` opens the world with flying unlocked.
+
 ## The game
 
-- `GOALS` lists the 12 goals: when each is done and where its arrow points. Add one there and it shows up in the list, the guide and the map.
+- `GOALS` lists the 30 stars: when each is earned and where its arrow points. `game.js` holds the errands, `quests.js` adds the challenges and the stars that hang in the air. Anything in the list shows up in the goals screen, the guide and the map.
+- `PAR` and `TOP`, at the top of `quests.js`, hold every medal time and count and the speeds they are worked out from. Change the numbers there when Emma's speed changes.
+- `TRIALS` lists the challenges. Each has a start ring (`at`: x, z, facing) and a `kind`; `KINDS` holds the rules of each kind. Stepping into the ring starts it. Z or Retry starts again, Escape or Leave stops it.
+- `UNLOCKS` says what opens at how many stars. The glider opens at 3 and flying at 12, through `SKILL`.
+- `COMBO.add(name, points)` adds to the trick chain. `COINS.push([x, y, z])` places a coin; its position is its saved name, so moved coins count as new.
+- Coins, rings, hoops, pins and stars are instanced, one draw call for each kind on screen. The three rivals are ordinary `WALKERS`.
 - `NAV`, together with `PATHS`, is the net of points the arrows follow. Every new place needs its paths joined to it, or the arrows cut straight across.
 - `HOT` entries are the spots with a button. One with `run` does something; one with `pose` makes Emma act; `when` says if it is available.
 - `FRUIT`, `LOST`, `BOUNCE` and `PADS` are the yuzu, lost pups, trampolines and boost arrows. A third number on a yuzu is its height.
 - Riding lets Emma swim, up to 40 m from land and inside the map's edge.
 - Progress is saved in the browser under `emma-world`. Nothing is sent anywhere.
 - All sound is made in the browser with Web Audio, so there are no sound files.
+
+- A challenge starts when the player presses Play in its ring or stands still in it. Flying ones take off by themselves. The pins of Big strike are real toys, in the group `tumble`.
+- The numbers to tune (`TOP`, `PAR`, `RIVAL`) are at the top of `quests.js`.
+- `/#fly` in the address turns flying on, for testing.
+
+## Roofs in the city and Tokyo
+
+- `tower()` and `jp()` make their roofs, awnings and balconies solid by themselves (`townRoof`, `townStack`). `ROOFY(floors)` and `JROOF(floors)` give the height of a roof.
+- `TOWN.lids` are floors that only exist while Emma is above them, such as the café roof or the street bridge. Without them, yuzu and arrows meant for the street would land on the roof.
+- A `WINDS` entry with a `y` is a fan on that level: it tosses Emma up, and is not felt in the room below.
 
 ## Adding a place
 
