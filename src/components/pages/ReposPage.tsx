@@ -79,7 +79,7 @@ const filterRepos = (repos: Repo[], searchTerm: string, languageFilter: string):
             return matchesSearch && matchesLanguage;
         });
 
-const FloatingSymbol: React.FC<{ symbol: string; index: number }> = ({ symbol, index }) => (
+const FloatingSymbol: React.FC<{ symbol: string }> = ({ symbol }) => (
     <motion.div
         className="absolute text-cyber-500/10 dark:text-cyber-400/10 select-none"
         initial={{
@@ -386,7 +386,7 @@ const ReposPage: React.FC<ReposPageProps> = ({ info }) => {
 
             <div className="absolute inset-0 overflow-hidden pointer-events-none">
                 {TECH_SYMBOLS.map((symbol, i) => (
-                    <FloatingSymbol key={i} symbol={symbol} index={i} />
+                    <FloatingSymbol key={i} symbol={symbol} />
                 ))}
             </div>
 

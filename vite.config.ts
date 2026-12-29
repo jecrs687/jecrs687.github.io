@@ -29,11 +29,14 @@ export default defineConfig({
         app: path.resolve(__dirname, 'app.html'),
       },
       output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          '3d-vendor': ['three', '@react-three/fiber', '@react-three/drei', '@react-spring/three'],
-          'animation-vendor': ['framer-motion', 'react-spring'],
-          'charts-vendor': ['recharts'],
+        // Keep shared helpers out of the lazy scene and chart bundles.
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          if (!id.includes('/node_modules/')) return;
+          if (/\/node_modules\/(react|react-dom|react-router-dom|react-router|scheduler)\//.test(id)) return 'react-vendor';
+          if (/\/node_modules\/(three|@react-three\/fiber)\//.test(id)) return '3d-vendor';
+          if (/\/node_modules\/(framer-motion|motion-dom|motion-utils|react-spring|@react-spring)\//.test(id)) return 'animation-vendor';
+          if (id.includes('/node_modules/recharts/')) return 'charts-vendor';
         },
       },
     },

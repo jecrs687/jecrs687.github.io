@@ -105,6 +105,7 @@ const InterestCard = ({ icon: Icon, title, description, color }: InterestCardPro
 const Home = () => {
   const { theme } = useTheme();
   const controls = useAnimation();
+  const heroRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [currentMood, setCurrentMood] = useState(0);
 
@@ -191,49 +192,15 @@ const Home = () => {
     return () => {
       clearInterval(moodInterval);
     };
-  }, [controls]);
-
-  // Generate random particles for the hero section
-  const generateParticles = (count: number) => {
-    return Array.from({ length: count }).map((_, i) => {
-      const size = Math.random() * 4 + 2;
-      const x = Math.random() * 100;
-      const delay = Math.random() * 10;
-      const duration = Math.random() * 20 + 10;
-
-      return (
-        <motion.div
-          key={`particle-${i}`}
-          className={`absolute ${i % 3 === 0 ? 'bg-sakura-400/30' : i % 3 === 1 ? 'bg-cyber-400/30' : 'bg-fuji-400/30'} rounded-full`}
-          style={{
-            width: size,
-            height: size,
-            left: `${x}%`,
-            top: '-5%',
-          }}
-          animate={{
-            top: '105%',
-            x: [0, Math.random() * 100 - 50, Math.random() * 100 - 50, Math.random() * 100 - 50],
-          }}
-          transition={{
-            duration: duration,
-            ease: "linear",
-            repeat: Infinity,
-            repeatType: "loop",
-            delay: delay,
-          }}
-        />
-      );
-    });
-  };
+  }, [controls, moods.length]);
 
   return (
     <div ref={containerRef} className="relative min-h-screen overflow-hidden">
       {/* Hero Section with 3D Background */}
-      <section className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden">
+      <section ref={heroRef} className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden">
         {/* 3D animated background */}
         <div className="absolute inset-0 -z-10">
-          <HeroBackground theme={theme} />
+          <HeroBackground theme={theme} eventSource={heroRef} />
         </div>
 
         {/* Background decorative circles */}
@@ -256,9 +223,6 @@ const Home = () => {
             animation: 'gradient-y 15s ease infinite'
           }}
         ></div>
-
-        {/* Animated floating particles */}
-        {generateParticles(15)}
 
         {/* Content */}
         <div className="container mx-auto px-4 relative z-10">
@@ -389,10 +353,10 @@ const Home = () => {
           </motion.div>
         </div>
 
-        {/* Floating Totoro */}
-        <div className="absolute right-8 sm:right-20 bottom-44 sm:bottom-24 h-24 md:h-40 z-10 opacity-80 hover:opacity-100 transition-opacity duration-300">
+        {/* Keep the decorative animation clear of the navigation links. */}
+        <div aria-hidden="true" className="pointer-events-none absolute right-4 bottom-6 w-[18%] max-w-60 opacity-80 motion-reduce:hidden">
           <animated.div style={{ transform: y.to(value => `translateY(${value}px)`) }}>
-            <img src={"assets/pikachu.gif"} alt="Totoro" className="h-full object-contain w-[350px] sm:w-[350px] md:w-[475px]" />
+            <img src="assets/pikachu.gif" alt="" className="w-full object-contain" />
           </animated.div>
         </div>
 

@@ -22,7 +22,7 @@ interface SceneState {
 }
 
 export const useSceneStore = create<SceneState>()(
-    immer((set, get) => ({
+    immer((set) => ({
         currentScene: 'home',
         previousScene: null,
         isTransitioning: false,

@@ -12,6 +12,7 @@ The home page (`/`) is an island visitors walk around. It is built with plain sc
 | `public/world/kit.js` | The shared names the scripts use to talk to each other: hooks, buttons, skills, breath, rails, wind |
 | `public/world/world.js` | Light, moving things, map, quality steps |
 | `public/world/move.js` | Input, the buttons under the right thumb, all of Emma's moves, poses and the camera |
+| `public/world/lighting.js` | Generated HDR environment and ground detail, bloom, depth of field and final colour |
 | `public/world/start.js` | The frame loop, the pause screen and the settings (`OPT`) |
 | `public/world/hills2.js` | Waterfall, treehouses, pier, beach, fort, balloon, islets, animals and the people of the hills |
 | `public/world/toys.js` | Things to push, topple, kick and throw, with their physics |
@@ -41,6 +42,18 @@ Wild plants come from the chunk's own number, so a chunk always grows back the s
 `LEVELS` in `world.js` sets sharpness, view distances and shadows. Phones start one step down. When frames take longer than 22 ms for a few seconds, the world drops one step. After half a minute of steady frames it tries one step up again, and remembers if that was too much.
 
 Phones held sideways get a tighter lens and their own layout (`max-height: 500px` in `world.css`).
+
+### How the picture is drawn
+
+- The quality governor caps the drawing buffer at 3.7 million pixels on desktop and 1.6 million on low-power devices. The CSS size and touch coordinates stay unchanged.
+- WebGL2 levels 0 and 1 draw the scene once into a colour and depth target. Low-power devices only do this on Best. A quarter-resolution highlight pass feeds bloom. The final pass grades the colour and softens scenery at least 10 metres beyond Emma. It runs before photo capture. Lower levels render directly and free the targets.
+- Less motion disables distance blur, drifting pollen and the movement-driven wake. The existing wave animation slows down.
+- Three.js r149 normally encodes built-in materials differently when a render target is active. The island keeps them in sRGB alongside the hand-written sky and water shaders. Check both rendering paths when updating Three.js.
+- On desktop WebGL2 with floating-point colour buffers, a generated HDR panorama lights Emma and the physical materials. The panorama stays fixed as the sun moves. Its contribution to Emma fades at night. The ground and sea reflect the current sky analytically. Pavement also uses the local baked lamp colour. These reflections omit nearby geometry.
+- At load time, `bakeContacts` approximates ambient occlusion from solid footprints in the terrain map's alpha channel. Levels 0–2 use a seeded normal and roughness tile. The tile occupies 8 KiB in BC1 on S3TC hardware and 64 KiB in RGBA elsewhere.
+- Distant chunk meshes use signed 16-bit positions in steps of 1/256 metre when they fit. The mesh scale and culling sphere account for this. Nearby geometry stays full precision.
+
+To check a release, open `/#hills`, `/#city` and `/#tokyo` in the production preview. Switch between Best, Light and Auto in Pause, resize the window and check a photo. Check the console for shader errors on localhost. `gl.info.render.calls` includes all passes for the frame.
 
 ## Night light
 

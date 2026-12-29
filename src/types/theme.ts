@@ -1,5 +1,3 @@
-import { ComponentType } from 'react';
-
 export type Theme = 'light' | 'dark';
 
 export type SceneType = 'home' | 'cyber' | 'dojo' | 'library' | 'studio';

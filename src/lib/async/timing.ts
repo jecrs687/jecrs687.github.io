@@ -7,7 +7,7 @@ export const debounce = <T extends AnyFunction>(
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     return (...args: Parameters<T>) => {
-        timeoutId && clearTimeout(timeoutId);
+        if (timeoutId !== null) clearTimeout(timeoutId);
         timeoutId = setTimeout(() => fn(...args), delayMs);
     };
 };

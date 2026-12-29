@@ -31,7 +31,12 @@ function setLevel(n) {
 }
 let VW = 1, VH = 1;                                  // the size of the picture on screen; follows turning the phone
 function resize() {
-  VW = canvas.clientWidth || innerWidth; VH = canvas.clientHeight || innerHeight; gl.setPixelRatio(Math.min(devicePixelRatio || 1, LEVELS[level].px)); gl.setSize(VW, VH, false); cam.aspect = VW / VH;
+  VW = canvas.clientWidth || innerWidth; VH = canvas.clientHeight || innerHeight;
+  // Bound the colour and depth attachments on high-DPI and ultrawide screens.
+  const budget = LOW ? 1600000 : 3700000;
+  gl.setPixelRatio(Math.min(devicePixelRatio || 1, LEVELS[level].px, Math.sqrt(budget / (VW * VH))));
+  gl.setSize(VW, VH, false); cam.aspect = VW / VH;
+  if (typeof islandLight !== "undefined") islandLight.resize();
   cam.fov = cam.aspect > 1.9 ? 42 : cam.aspect < .7 ? 52 : 46; cam.updateProjectionMatrix();   // sideways phones are very wide: a tighter lens keeps Emma big and draws less
 }
 if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas); else addEventListener("resize", resize);
@@ -59,6 +64,7 @@ function light(x, z) {
   const w = PLACES.map(p => 1 - smooth(-16, 32, rectDist(x, z, p))), rest = Math.max(0, 1 - w.reduce((a, b) => a + b, 0)), sum = rest + w.reduce((a, b) => a + b, 0);
   for (const k in OPEN) { const v = OPEN[k].map(n => n * rest / sum); ENVS.forEach((e, i) => { if (w[i]) e[k].forEach((n, j) => { v[j] += n * w[i] / sum; }); }); const f = (FESTA.night || 0) * w[0]; env[k] = f ? v.map((n, j) => lerp(n, PARTY[k][j], f)) : v; }
   U.uNight.value = env.night[0]; U.uDay.value = env.day[0]; raw3(U.uSkyTop.value, env.top); raw3(U.uSkyLow.value, env.low); raw3(sky.material.uniforms.haze.value, env.haze); raw3(MAT_SIGN.uniforms.fogColor.value, env.haze); raw3(U.uDeep.value, env.deep); raw3(U.uShallow.value, env.shallow); raw3(U.uSunCol.value, env.kc.map(v => v * lerp(1, .8, env.night[0]))); U.uSun.value.set(...env.sun).normalize();
+  for (const m of probeMaterials) m.envMapIntensity = .32 * U.uDay.value;
   lit3(scene.fog.color, env.haze); lit3(hemi.color, env.hs); lit3(hemi.groundColor, env.hg); hemi.intensity = env.hi[0]; lit3(key.color, env.kc); key.intensity = env.ki[0]; lit3(fill.color, env.fc); fill.intensity = env.fi[0]; lit3(clouds.material.color, env.cloud); lit3(clouds.material.emissive, env.cloud.map(v => v * .55));
 }
 // the whole island from afar, in one drawing: hills, houses and landmarks as plain shapes. It fades in where the last chunks end
@@ -78,7 +84,10 @@ ON.setup.push(() => {
 });
 const LAMP = { value: new THREE.Color() };           // the lamps around Emma, as one colour
 function lampAt(x, y, z, out) { const c = cellAt(x, z); let r = 0, g = 0, b = 0; if (c) for (const l of c.lamps) { const d = (x - l.x) ** 2 + (y - l.y) ** 2 + (z - l.z) ** 2, R = l.r * l.r; if (d < R) { const f = (1 - d / R) ** 2 / 255; r += l.c[0] * f; g += l.c[1] * f; b += l.c[2] * f; } } out[0] = Math.min(1, r); out[1] = Math.min(1, g); out[2] = Math.min(1, b); return out; }
-function lampLight(m) { const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.uniforms.uLamp = LAMP; s.fragmentShader = "uniform vec3 uLamp;\n" + s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLamp;"); }; const k = m.type + Math.random(); m.customProgramCacheKey = () => k; }
+const probeMaterials = new Set();
+function lampLight(m) {
+  if (m.isMeshStandardMaterial) probeMaterials.add(m);
+  const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.uniforms.uLamp = LAMP; s.fragmentShader = "uniform vec3 uLamp;\n" + s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLamp;"); }; const k = m.type + Math.random(); m.customProgramCacheKey = () => k; }
 
 // things that would hide Emma from the camera get a soft hole; only the chunks in between use this material
 const MAT_HOLE = worldMaterial(function hole(s) { s.uniforms.uHole = uHole; s.fragmentShader = "uniform vec4 uHole;\n" + s.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n" + HOLE("vViewPosition.z")); });
