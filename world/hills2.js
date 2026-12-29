@@ -20,9 +20,9 @@ function crag(x, z, w, d, ry, top, { cap = "#7fa646", hang = 0, cam = false } = 
   W3D.plat(x, z, w, d, ry, top); W3D.block(x, z, w, d, ry, hang ? y0 + .2 : y0 - 1, top, cam || (H > 4 && Math.min(w, d) > 3));
   const G = rgbOf(cap), draw = rows => M => {
     const f = M.n; M.room(n * (rows.length + 1) + 2, n * rows.length * 6 + n * 6);
-    edge.forEach(([u, v]) => M.v(u * 1.03, H, v * 1.03, ...G)); rows.forEach(([q, k, wob], r) => edge.forEach(([u, v], i) => { const h = hash2(seed + i * 7, r * 11), s = k + (h - .5) * wob, C = rgbOf(ROCK[(r + (h > .6 ? 1 : 0)) % 4]), a = (.8 + .28 * hash2(seed + i, r + 5)) * (1 - .22 * q); M.v(u * s, H * (1 - q) - (r ? (hash2(seed + i * 3, r) - .5) * Math.min(1.1, H * .16) : .13), v * s, C[0] * a, C[1] * a, C[2] * a); }));
+    edge.forEach(([u, v]) => M.v(u * 1.03, H, v * 1.03, ...G, 7)); rows.forEach(([q, k, wob], r) => edge.forEach(([u, v], i) => { const h = hash2(seed + i * 7, r * 11), s = k + (h - .5) * wob, C = rgbOf(ROCK[(r + (h > .6 ? 1 : 0)) % 4]), a = (.8 + .28 * hash2(seed + i, r + 5)) * (1 - .22 * q); M.v(u * s, H * (1 - q) - (r ? (hash2(seed + i * 3, r) - .5) * Math.min(1.1, H * .16) : .13), v * s, C[0] * a, C[1] * a, C[2] * a, 7); }));
     for (let r = 0; r < rows.length; r++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = f + r * n + i, b = f + r * n + j; M.t(a + n, a, b + n); M.t(b + n, a, b); }
-    const m = M.v(0, H + .02, 0, ...G.map(v => v * 1.06)); for (let i = 0; i < n; i++) M.t(m, f + (i + 1) % n, f + i); if (hang) { const e = f + rows.length * n, o = M.v(0, 0, 0, 90, 66, 54); for (let i = 0; i < n; i++) M.t(o, e + i, e + (i + 1) % n); }
+    const m = M.v(0, H + .02, 0, ...G.map(v => v * 1.06), 7); for (let i = 0; i < n; i++) M.t(m, f + (i + 1) % n, f + i); if (hang) { const e = f + rows.length * n, o = M.v(0, 0, 0, 90, 66, 54, 7); for (let i = 0; i < n; i++) M.t(o, e + i, e + (i + 1) % n); }
   };
   const full = hang ? [[0, .97, .04], [.35, 1.06, .16], [.75, .92, .2], [1, .6, .2]] : H > 2.4 ? [[0, .97, .04], [.13, 1.06, .16], [.3, 1.0, .14], [.5, 1.13, .3], [.72, 1.12, .26], [1, 1.36, .24]] : [[0, .97, .04], [.45, 1.08, .16], [1, 1.24, .2]];
   put(x, z, ry, draw(full), H > 1.8 ? draw(hang ? [[0, .97, .04], [.5, 1, .1], [1, .6, .2]] : [[0, 1, .04], [1, 1.25, .2]]) : null, y0);
@@ -31,7 +31,24 @@ function crag(x, z, w, d, ry, top, { cap = "#7fa646", hang = 0, cam = false } = 
 function h2log(M, a, b, r, col) { M.beam(a, b, r, col); const f = M.n - 8; M.room(0, 12); for (const [p, q, s] of [[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6]]) M.t(f + p, f + q, f + s); }
 // a floor of planks. legs: how far down its posts reach
 function deck(x, z, w, d, ry, top, { legs = 0, cols = WOOD, rim = true } = {}) {
-  W3D.plat(x, z, w, d + .1, ry, top); put(x, z, ry, M => { const n = Math.max(2, Math.round(d / .42)); for (let i = 0; i < n; i++) M.box(w + (hash2(i, n) - .5) * .12, .09, d / n - .035, cols[(i * 7) % cols.length], 0, -.09, -d / 2 + (i + .5) * d / n, { shade: .8 }); if (rim) for (const s of [-1, 1]) M.box(.12, .16, d, "#7a5230", s * (w / 2 - .22), -.25, 0); if (legs) for (const i of [-1, 1]) for (const j of [-1, 1]) M.cyl(.1, .08, legs, 6, "#6b4a2c", i * (w / 2 - .22), -legs - .08, j * (d / 2 - .25), { cap: false }); }, M => M.box(w, .2, d, cols[0], 0, -.2, 0), top);
+  W3D.plat(x, z, w, d + .1, ry, top);
+  put(x, z, ry, M => {
+    const n = Math.max(2, Math.round(d / .42));
+    for (let i = 0; i < n; i++) {
+      const at = -d / 2 + (i + .5) * d / n;
+      M.box(w + (hash2(i, n) - .5) * .12, .09, d / n - .025, cols[(i * 7) % cols.length], 0, -.09, at, { shade: .68, trim: 2 });
+      if (rim) for (const s of [-1, 1]) {
+        M.floor(.038, .038, "#514236", s * (w / 2 - .22), .004, at, { ry: i * 2.6 });
+      }
+    }
+    if (rim) for (const s of [-1, 1]) M.box(.12, .16, d, "#7a5230", s * (w / 2 - .22), -.25, 0);
+    if (legs) for (const i of [-1, 1]) for (const j of [-1, 1]) {
+      const px = i * (w / 2 - .22), pz = j * (d / 2 - .25);
+      M.cyl(.1, .08, legs, 8, "#6b4a2c", px, -legs - .08, pz, { cap: false });
+      M.cyl(.093, .092, .096, 8, "#51483d", px, -.42, pz, { cap: false });
+      M.beam([px, -.65, pz], [px - i * .46, -.18, pz], .049, "#6b4a2c");
+    }
+  }, M => M.box(w, .2, d, cols[0], 0, -.2, 0), top);
 }
 // a hanging bridge between two points: every plank is a small floor, so walking over it follows the dip
 function ropeBridge(a, b, sag, w = 1.5) {
@@ -58,6 +75,98 @@ function cloth(M, x0, y0, z0, x1, z1, h, col, sway = 150) { const c = rgbOf(col)
 function flag(M, x, y, z, h, a, b) { M.cyl(.05, .035, h, 6, "#8a5f36", x, y, z); M.blob(.07, .07, .07, "#ffd23f", x, y + h + .04, z, { rough: 0 }); const w = h * .42, A = rgbOf(a), B = rgbOf(b), f = M.n; M.room(9, 36); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) M.v(x + .04 + w * i / 2, y + h - .05 - j * w * .3, z + (i === 1 ? .07 : 0), ...(j === 1 ? B : A), 0, i * 95); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const p = f + i * 3 + j; for (const [q, s, u] of [[0, 1, 3], [1, 4, 3]]) { M.t(p + q, p + s, p + u); M.t(p + q, p + u, p + s); } } }
 const laundry = (a, b, y, n) => put(a[0], a[1], 0, M => { const dx = b[0] - a[0], dz = b[1] - a[1], C = ["#fffdf4", "#5fb4d8", "#ef8a9a", "#ffd23f", "#8fc98a", "#f0a060"]; M.wire([0, 0, 0], [dx, 0, dz], .18, "#e8dcc0", .012, 6); for (let i = 0; i < n; i++) { const u = (i + .6) / (n + .2), v = u + .55 / (n + .2) * (.7 + .5 * hash2(i, 3)); cloth(M, dx * u, -.72 * u * (1 - u), dz * u, dx * v, dz * v, .55 + hash2(i, n) * .4, C[(i * 5 + n) % 6]); } }, null, y);
 
+// Small fittings built straight into the near chunk. Duplicate the inner lip
+// so the dark glass stays distinct from the raised metal frame.
+function porthole(M, x, y, z, r, side, metal, glass) {
+  const f = M.n, N = 8;
+  M.room(3 * N + 1, N * 9);
+  for (let i = 0; i < N; i++) {
+    const a = i * TAU / N, u = Math.cos(a) * r * side, v = Math.sin(a) * r;
+    M.v(x + u, y + v, z, ...rgbOf(metal));
+    M.v(x + u * .74, y + v * .74, z + .035 * side, ...rgbOf(metal));
+    M.v(x + u * .74, y + v * .74, z + .035 * side, ...rgbOf(glass));
+  }
+  const centre = M.v(x, y, z + .006 * side, ...rgbOf(glass));
+  for (let i = 0; i < N; i++) {
+    const a = f + 3 * i, b = f + 3 * ((i + 1) % N);
+    M.t(a, b, a + 1); M.t(a + 1, b, b + 1); M.t(centre, a + 2, b + 2);
+  }
+}
+function hutTrim(M, i) {
+  const ivory = "#fff0ca", shutter = i === 1 ? "#318678" : "#b05e42";
+  M.box(1.86, .08, .14, "#a76339", 0, 2.26, 0);
+  for (const s of [-1, 1]) {
+    M.box(1.8, .095, .075, TRUNK, 0, 1.54, s * .78);
+    for (const q of [-1, 1]) {
+      M.box(.08, 1.58, .08, ivory, s * .68, 0, q * .53);
+      M.beam([s * .91, 1.6, q * .8], [s * .91, 2.31, 0], .045, ivory);
+    }
+    M.box(.19, .54, .065, shutter, s * .36, .68, .58);
+    for (const h of [.75, 1.1]) M.pane(.16, .04, ivory, s * .36, h, .616);
+    M.box(.045, .55, .055, ivory, s * .24, .68, .58);
+  }
+  M.box(.55, .045, .05, ivory, 0, 1.2, .58);
+  M.pane(.5, .035, ivory, 0, .94, .582);
+  M.pane(.035, .5, ivory, 0, .7, .583);
+  M.box(.78, .14, .19, "#914534", 0, .55, .63, { tx: 1.12 });
+  for (let j = -2; j <= 2; j++) {
+    const h = .76 + (j % 2) * .045;
+    M.tuft(j * .145, .68, .65, .145, "#42763b", "#a9ce5c");
+    M.cyl(.045, .068, .058, 5, j % 2 ? "#ff636a" : "#ffdb53", j * .145, h, .66);
+  }
+  M.box(.61, .08, .09, ivory, -.25, 1.1, -.58);
+  M.box(.055, .055, .045, "#efb145", -.1, .53, -.58);
+}
+function balloonTrim(M) {
+  // Woven basket rim under the deck, open on the glider approach above it.
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const d = 2.05 + .035 * i, col = i % 2 ? "#d69e59" : "#9a6031";
+      M.box(2 * d, .097, .11, col, 0, -.52 + i * .102, s * d);
+      M.box(.11, .097, 2 * d, col, s * d, -.52 + i * .102, 0);
+    }
+    for (let i = -2; i <= 2; i++) {
+      M.beam([i, -.52, s * 2.12], [i, -.1, s * 2.23], .038, TRUNK);
+      M.beam([s * 2.12, -.52, i], [s * 2.23, -.1, i], .038, TRUNK);
+    }
+    // Burner hangs from the throat ring on a brass cradle.
+    M.beam([s * .19, 2.2, 0], [s * .89, 2.62, 0], .035, "#c78346");
+    M.cyl(.26, .26, .04, 8, "#dfab5e", 0, 2.23 + s * .095, 0);
+  }
+  M.cyl(.88, .96, .15, 12, "#5e4031", 0, 2.5, 0, { cap: false });
+  M.cyl(.95, 1.04, .08, 12, "#efbd69", 0, 2.64, 0, { cap: false });
+}
+function beachTrim(M, i) {
+  const white = "#fff8de", navy = "#21476a";
+  for (const s of [-1, 1]) {
+    M.box(.095, 1.72, .085, white, s * .44, 0, 1.14);
+    M.box(.09, 2.11, .09, white, s * 1.08, 0, 1.08);
+    M.beam([s * 1.36, 2.1, 1.36], [0, 3, 1.36], .055, white);
+    M.beam([s * 1.36, 2.1, -1.36], [0, 3, -1.36], .055, white);
+    M.box(.09, .08, 2.8, white, s * 1.33, 2.06, 0);
+  }
+  M.box(1.04, .095, .14, white, 0, 1.63, 1.16);
+  M.box(2.4, .085, .13, white, 0, 2.05, 1.12);
+  porthole(M, 0, 1.21, 1.13, .218, 1, white, navy);
+  for (let j = 0; j < 3; j++) M.pane(.52, .05, navy, 0, .27 + j * .105, 1.13);
+  for (let j = 0; j <= i; j++) M.pane(.31 - j * .02, .095, white, .85, .33 + j * .16, 1.295);
+  M.pane(.035, 1.62, white, .85, .03, 1.297);
+  // A striped towel over a little beach rail.
+  M.box(.5, .055, .14, TRUNK, -.78, .92, 1.18);
+  M.pane(.38, .58, "#50b6ad", -.78, .39, 1.26);
+  for (let j = 0; j < 3; j++) M.pane(.38, .04, white, -.78, .43 + j * .16, 1.267);
+}
+function pierLamp(M) {
+  const brass = "#bd8243", frame = "#334459";
+  M.cyl(.17, .14, .1, 6, frame, 0, 1.89, 0);
+  M.cyl(.15, .16, .31, 6, "#ffdc8c", 0, 1.99, 0, { glow: 128 });
+  M.cyl(.23, .065, .15, 6, frame, 0, 2.3, 0);
+  M.cyl(.055, .04, .08, 5, brass, 0, 2.45, 0);
+  for (let i = 0; i < 6; i++) {
+    const a = i * TAU / 6;
+    M.box(.027, .33, .027, brass, Math.cos(a) * .155, 1.98, Math.sin(a) * .155);
+  }
+}
 // ---------- the places ----------
 BUILDERS.wildHills = () => {
   const k = (...a) => W3D.kit(...a), G = groundH;
@@ -66,7 +175,7 @@ BUILDERS.wildHills = () => {
   for (const [x, z, w, d, ry, top] of [[-138.2, -30.6, 3.4, 2.8, .1, 7.3], [-138, -22.9, 3.6, 2.9, -.1, 9.5], [-143.6, -31, 1.7, 1.6, .4, 1.9], [-141.2, -32.4, 1.7, 1.7, .9, 3], [-139, -34, 1.8, 1.7, .2, 4.1], [-136.4, -34.8, 1.8, 1.8, .6, 5.2], [-134.8, -32.9, 1.7, 1.6, .3, 6.3], [-136, -30.9, 1.5, 1.7, .1, 8.5],
     [-132.4, -28, 6, 7, .06, 12], [-134.9, -24.6, 2, 2, .3, 10.7], [-131, -29.4, 3.6, 4, .2, 14.2], [-132.9, -26.4, 1.7, 1.7, .5, 13.1], [-130.6, -30.4, 2.4, 2.4, .5, 16.4], [-132.2, -30.6, 1.3, 1.5, .1, 15.3], [-128.9, -20.4, 2.1, 1.9, .3, 6], [-126.7, -22.4, 2, 2, .8, 7.1], [-125.4, -25.2, 2, 2, .2, 8.2], [-126, -28.2, 2, 2, .5, 9.3], [-127.2, -31.2, 2.1, 2, .9, 10.4], [-129.6, -33, 2, 1.8, .2, 11.4]]) crag(x, z, w, d, ry, top);
   crag(-137.4, -26.8, 4.6, 4.4, 0, 9.6, { hang: 5.6, cam: true }); W3D.lamp(-137.6, 2, -26.8, 4.5, "#8fe3ff", .8);
-  put(POOL[0], POOL[1], 0, M => { M.cyl(4.7, 4.7, .02, 24, "#5cc0cf", 0, 0, 0); M.cyl(3.2, 3.2, .02, 18, "#3fa3bf", .3, .015, 0); for (let i = 0; i < 17; i++) { const a = i / 17 * TAU + .2; if (Math.abs(turnTo(a, 0)) < .45 || Math.abs(turnTo(a, -1.8)) < .35) continue; M.model(model(i % 3 ? "rock_b" : "rock_a"), Math.cos(a) * 4.8, -.22, Math.sin(a) * 4.8, i, .8 + hash2(i, 2) * .5); } for (let i = 0; i < 5; i++) { const a = 2 + i * .5; M.model(model("fern"), Math.cos(a) * 5.7, .1, Math.sin(a) * 5.7, i, .9); } }, M => M.cyl(4.7, 4.7, .02, 12, "#5cc0cf"), POOL[2]);
+  put(POOL[0], POOL[1], 0, M => { M.cyl(4.7, 4.7, .02, 24, "#5cc0cf", 0, 0, 0, { water: true }); M.cyl(3.2, 3.2, .02, 18, "#3fa3bf", .3, .015, 0, { water: true }); for (let i = 0; i < 17; i++) { const a = i / 17 * TAU + .2; if (Math.abs(turnTo(a, 0)) < .45 || Math.abs(turnTo(a, -1.8)) < .35) continue; M.model(model(i % 3 ? "rock_b" : "rock_a"), Math.cos(a) * 4.8, -.22, Math.sin(a) * 4.8, i, .8 + hash2(i, 2) * .5); } for (let i = 0; i < 5; i++) { const a = 2 + i * .5; M.model(model("fern"), Math.cos(a) * 5.7, .1, Math.sin(a) * 5.7, i, .9); } }, M => M.cyl(4.7, 4.7, .02, 12, "#5cc0cf"), POOL[2]);
   put(-130.6, -30.4, 0, M => { flag(M, .5, 0, .4, 3, "#2f8f56", "#ffe45c"); for (let i = 0; i < 3; i++) M.blob(.24 - i * .06, .15, .24 - i * .06, ROCK[i], -.7, .1 + i * .24, -.6); }, M => { M.cyl(.06, .05, 3, 4, "#8a5f36", .5, 0, .4); M.box(1.2, .7, .05, "#2f8f56", 1.1, 2.2, .4); }, 16.4);
   put(-136.6, -26.8, 0, M => { M.box(.7, .36, .46, "#8a5a34", .4, 0, 0, { ry: .4 }); M.box(.74, .2, .5, "#a8743f", .4, .36, 0, { ry: .4, tz: .5 }); for (let i = 0; i < 6; i++) M.cyl(.09, .01, .3 + hash2(i, 1) * .4, 5, i % 2 ? "#8fe3ff" : "#c9a8ff", .3 + hash2(i, 4) * .9, 0, (i - 2.5) * .62, { glow: 128 }); }, null, .75);
   ropeBridge([-149.6, 8.4, -19.8], [-139.6, 9.5, -22.8], .75);
@@ -74,7 +183,7 @@ BUILDERS.wildHills = () => {
   // a tethered balloon with a deck: rising air beside the lookout lifts a glider up to it. The top of the balloon is a trampoline
   { const bx = -152, bz = -22.6, by = 19; WINDS.push({ x: -157.8, z: -18, r: 4.4, top: 25, up: 7 }); deck(bx, bz, 4.4, 4.4, 0, by, { cols: ["#c98d4a", "#b87b3c"] }); bounceOn(bx, bz, 11, by + 11.1, 2.6); W3D.round(bx, bz, 3.3, 5.6, by + 4); W3D.round(bx, bz, 1.9, 1.9, by + 9);
     const skin = (M, n) => { const C = ["#e8503f", "#ffd23f", "#fffdf4", "#2fa866", "#3a7bd5", "#fffdf4"], R = [[.9, 2.6], [2.5, 4.1], [3.7, 6], [3.9, 7.8], [3.1, 9.6], [1.4, 11]], N = n; for (let i = 0; i < N; i++) { const a = i / N * TAU, b = (i + 1) / N * TAU, c = rgbOf(C[i % 6]); for (let j = 0; j < R.length - 1; j++) { M.room(4, 6); const f = M.n, k = .82 + j * .045; for (const [q, e] of [[a, R[j]], [b, R[j]], [b, R[j + 1]], [a, R[j + 1]]]) M.v(Math.cos(q) * e[0], e[1], Math.sin(q) * e[0], c[0] * k, c[1] * k, c[2] * k); M.t(f, f + 2, f + 1); M.t(f, f + 3, f + 2); } } M.cyl(1.4, 1.35, .12, N, "#e8503f", 0, 10.98, 0); };
-    put(bx, bz, 0, M => { skin(M, 12); for (const i of [-1, 1]) for (const j of [-1, 1]) { M.beam([i * 2, 0, j * 2], [i * .62, 2.7, j * .62], .025, "#e8d9a8"); M.cyl(.08, .07, .8, 6, TRUNK, i * 2.05, 0, j * 2.05); } for (const s of [-1, 1]) { M.beam([-2.05, .7, s * 2.05], [2.05, .7, s * 2.05], .025, "#e8d9a8"); } M.beam([2.05, .7, -2.05], [2.05, .7, 2.05], .025, "#e8d9a8"); M.box(.5, .3, .5, "#5a5f6a", 0, 2.1, 0); M.cyl(.12, .02, .55, 6, "#ffb347", 0, 2.4, 0, { glow: ALWAYS }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; M.blob(.16, .22, .16, "#c9a368", Math.cos(a) * 2.3, -.42, Math.sin(a) * 2.3); } M.beam([0, -.2, 0], [1.4, G(bx + 1.4, bz + 1) - by, 1], .03, "#c9a368"); M.model(model("picnic"), -.7, 0, .5, .3, .8); }, M => skin(M, 6), by);
+    put(bx, bz, 0, M => { skin(M, 12); balloonTrim(M); for (const i of [-1, 1]) for (const j of [-1, 1]) { M.beam([i * 2, 0, j * 2], [i * .62, 2.7, j * .62], .025, "#e8d9a8"); M.cyl(.08, .07, .8, 6, TRUNK, i * 2.05, 0, j * 2.05); } for (const s of [-1, 1]) { M.beam([-2.05, .7, s * 2.05], [2.05, .7, s * 2.05], .025, "#e8d9a8"); } M.beam([2.05, .7, -2.05], [2.05, .7, 2.05], .025, "#e8d9a8"); M.box(.5, .3, .5, "#5a5f6a", 0, 2.1, 0); M.cyl(.12, .02, .55, 6, "#ffb347", 0, 2.4, 0, { glow: ALWAYS }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; M.blob(.16, .22, .16, "#c9a368", Math.cos(a) * 2.3, -.42, Math.sin(a) * 2.3); } M.beam([0, -.2, 0], [1.4, G(bx + 1.4, bz + 1) - by, 1], .03, "#c9a368"); M.model(model("picnic"), -.7, 0, .5, .3, .8); }, M => skin(M, 6), by);
     COINS.push([-157.6, 12, -17.4], [-157.6, 15, -17.4], [-157.6, 18, -17.4], [-157.6, 21, -17.4], [bx - 1.2, by + .7, bz - 1.2], [bx + 1.2, by + .7, bz + 1.2], [bx, by + 13.5, bz], [bx, by + 16, bz]); coinRow([-151, 16, -30], [-150, 5, -56], 6); }
   // a mown run down the west slope for sliding, then the climb to the sea arch
   { const run = [[-155.6, -11.6], [-157.4, -8], [-159.4, -4], [-161, 0], [-161.8, 4], [-162, 8]]; KEEP.push([-156.5, -10, 2.4], [-159, -5, 2.6], [-161, 1, 2.6], [-162, 6, 2.6]);
@@ -90,7 +199,7 @@ BUILDERS.wildHills = () => {
       const crown = (M, fine) => { const C = ["#4f8f3a", "#5fa044", "#3f7d34", "#74b04c"]; for (let q = 0; q < (fine ? 9 : 5); q++) { const a = q * 2.4 + i, r = q ? 1.5 + hash2(q, i) * 1.2 : 0; M.blob(1.7 - (q % 3) * .22, 1.1, 1.7 - (q % 3) * .2, C[q % 4], Math.cos(a) * r, H + 3.7 + (q % 3) * .75, Math.sin(a) * r, { sway: 24, rough: .2 }); } };
       put(x, z, 0, M => { M.cyl(1, .68, H, 8, TRUNK, 0, -.3, 0, { cap: false }); M.cyl(.68, .5, 3.9, 8, "#86603f", 0, H - .3, 0, { cap: false }); for (let q = 0; q < 5; q++) { const a = q * 1.26 + i; h2log(M, [Math.cos(a) * .7, .5, Math.sin(a) * .7], [Math.cos(a) * 1.7, -.4, Math.sin(a) * 1.7], .2, TRUNK); h2log(M, [Math.cos(a) * .6, H - 1.3, Math.sin(a) * .6], [Math.cos(a) * 1.9, H - .2, Math.sin(a) * 1.9], .09, "#6b4a2c"); h2log(M, [Math.cos(a) * .4, H + 2.4, Math.sin(a) * .4], [Math.cos(a) * 1.7, H + 3.7, Math.sin(a) * 1.7], .13, "#86603f"); } crown(M, true); for (let q = 0; q < 4; q++) { const a = q * 1.57 + .8 + i * .2, X = Math.cos(a) * 2.9, Z = Math.sin(a) * 2.9; M.cyl(.06, .05, 1, 5, TRUNK, X * .98, H, Z * .98); M.wire([X * .5, H + 3.1, Z * .5], [X * .5, H + 2.3, Z * .5], 0, "#c9a368", .01, 1); M.blob(.13, .17, .13, "#ffcf6a", X * .5, H + 2.2, Z * .5, { glow: 128, rough: 0 }); } }, M => { M.cyl(1, .5, H + 3.8, 6, TRUNK, 0, -.3, 0); crown(M, false); }, g); });
     // two little huts up there
-    for (const [i, a, c] of [[1, -.5, "#ef8a9a"], [2, 2.4, "#5fb4d8"]]) { const [x, z, y] = T[i], X = x + Math.sin(a) * 1.55, Z = z + Math.cos(a) * 1.55; W3D.block(X, Z, 1.4, 1.1, a, y, y + 1.6, false); roofFloor(X, Z, a, 1.7, 1.5, y + 1.6, .7, 3); put(X, Z, a, M => { M.box(1.4, 1.6, 1.1, c, 0, 0, 0); M.roof(1.8, .7, 1.6, "#d9a24a", 0, 1.6, 0); M.pane(.5, 1.1, "#5a3f28", -.25, .02, -.56, { ry: Math.PI }); M.pane(.4, .4, "#ffe9b8", .35, .75, -.56, { ry: Math.PI, glow: NIGHT }); M.pane(.5, .5, "#ffe9b8", 0, .7, .56, { glow: NIGHT }); }, null, y); }
+    for (const [i, a, c] of [[1, -.5, "#ef8a9a"], [2, 2.4, "#5fb4d8"]]) { const [x, z, y] = T[i], X = x + Math.sin(a) * 1.55, Z = z + Math.cos(a) * 1.55; W3D.block(X, Z, 1.4, 1.1, a, y, y + 1.6, false); roofFloor(X, Z, a, 1.7, 1.5, y + 1.6, .7, 3); put(X, Z, a, M => { M.box(1.4, 1.6, 1.1, c, 0, 0, 0); M.roof(1.8, .7, 1.6, "#d9a24a", 0, 1.6, 0); M.pane(.5, 1.1, "#5a3f28", -.25, .02, -.56, { ry: Math.PI }); M.pane(.4, .4, "#ffe9b8", .35, .75, -.56, { ry: Math.PI, glow: NIGHT }); M.pane(.5, .5, "#ffe9b8", 0, .7, .56, { glow: NIGHT }); hutTrim(M, i); }, null, y); }
     windSteps(T[0][0], T[0][1], 1.75, 1.2, .56, 9, G(T[0][0], T[0][1]) + .05, (T[0][2] - G(T[0][0], T[0][1]) - .1) / 9.6, 1.5, .85);
     ropeBridge([-154.7, 5.6, 6.6], [-152.9, 6.8, 6.8], .02, 1.5); ropeBridge([-151.8, 6.8, 9.2], [-155.2, 8.2, 14.1], .5, 1.4);
     COINS.push([-154, 6.8, 6.7]); coinRow([-152, 7.3, 9.4], [-155, 8.8, 13.8], 4, -.4); RAILS.push({ kind: "zip", pts: [[-154.4, 10.4, 15.6], [-147, 7, 14], [-139.6, 3.2, 12.4]] }); coinRow([-152, 8.4, 15.1], [-141, 3, 12.7], 7);
@@ -119,22 +228,51 @@ BUILDERS.wildHills = () => {
     COINS.push([fx + 5.2, y + 1.5, fz - 3.7], [fx + 3.2, y + 2.3, fz - 4.2], [fx, y + 3.2, fz - 4.2], [fx - 3, y + 4.3, fz - 4.4], [fx - 5.2, y + 5.5, fz - 4.2], [fx - 5.2, y + 3.2, fz + .6]); k("bush_flower", fx + 1, fz + .8); k("rock_a", fx + 4, fz - 1); post(-93.4, -23.4, .5, [["Old fort", -98, -30, "here"]]); }
   // the lighthouse: stairs outside, a gallery, a zip-line to the beach
   { const x = -58, z = 63, y = G(x, z), D = y + 7.35; W3D.round(x, z, 1.75, .9, y - .2); W3D.round(x, z, 1.12, D - y, y - .5); W3D.round(x, z, .9, 2.6, D); windSteps(x, z, 2.35, 4.39, -.315, 20, y + .1, (D - y - .15) / 20.6, 1.25, .84);
-    for (let i = 0; i < 9; i++) { const a = i * .53; W3D.plat(x + Math.sin(a) * 2.15, z + Math.cos(a) * 2.15, 2, 1.35, a, D); } put(x, z, 0, M => { for (let i = 0; i < 24; i++) { const a = -.17 + i * .2; M.box(.6, .1, 1.7, WOOD[i % 3], Math.sin(a) * 2.05, -.1, Math.cos(a) * 2.05, { ry: a, tz: 1 }); if (i % 3 === 0) { h2log(M, [Math.sin(a) * 1, -.9, Math.cos(a) * 1], [Math.sin(a) * 2.7, -.1, Math.cos(a) * 2.7], .05, "#6b4a2c"); if (i < 19) M.cyl(.05, .04, .8, 5, "#fffdf4", Math.sin(a) * 2.8, 0, Math.cos(a) * 2.8); } } }, M => M.cyl(2.8, 2.8, .12, 8, WOOD[0], 0, -.12, 0), D);
+    for (let i = 0; i < 9; i++) { const a = i * .53; W3D.plat(x + Math.sin(a) * 2.15, z + Math.cos(a) * 2.15, 2, 1.35, a, D); } put(x, z, 0, M => { for (let i = 0; i < 24; i++) { const a = -.17 + i * .2; M.box(.6, .1, 1.7, WOOD[i % 3], Math.sin(a) * 2.05, -.1, Math.cos(a) * 2.05, { ry: a, tz: 1 }); if (i % 3 === 0) { h2log(M, [Math.sin(a) * 1, -.9, Math.cos(a) * 1], [Math.sin(a) * 2.7, -.1, Math.cos(a) * 2.7], .05, "#6b4a2c"); if (i < 19) {
+        const X = Math.sin(a) * 2.8, Z = Math.cos(a) * 2.8;
+        M.cyl(.05, .04, .8, 5, "#fffdf4", X, 0, Z);
+        M.cyl(.073, .065, .082, 6, "#d34532", X, .76, Z);
+        if (i) for (const h of [.38, .74]) M.beam([Math.sin(a - .6) * 2.8, h, Math.cos(a - .6) * 2.8], [X, h, Z], .027, "#e4deba");
+      } } } }, M => M.cyl(2.8, 2.8, .12, 8, WOOD[0], 0, -.12, 0), D);
     const s = [x - 1.2, D + 2.25, z - 2.3]; RAILS.push({ kind: "zip", pts: [s, [-70, 7.2, 55.4], [-82.4, 3.3, 48.6]] }); coinRow([-63, D + .2, 59], [-80, 2.7, 50], 9); for (const i of [6, 11, 16]) { const a = 4.39 - i * .315; COINS.push([x + Math.sin(a) * 2.35, y + (D - y) / 20.6 * (i + 1) + .7, z + Math.cos(a) * 2.35]); } COINS.push([x + 2.1, D + .7, z + .3]); WINDS.push({ x: -65, z: 70, r: 4, top: 17, up: 7 }); }
   // the beach: huts, umbrellas that bounce, a net, boards, sandcastles
-  { KEEP.push([-88, 47, 11]); [["#e8503f", -99.2, 46.6, .1], ["#3a7bd5", -96.4, 46.9, .05], ["#ffd23f", -93.6, 46.7, -.05]].forEach(([c, x, z, r], i) => { const y = G(x, z) + .25; W3D.block(x, z, 2.2, 2.2, r, y - 1, y + 2.1); roofFloor(x, z, r + Math.PI / 2, 2.7, 2.7, y + 2.1, .9, 4); put(x, z, r, M => { M.box(2.5, .25, 2.8, WOOD[0], 0, -.25, .2); for (let q = 0; q < 7; q++) M.box(2.2 / 7, 2.1, 2.2, q % 2 ? "#fffdf4" : c, -2.2 / 2 + (q + .5) * 2.2 / 7, 0, 0, { shade: .92 }); M.roof(2.7, .9, 2.7, c, 0, 2.1, 0, { ry: Math.PI / 2 }); M.pane(.8, 1.6, i % 2 ? "#ffe07a" : "#2f6fae", 0, 0, 1.12); M.blob(.05, .05, .05, "#ffd23f", .25, .8, 1.15, { rough: 0 }); M.box(.34, 1.7, .08, ["#ffd23f", "#ff6f91", "#5fd0c4"][i], .85, 0, 1.25, { tx: .5 }); }, M => { M.box(2.2, 2.1, 2.2, c, 0, 0, 0); M.roof(2.7, .9, 2.7, c, 0, 2.1, 0, { ry: Math.PI / 2 }); }, y); COINS.push([x, y + 3.6, z]); });
+  { KEEP.push([-88, 47, 11]); [["#e8503f", -99.2, 46.6, .1], ["#3a7bd5", -96.4, 46.9, .05], ["#ffd23f", -93.6, 46.7, -.05]].forEach(([c, x, z, r], i) => { const y = G(x, z) + .25; W3D.block(x, z, 2.2, 2.2, r, y - 1, y + 2.1); roofFloor(x, z, r + Math.PI / 2, 2.7, 2.7, y + 2.1, .9, 4); put(x, z, r, M => { M.box(2.5, .25, 2.8, WOOD[0], 0, -.25, .2); for (let q = 0; q < 7; q++) M.box(2.2 / 7, 2.1, 2.2, q % 2 ? "#fffdf4" : c, -2.2 / 2 + (q + .5) * 2.2 / 7, 0, 0, { shade: .92 }); M.roof(2.7, .9, 2.7, c, 0, 2.1, 0, { ry: Math.PI / 2 }); M.pane(.8, 1.6, i % 2 ? "#ffe07a" : "#2f6fae", 0, 0, 1.12); M.blob(.05, .05, .05, "#ffd23f", .25, .8, 1.15, { rough: 0 }); M.box(.34, 1.7, .08, ["#ffd23f", "#ff6f91", "#5fd0c4"][i], .85, 0, 1.25, { tx: .5 }); beachTrim(M, i); }, M => { M.box(2.2, 2.1, 2.2, c, 0, 0, 0); M.roof(2.7, .9, 2.7, c, 0, 2.1, 0, { ry: Math.PI / 2 }); }, y); COINS.push([x, y + 3.6, z]); });
     [[-90.4, 50.2, "#ff6f61"], [-86.6, 49.6, "#ffd23f"], [-83.2, 45.4, "#3a7bd5"]].forEach(([x, z, c], i) => { const y = G(x, z); W3D.round(x, z, .1, 1.6); bounceOn(x, z, 7.8, y + 2.2, 1.7); put(x, z, i, M => { M.cyl(.05, .04, 2.2, 6, "#fffdf4"); const n = 10, A = rgbOf(c), B = rgbOf("#fffdf4"); for (let q = 0; q < n; q++) { M.room(4, 12); const a = q / n * TAU, b = (q + 1) / n * TAU, C = q % 2 ? A : B, f = M.n; M.v(0, 2.26, 0, ...C); M.v(Math.cos(a) * 1.25, 1.86, Math.sin(a) * 1.25, ...C); M.v(Math.cos(b) * 1.25, 1.86, Math.sin(b) * 1.25, ...C); M.t(f, f + 2, f + 1); M.t(f, f + 1, f + 2); } M.floor(.8, 1.7, c, 1.2, .03, .3); M.floor(.8, .3, "#fffdf4", 1.2, .035, -.3); M.blob(.17, .17, .17, i % 2 ? "#5fd0c4" : "#ff9ac0", -.9, .17, .8, { rough: 0 }); }); COINS.push([x, y + 4.4, z]); });
     const nx = -88, nz = 43.4; put(nx, nz, .1, M => { for (const s of [-1, 1]) { M.cyl(.06, .05, 2.1, 6, "#e8503f", s * 2.8, 0, 0); M.floor(.06, 5.6, "#fffdf4", s * 2.8, .045, 0); M.floor(5.6, .06, "#fffdf4", 0, .045, s * 2.8); } M.beam([-2.8, 2, 0], [2.8, 2, 0], .03, "#fffdf4"); M.beam([-2.8, 1.3, 0], [2.8, 1.3, 0], .02, "#fffdf4"); for (let i = 0; i < 19; i++) M.beam([-2.7 + i * .3, 1.3, 0], [-2.7 + i * .3, 2, 0], .008, "#f0ead8"); for (let i = 0; i < 3; i++) M.beam([-2.8, 1.45 + i * .17, 0], [2.8, 1.45 + i * .17, 0], .008, "#f0ead8"); }); for (const s of [-1, 1]) { const [X, Z] = h2pt(nx, nz, s * 2.8, 0, .1); W3D.round(X, Z, .08, 2); }
     [[-92.4, 49, 0], [-79.6, 47.4, 2]].forEach(([x, z, a]) => { put(x, z, a, M => { const s = "#e6cf96"; M.box(1.1, .3, 1.1, s, 0, 0, 0, { tx: .92, tz: .92 }); for (const i of [-1, 1]) for (const j of [-1, 1]) { M.cyl(.17, .14, .55, 7, s, i * .42, .05, j * .42); M.cyl(.17, .01, .2, 7, "#d8bd80", i * .42, .6, j * .42); } M.cyl(.2, .17, .8, 7, s, 0, .1, 0); M.beam([0, .9, 0], [0, 1.2, 0], .01, "#8a5f36"); M.pane(.16, .1, "#ff6f61", .08, 1.08, 0); M.pane(.16, .1, "#ff6f61", .08, 1.08, -.01, { ry: Math.PI }); M.cyl(.09, .12, .2, 7, "#3a7bd5", .9, 0, .3); }); W3D.block(x, z, 1, 1, a, G(x, z) - .5, G(x, z) + .5, false); }); put(-95.4, 50, .2, M => { [["#5fd0c4", "#fffdf4"], ["#ff6f91", "#ffd23f"], ["#ffd23f", "#e8503f"]].forEach(([a, b], i) => { const x = -1 + i; M.box(.44, 1.25, .06, a, x, 0, 0, { tx: 1.06, shade: 1 }); M.box(.46, .6, .06, a, x, 1.25, 0, { tx: .12, shade: 1 }); M.box(.08, 1.6, .07, b, x, 0, 0, { shade: 1 }); }); h2log(M, [-1.5, .75, -.12], [1.5, .75, -.12], .05, WOOD[0]); for (const s of [-1.4, 1.4]) M.cyl(.05, .05, .85, 5, TRUNK, s, -.05, -.15); }); W3D.block(-95.4, 50, 2.8, .4, .2, -1, 2.2, false); k("deck_chair", -88.8, 51, { ry: .2 }); k("deck_chair", -85, 50.6, { ry: -.3 }); for (const [x, z, s] of [[-100.4, 50, 1], [-79.4, 44, 1.15], [-81, 41, .9]]) k("palm_a", x, z, { s, ry: x }); post(-101.6, 41.8, .5, [["Beach", -92, 56, "here"], ["Pier", -112, 62, "here"]]); raft(-91.6, 58.4, .3, 3, "#ff9ac0"); bounceOn(-91.6, 58.4, 9, .02, 1.5); put(-91.6, 58.4, 0, M => { M.cyl(.8, .8, .05, 12, "#3a7bd5"); M.cyl(.6, .6, .03, 12, "#ffd23f", 0, .05, 0); }, null, -.02); COINS.push([-91.6, 3, 58.4], [-91.6, 4.4, 58.4]); }
   // the long pier: boats, lanterns, a diving board
-  { const x = -112, y = .85; KEEP.push([x, 52, 3]); for (let i = 0; i < 5; i++) deck(x, 53.1 + i * 4.2, 2.4, 4.2, 0, y, { legs: 3 }); deck(x, 74.4, 7, 4.8, 0, y, { legs: 4 }); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) if (i || s) { put(x + s * 1.1, 52.6 + i * 4.4, 0, M => { M.cyl(.08, .07, 1.1, 6, "#6b4a2c"); M.wire([0, .95, 0], [0, .95, 4.4], .22, "#e0c890", .02, 5); }, null, y); }
+  { const x = -112, y = .85; KEEP.push([x, 52, 3]); for (let i = 0; i < 5; i++) deck(x, 53.1 + i * 4.2, 2.4, 4.2, 0, y, { legs: 3 }); deck(x, 74.4, 7, 4.8, 0, y, { legs: 4 }); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) if (i || s) { put(x + s * 1.1, 52.6 + i * 4.4, 0, M => { M.cyl(.08, .07, 1.1, 6, "#6b4a2c");
+      M.cyl(.1, .095, .09, 6, "#e7bd76", 0, .9, 0);
+      M.cyl(.095, .075, .07, 6, i % 2 ? "#e65c42" : "#fff1ce", 0, 1.08, 0); M.wire([0, .95, 0], [0, .95, 4.4], .22, "#e0c890", .02, 5); }, null, y); }
     W3D.plat(x, 50.6, 2.2, 1.2, 0, G(x, 50.6) + .3); for (const [dx, h] of [[-2.7, .35], [-2.7, .7], [-2.7, 1.05]]) { const X = x + 2.6, Z = 73 + h * 2.2; W3D.plat(X, Z, 1.2, .8, 0, y + h); put(X, Z, 0, M => M.box(1.2, h, .78, WOOD[1], 0, 0, 0), null, y); } W3D.plat(x + 2.6, 77.8, .9, 3.4, 0, y + 1.3); W3D.block(x + 2.6, 76, 1.1, .9, 0, y, y + 1.3, false); put(x + 2.6, 76, 0, M => { M.box(1.1, 1.2, .9, "#3a7bd5", 0, 0, 0); M.box(.8, .1, 3.5, "#fffdf4", 0, 1.2, 1.8); for (let i = 0; i < 6; i++) M.box(.8, .11, .18, "#e8503f", 0, 1.2, .5 + i * .55); }, null, y); BOUNCE.push([x + 2.6, 79, 9.5, y + 1.3]); for (let i = 0; i < 5; i++) COINS.push([x + 2.6, y + 3 + Math.sin(i / 4 * Math.PI) * 3, 80 + i * 1.3]);
-    coinRow([x, y + .6, 54], [x, y + .6, 70], 6); for (const [X, Z, r, n] of [[-115, 64, 1.5, "luzzu"], [-108.8, 65, 1.7, "luzzu"], [-116.6, 70.6, .4, "luzzu"]]) { k(n, X, Z, { y: -.55, ry: r, solid: false }); W3D.plat(X, Z, 2.8, 1, r, -.05); W3D.block(X, Z, 3, 1.05, r, -1.4, -.05, false); } k("barrel", x - 2.8, 76, { y }); k("crate_stack", x - 2.6, 72.9, { y, ry: 1.57 }); k("bench_city", x - .8, 76.2, { y, ry: Math.PI }); k("lifebuoy", x + 1.4, 72.6, { y }); for (const s of [-1, 1]) { W3D.lamp(x + s * 3.2, y + 2, 72.4, 5, "#ffd9a0", .7); put(x + s * 3.2, 72.4, 0, M => { M.cyl(.06, .05, 2, 6, TRUNK); M.blob(.15, .19, .15, "#ffd98a", 0, 2.1, 0, { glow: 128, rough: 0 }); }, null, y); } }
+    coinRow([x, y + .6, 54], [x, y + .6, 70], 6); for (const [X, Z, r, n] of [[-115, 64, 1.5, "luzzu"], [-108.8, 65, 1.7, "luzzu"], [-116.6, 70.6, .4, "luzzu"]]) { k(n, X, Z, { y: -.55, ry: r, solid: false });
+      // Lines run from the gunwale to the nearest rope post, in boat coordinates.
+      const side = X < x ? -1 : 1, pz = Z > 68 ? 70.2 : 65.8;
+      const [dx, dz] = turn(x + side * 1.1 - X, pz - Z, -r);
+      put(X, Z, r, M => {
+        const oar = side < 0 ? "#e45838" : "#229484";
+        M.wire([.55, .76, Math.sign(dz) * .52], [dx, y + .55 + .95, dz], .32, "#e6c887", .02, 6);
+        for (const u of [-.47, .38]) M.box(.135, .13, 1, WOOD[0], u, .655, 0);
+        for (const q of [-1, 1]) {
+          M.beam([-.88, .81, q * .28], [.56, .81, q * .28], .025, "#d9a85e");
+          M.box(.47, .055, .125, oar, .76, .78, q * .28);
+          M.box(.062, .06, .129, "#fff4cf", .86, .778, q * .28);
+          M.beam([-.21, .73, q * .55], [-.21, .51, q * .65], .016, "#e2bf80");
+          M.cyl(.1, .1, .24, 6, "#fff8e8", -.21, .31, q * .65);
+          M.cyl(.106, .106, .065, 6, oar, -.21, .39, q * .65);
+        }
+      }, null, -.55); W3D.plat(X, Z, 2.8, 1, r, -.05); W3D.block(X, Z, 3, 1.05, r, -1.4, -.05, false); } k("barrel", x - 2.8, 76, { y }); k("crate_stack", x - 2.6, 72.9, { y, ry: 1.57 }); k("bench_city", x - .8, 76.2, { y, ry: Math.PI }); k("lifebuoy", x + 1.4, 72.6, { y }); for (const s of [-1, 1]) { W3D.lamp(x + s * 3.2, y + 2, 72.4, 5, "#ffd9a0", .7); put(x + s * 3.2, 72.4, 0, M => { M.cyl(.06, .05, 2, 6, TRUNK); pierLamp(M); }, null, y); } }
   // stepping stones over the sea: rafts, buoys, a shipwreck
   for (const [x, z, r] of [[-117.6, 78.6, .3], [-122.6, 79.8, .8], [-109.6, 83.6, .5], [-113, 88, .1], [-186.6, 13.6, .4], [-190.4, 16.4, .9], [-146.4, -46.6, .2], [-148.4, -53, .6], [-149, -59.4, .1]]) { raft(x, z, r); COINS.push([x, .7, z]); } for (const [x, z] of [[-104, 80], [-126, 70], [-178, 14], [-139, -52], [-72, 78], [-98, 66]]) buoy(x, z, x % 4 ? "#d8432f" : "#2f8f56");
   { const x = -131, z = 80.4; for (const [dx, dz, w, d, t] of [[2.6, 0, 3, 3.4, .5], [-.4, 0, 3.4, 3.4, 1], [-4.4, .1, 3.2, 3.6, 2.1], [-6.6, .2, 2, 3, 3.1]]) { W3D.plat(x + dx, z + dz, w, d, 0, t); W3D.block(x + dx, z + dz, w * .98, d * .98, 0, -3, t, false); } put(x, z, 0, M => {
       const H = "#7a4f33", K = "#8f6040"; for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) { const u = -7.4 + i * 1.32, top = i < 2 ? 3 : i < 4 ? 2.1 : i < 7 ? .95 : .5, n = Math.max(2, Math.round((top + 1.4) / .5)); for (let r = 0; r < n; r++) if (hash2(i + r * 9, s + 2) > .1) M.box(1.3, (top + 1.4) / n - .03, .14, hash2(i, r) > .5 ? H : K, u, -1.4 + r * (top + 1.4) / n, s * (1.72 - (i > 7 ? .3 : 0)), { ry: 0 }); } for (let i = 0; i < 5; i++) h2log(M, [-6.6 + i * 2.4, -1, s * 1.85], [-6.6 + i * 2.4, (i < 1 ? 3.7 : i < 2 ? 2.7 : 1.5), s * 1.9], .1, "#5f3d28"); }
-      M.box(3, .12, 3.3, WOOD[0], 2.6, .38, 0); M.box(3.4, .12, 3.3, WOOD[2], -.4, .88, 0); M.box(3.2, .12, 3.4, WOOD[1], -4.4, 1.98, .1); M.box(2, .12, 3.2, WOOD[0], -6.6, 2.98, .2); M.box(.14, 1, 3.3, H, -2.8, 1, 0); M.box(.14, 1, 3.2, H, -5.7, 2, .1); M.box(.1, .7, 2.6, K, -7.5, 3, .1); for (let i = 0; i < 4; i++) M.pane(.5, .5, "#ffe0a0", -5.62, 2.2, -1.1 + i * .7, { ry: Math.PI / 2 }); h2log(M, [-1, .9, 0], [3.6, 7.2, .6], .15, "#8a5f36"); h2log(M, [1.3, 5, -1.6], [2.7, 5.1, 2.2], .08, "#8a5f36"); cloth(M, 1.4, 4.95, -1.4, 2.6, 2, 2.4, "#efe4c8", 160); h2log(M, [4.1, .5, 0], [7.4, 1.5, 0], .12, "#8a5f36"); M.model(model("barrel"), .6, 1, 1.1); M.model(model("crate"), -3.8, 2.1, -1.1, .4); }, M => { M.box(5.4, 2.6, 3.4, "#7a4f33", -5, -.9, 0); M.box(6.6, 1.9, 3.4, "#8f6040", 1, -1.2, 0); h2log(M, [-1, .9, 0], [3.6, 7.2, .6], .15, "#8a5f36"); }, 0);
+      M.box(3, .12, 3.3, WOOD[0], 2.6, .38, 0); M.box(3.4, .12, 3.3, WOOD[2], -.4, .88, 0); M.box(3.2, .12, 3.4, WOOD[1], -4.4, 1.98, .1); M.box(2, .12, 3.2, WOOD[0], -6.6, 2.98, .2); M.box(.14, 1, 3.3, H, -2.8, 1, 0); M.box(.14, 1, 3.2, H, -5.7, 2, .1); M.box(.1, .7, 2.6, K, -7.5, 3, .1); for (let i = 0; i < 4; i++) M.pane(.5, .5, "#ffe0a0", -5.62, 2.2, -1.1 + i * .7, { ry: Math.PI / 2 }); for (const s of [-1, 1]) {
+        for (const u of [-7.1, -6, -4.8, -3.7]) porthole(M, u, u < -5 ? 2.28 : 1.43, s * 1.795, .24, s, "#c89149", "#24394a");
+        M.wire([-6.6, 3.65, s * 1.9], [3.55, 7.14, .6], .89, "#735032", .022, 8);
+        M.wire([3.55, 7.14, .6], [3, 1.46, s * 1.9], .32, "#735032", .02, 5);
+        M.box(2.55, .11, .14, "#b78042", -6.8, 2.94, s * 1.79);
+      }
+      h2log(M, [-1, .9, 0], [3.6, 7.2, .6], .15, "#8a5f36"); h2log(M, [1.3, 5, -1.6], [2.7, 5.1, 2.2], .08, "#8a5f36"); cloth(M, 1.4, 4.95, -1.4, 2.6, 2, 2.4, "#efe4c8", 160); h2log(M, [4.1, .5, 0], [7.4, 1.5, 0], .12, "#8a5f36"); M.model(model("barrel"), .6, 1, 1.1); M.model(model("crate"), -3.8, 2.1, -1.1, .4); }, M => { M.box(5.4, 2.6, 3.4, "#7a4f33", -5, -.9, 0); M.box(6.6, 1.9, 3.4, "#8f6040", 1, -1.2, 0); h2log(M, [-1, .9, 0], [3.6, 7.2, .6], .15, "#8a5f36"); }, 0);
     RAILS.push({ kind: "rail", pts: [[x + .5, 3.1, z + .2], [x + 1.6, 4.55, z + .34], [x + 3.4, 7.1, z + .58]] }); COINS.push([x + 2.6, 1.1, z], [x - .4, 1.6, z], [x - 4.4, 2.7, z], [x - 6.6, 3.7, z], [x + 3.6, 8, z + .6]); }
   // the islets
   { const w = [-196, 22], n = [-150, -70], s = [-117, 98]; KEEP.push([...w, 2.6], [...n, 3], [...s, 3]); for (const [x, z, t, q] of [[w[0] + 3, w[1] - 2.6, "palm_a", 1.2], [w[0] - 2.6, w[1] + 3, "palm_b", 1.2], [n[0] - 3, n[1] + .6, "palm_b", 1.25], [n[0] + 2.6, n[1] - 2.4, "tree_ipe_yellow", 1], [s[0] - 3, s[1] - 1, "palm_a", 1.3], [s[0] + 3.2, s[1] + 1.2, "palm_b", 1.2]]) k(t, x, z, { s: q, ry: x });
@@ -149,13 +287,42 @@ BUILDERS.wildHills = () => {
 
 // ---------- running water: the falls, the stream to the sea and the foam, in one see-through mesh ----------
 const FALLS = (() => {
-  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: U.uTime, fogColor: MAT_SIGN.uniforms.fogColor, fogNear: MAT_SIGN.uniforms.fogNear, fogFar: MAT_SIGN.uniforms.fogFar },
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uWave: U.uWave, uDay: U.uDay, uTime: U.uTime, fogColor: MAT_SIGN.uniforms.fogColor, fogNear: MAT_SIGN.uniforms.fogNear, fogFar: MAT_SIGN.uniforms.fogFar },
     vertexShader: `attribute vec3 flow; varying vec3 vF; varying float vD; uniform float uTime; void main(){ vF = flow; vec3 q = position; if (flow.z < .5) q.x += sin(uTime * 5. + flow.x * 9. + flow.y * 1.3) * .04; vec4 p = viewMatrix * modelMatrix * vec4(q, 1.); vD = -p.z; gl_Position = projectionMatrix * p; }`,
-    fragmentShader: `uniform float uTime, fogNear, fogFar; uniform vec3 fogColor; varying vec3 vF; varying float vD; float h(float n){ return fract(sin(n * 91.7) * 4375.5); }
-    void main(){ vec3 blue = vec3(.36, .74, .83), pale = vec3(.72, .92, .95), white = vec3(1.); vec3 c; float a = .9;
-    if (vF.z < 1.5) { float fall = step(vF.z, .5), n = mix(9., 14., fall), u = vF.x * n, i = floor(u), r = h(i), b = fract(vF.y * mix(.3, .2, fall) - uTime * mix(.3 + r * .12, .75 + r * .3, fall) + r * 9.), e2 = abs(fract(u) - .5) * 2.; c = mix(blue, pale, step(.55, h(i + 3.)) * .7); float len = .3 + r * .3; c = mix(c, white, step(b, len) * step(e2, .9 * sqrt(sin(clamp(b / len, 0., 1.) * 3.14))) * mix(.6, 1., fall)); if (vF.z < .5) c = mix(c, white, smoothstep(7., 9., vF.y) * .7); a = vF.z < .5 ? .88 : .8; float e = min(vF.x, 1. - vF.x); if (e < .04 + .05 * h(floor(vF.y * 3. - uTime * 3.))) discard; a *= mix(.12, 1., smoothstep(2.5, 6.5, vD)); }
-    else { float d = length(vF.xy), k = fract(d * 1.6 - uTime * .7 + h(floor(atan(vF.y, vF.x) * 3.)) * .35); if (d > 1. || d < .16 || k < .5 + d * .3) discard; c = white; a = .85 * (1. - d); }
-    gl_FragColor = vec4(mix(c, fogColor, smoothstep(fogNear, fogFar, vD)), a); }` });
+    fragmentShader: `
+      uniform float uTime, fogNear, fogFar, uDay;
+      uniform vec3 fogColor;
+      uniform sampler2D uWave;
+      varying vec3 vF;
+      varying float vD;
+      void main() {
+        vec3 c;
+        float alpha;
+        if (vF.z < 1.5) {
+          float drop = 1. - step(.5, vF.z);
+          // Increasing velocity stretches the filaments towards the pool.
+          float travel = mix(vF.y * .24, sqrt(max(.01, vF.y + .06)) * .48, drop);
+          vec2 flow = vec2(vF.x * .68, travel - uTime * mix(.21, .83, drop));
+          vec3 strands = texture2D(uWave, flow * vec2(1.8, .57)).rgb;
+          vec2 eddy = texture2D(uWave, flow * .58 + vec2(.02 * uTime, -.06 * uTime)).rg;
+          float edge = min(vF.x, 1. - vF.x);
+          float gap = smoothstep(.03, .14, abs(vF.x - .23 + .078 * (eddy.r - .5)));
+          float strandsAtEdge = .46 + .54 * gap;
+          float fizz = smoothstep(.43, .83, strands.r * .5 + eddy.g * .46 + strands.b * .14);
+          float air = clamp(.16 + drop * .35 + .46 * fizz + .34 * smoothstep(6., 8.6, vF.y) * drop, 0., 1.);
+          c = mix(vec3(.14, .37, .39), vec3(.93, .98, 1.), air);
+          alpha = smoothstep(.015, .13, edge + .16 * (eddy.r - .5)) * (.45 + .51 * air);
+          alpha *= mix(1., strandsAtEdge, drop);
+          alpha *= mix(.12, 1., smoothstep(2.5, 6.5, vD));
+        } else {
+          float d = length(vF.xy);
+          vec3 spray = texture2D(uWave, vF.xy * .7 - uTime * .13).rgb;
+          float curl = sin(d * 19. - uTime * 6. + spray.g * 3.);
+          c = vec3(.9, .97, 1.);
+          alpha = (1. - smoothstep(.14, 1., d)) * (.52 + .22 * curl + .26 * spray.r);
+        }
+        gl_FragColor = vec4(mix(c * uDay, fogColor, smoothstep(fogNear, fogFar, vD)), alpha);
+      }` });
   const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.renderOrder = 3; m.visible = false; return m;
 })();
 ON.setup.push(() => {
@@ -163,6 +330,10 @@ ON.setup.push(() => {
   const drop = (x, z, y0, y1, out) => Array.from({ length: 11 }, (_, i) => { const u = i / 10; return [x - out * u, lerp(y0, y1, u * u), z]; });
   strip(drop(-139.6, -26.8, 9.7, .95, 1.5), 2.7, [0, 1], 0); strip([[-135.2, 9.68, -26.8], [-137.4, 9.69, -26.8], [-139.65, 9.7, -26.8]], 1.7, [0, 1], 1); strip(drop(-135.3, -26.8, 12.1, 9.68, .75), 1.1, [0, 1], 0);
   strip(Array.from({ length: 14 }, (_, i) => { const u = i / 13, x = lerp(-145.2, -147.4, u) + Math.sin(u * 5) * .5, z = lerp(-29.6, -40, u); return [x, Math.max(groundH(x, z), groundH(x - .7, z), groundH(x + .7, z), H2SEA) + .06, z]; }), 1.5, [1, 0], 1);
+  // Split the lip into separate falling streams, each with a different reach.
+  for (const [z, w, reach] of [[-27.84, .46, 1.71], [-26.48, .87, 1.94], [-25.57, .25, 1.11]]) {
+    strip(drop(-139.62, z, 9.7, .95, reach), w, [0, 1], 0);
+  }
   const f = P.length / 3; for (const [x, z, s] of [[-141.3, -26.8, 2]]) for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x + i * s, 1, z + j * s); F.push(i, j, 2); } I.push(f, f + 2, f + 1, f, f + 3, f + 2);
   const g = FALLS.geometry; g.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(P), 3)); g.setAttribute("flow", new THREE.BufferAttribute(Float32Array.from(F), 3)); g.setIndex(I); g.computeBoundingSphere(); scene.add(FALLS);
 });
@@ -247,10 +418,48 @@ BUILDERS.festa = () => {
   const [sx, sz, ry] = FESTA.stage, WOOD = ["#a8743f", "#b98450", "#9c6a38"];
   // what is there from the start: an empty stage, an arch and two bare stands
   W3D.plat(sx, sz, 5.6, 3.2, ry, STAGE.top); W3D.block(sx, sz, 5.6, 3.2, ry, Y - .5, STAGE.top, false); { const [a, b] = onStage(0, 1.95); W3D.plat(a, b, 1.8, .7, ry, Y + .31); }
-  put(sx, sz, ry, M => { for (let i = 0; i < 8; i++) M.box(.68, .1, 3.2, WOOD[i % 3], -2.45 + i * .7, .52, 0); M.box(5.5, .52, 3.1, "#7a5230", 0, 0, 0); M.box(1.8, .31, .7, "#9c6a38", 0, 0, 1.95); for (const i of [-1, 1]) for (const j of [-1, 1]) M.cyl(.09, .07, j < 0 ? 3.9 : 3.5, 6, "#8a5f36", i * 2.6, .5, j * 1.4); M.beam([-2.6, 4, 1.4], [2.6, 4, 1.4], .06, "#8a5f36"); M.beam([-2.6, 4.4, -1.4], [2.6, 4.4, -1.4], .06, "#8a5f36"); }, M => M.box(5.5, .6, 3.1, "#a8743f", 0, 0, 0), Y);
+  put(sx, sz, ry, M => {
+    for (let i = 0; i < 8; i++) M.box(.68, .1, 3.2, WOOD[i % 3], -2.45 + i * .7, .52, 0);
+    M.box(5.5, .52, 3.1, "#7a5230");
+    M.box(1.8, .31, .7, "#9c6a38", 0, 0, 1.95);
+    M.box(1.84, .055, .74, "#e5b773", 0, .255, 1.95);
+    for (const side of [-1, 1]) {
+      // Cross-braced front and rope bindings on the stage frame.
+      for (const y of [.08, .44]) M.box(1.85, .07, .065, WOOD[1], side * 1.82, y, 1.56);
+      for (const j of [-1, 1]) {
+        M.beam([side, .28 - j * .15, 1.61 + .009 * j], [side * 2.66, .28 + j * .15, 1.61 + .009 * j], .036, "#d7a466");
+        const x = side * 2.6, z = j * 1.4, top = j < 0 ? 4.4 : 4;
+        M.cyl(.09, .07, top - .5, 6, "#8a5f36", x, .5, z);
+        M.beam([x, top - .7, z], [side * 1.9, top, z], .046, "#7a5230");
+        for (const h of [.1, .19]) M.cyl(.09, .09, .065, 6, "#edc37e", x, top - h, z);
+      }
+    }
+    M.beam([-2.6, 4, 1.4], [2.6, 4, 1.4], .06, "#8a5f36");
+    M.beam([-2.6, 4.4, -1.4], [2.6, 4.4, -1.4], .06, "#8a5f36");
+  }, M => M.box(5.5, .6, 3.1, "#a8743f", 0, 0, 0), Y);
   for (const i of [-1, 1]) for (const j of [-1, 1]) { const [a, b] = onStage(i * 2.6, j * 1.4); W3D.round(a, b, .1, 3.4, STAGE.top); }
   for (const s of [-1, 1]) W3D.round(ARCH[0] + s * 2.5, ARCH[1], .16, 5); put(...ARCH, 0, M => { for (const s of [-1, 1]) { M.cyl(.15, .1, 5.9, 7, "#8a5f36", s * 2.5, 0, 0); M.cyl(.34, .3, .3, 7, "#cfc4a8", s * 2.5, 0, 0); M.beam([s * 2.5, 4.9, 0], [s * 1.5, 5.8, 0], .06, "#7a5230"); } M.beam([-2.9, 5.8, 0], [2.9, 5.8, 0], .09, "#8a5f36"); }, M => { for (const s of [-1, 1]) M.box(.24, 5.9, .24, "#8a5f36", s * 2.5, 0, 0); M.box(5.8, .18, .18, "#8a5f36", 0, 5.7, 0); }, Y);
-  for (const [x, z, a] of STANDS) { W3D.block(x, z, 2.2, .9, a, 0, Y + 2.4, false); put(x, z, a, M => { M.box(2.2, .85, .9, "#a8743f", 0, 0, 0); M.box(2.34, .08, 1, "#c99a5f", 0, .85, 0); for (const i of [-1, 1]) for (const j of [-1, 1]) M.box(.07, 2.35, .07, "#7a5230", i * 1.05, 0, j * .42); }, null, Y); }
+  STANDS.forEach(([x, z, a], index) => {
+    W3D.block(x, z, 2.2, .9, a, 0, Y + 2.4, false);
+    put(x, z, a, M => {
+      const paint = index ? "#ba406c" : "#cc6628";
+      M.box(2.2, .85, .9, "#7a5230");
+      M.box(2.34, .08, 1, "#d7a466", 0, .85, 0);
+      for (let j = 0; j < 4; j++) {
+        const y = .065 + j * .19;
+        M.pane(2.1, .174, WOOD[j % 3], 0, y, .457);
+        for (const side of [-1, 1]) M.pane(.84, .174, WOOD[j % 3], side * 1.107, y, 0, { ry: side * Math.PI / 2 });
+      }
+      for (const i of [-1, 1]) {
+        for (const j of [-1, 1]) M.box(.07, 2.35, .07, "#7a5230", i * 1.05, 0, j * .42);
+        M.beam([i * 1.05, 1.81, .42], [i * .7, 2.16, .42], .032, "#7a5230");
+      }
+      // Paint matches the canopy the player earns later.
+      for (const y of [.04, .78]) M.box(2.24, .07, .946, paint, 0, y, 0);
+      M.box(2.18, .065, .08, "#8e5e35", 0, 2.12, .42);
+      for (const x of [-.9, 0, .9]) M.pane(.065, .65, "#d8a460", x, .12, .466);
+    }, null, Y);
+  });
   // musicians on the stage and guests round the dance floor. They are ordinary walkers that stay at home until their light is on
   [[-1.7, -.5, 14], [0, .3, 15], [1.7, -.4, 20]].forEach(([u, v, step], i) => { const [x, z] = onStage(u, v), w = { still: [x, z, ry], y: STAGE.top, dance: "play", step, beat: i * .7, nap: 9 }; WALKERS.push(w); GUESTS.push(w); });
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, w = { still: [FLOOR[0] + Math.sin(a) * 3.9, FLOOR[1] + Math.cos(a) * 3.3, a + Math.PI], dance: "dance", step: 99, beat: i * .37, nap: 9, spin: i % 3 === 0 }; WALKERS.push(w); GUESTS.push(w); }

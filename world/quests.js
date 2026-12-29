@@ -2,6 +2,7 @@
 "use strict";
 const QUESTS = (() => {                             // everything inside is private; the names other files use are listed at the end
 // ---------- numbers to tune: top speeds in metres a second, and what each medal takes ----------
+const host = FRIENDS[FESTA_HOST];
 const TOP = { run: 6, sprint: 9, wheels: 13, glide: 8.5, fly: 12.5 };
 const PAR = {                                        // [gold, silver, bronze]
   // routes: seconds = length of the route / top speed x these
@@ -20,7 +21,7 @@ const ROCKET = 12, HOLD = 1.2, PRIZE = [0, 5, 10, 20];   // seconds of rocket fl
 const asked = id => SAVE.told.includes("a:" + id), can = g => !(g.lock > stars()) && !((g.fly || g.need === "fly") && !has("fly")) && (!g.when || g.when()), canDo = g => !isDone(g.id) && can(g);   // is a light within reach now
 // ---------- challenges: they start at the ring at `at` ([x, z, facing]) ----------
 const TRIALS = [
-  { id: "football", place: "hills", name: "Shoot-out", about: "Score past Dudu's keeper. A hoop counts double.", kind: "shoot", at: [-108.4, -8, 1.57] },
+  { id: "football", place: "hills", name: "Shoot-out", about: "Score past Dion's keeper. A hoop counts double.", kind: "shoot", at: [-108.4, -8, 1.57] },
   { id: "tag", place: "hills", name: "Capybara tag", about: "Five capybaras, one Emma. Touch them all.", kind: "tag", at: [-126.6, 6.4, .6], c: [-124, 5], r: 12, many: 5 },
   { id: "tumble", place: "hills", name: "Big strike", about: "Knock down all 28 pins.", kind: "pins", at: [-94.6, 6.6, -1.57], c: [-101, 6.6] },
   { id: "glide", place: "hills", name: "Lookout glide", about: "Jump off the lookout and glide through the hoops.", kind: "rings", lock: 3, need: "glide", big: 2, at: [-149.6, -14.4, 1.35], abs: true, pts: [[-144, 9, -13], [-136, 7.6, -11.4], [-128, 6, -10], [-120, 4.2, -9], [-113, 2.8, -8]] },
@@ -41,18 +42,25 @@ const FINDS = [
   { id: "look", place: "hills", name: "Yuzu rocket", about: "The light on top of the lookout. Hold on tight!", at: [-152.6, 10, -14.6], r: 1.9 },
   { id: "tower", place: "city", name: "Top of the tower", about: "The light on the tallest roof in the city. You will need to fly.", fly: true, at: [26.8, 25.4, -28.4], r: 3 },
 ];
-for (const F of FINDS) GOALS.push({ ...F, how: () => F.name, need: 1, have: () => 0, at: () => [F.at[0], F.at[2]] });
+// Only the guide moves. The actual pickup stays suspended beyond the trampoline.
+const firstBounce = [-113, 9.6];
+const jumpingForLight = () => flying || Math.hypot(RIG.position.x - firstBounce[0], RIG.position.z - firstBounce[1]) < .85;
+for (const F of FINDS) GOALS.push({
+  ...F, need: 1, have: () => 0,
+  how: () => F.id !== "first" ? F.name : jumpingForLight() ? "Jump again in midair" : "Run onto the trampoline",
+  at: () => F.id === "first" && !jumpingForLight() ? firstBounce : [F.at[0], F.at[2]],
+});
 for (const T of TRIALS) GOALS.push({ ...T, fly: T.need === "fly", how: () => `${T.name}`, need: 1, have: () => +!!SAVE.medals[T.id], at: () => T.at });
 { const order = ["first", "friend", "tumble", "look", "football", "tag", "glide", "pao", "race", "coffee", "plaza", "band", "wheels", "steps", "dance", "sing", "hide", "tower", "photos", "pups", "night", "cave", "treasure", "fruit"]; GOALS.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); }
 PLACES[0].at = [-113, 29.6, Math.PI];                // the opening looks straight down the first line of coins: pushing forward is enough
-BOUNCE.push([-113, 9.6, 8.6]); NAV.push([[-136, -2], [-140, -9], [-140.5, -18.5], [-140.5, -24.5], [-137, -26.4]], [[56, -7.8], [58, 4]], [[-126.6, 6.4], [-126, 8]], [[-94.6, 6.6], [-98, 20]]);
+BOUNCE.push([...firstBounce, 8.6]); NAV.push([[-136, -2], [-140, -9], [-140.5, -18.5], [-140.5, -24.5], [-137, -26.4]], [[56, -7.8], [58, 4]], [[-126.6, 6.4], [-126, 8]], [[-94.6, 6.6], [-98, 20]]);
 
 const PARTY = 14, UNLOCKS = [
   { n: 3, id: "glide", name: "Pina's glider", text: ["Hold Space in the air to glide.", "Hold Jump in the air to glide."] },
   { n: 5, id: "magnet", name: "Coin magnet", text: ["Coins fly to you from far away."] },
   { n: FLYAT, id: "fly", name: "You can fly", text: ["Press Space twice, or F. Hold Space to climb.", "Tap Fly whenever you like."] },
   { n: 11, id: "jump", name: "Super jump", text: ["Every jump is much higher now."] },
-  { n: PARTY, id: "party", name: "The festa can start", text: ["Go and tell Bia in the village.", "Go and tell Bia in the village."] },
+  { n: PARTY, id: "party", name: "The festa can start", text: [`Go and tell ${host.name} in the village.`, `Go and tell ${host.name} in the village.`] },
   { n: 17, id: "sky", name: "Day and night", text: ["Choose the time of day in Goals."] },
   { n: 21, id: "energy", name: "Endless energy", text: ["Dash and fly as long as you like."] },
 ];
@@ -76,8 +84,27 @@ function makeShow() {
   kindOf("spot", geoOf(b => { for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, c = (i + 1) / 18 * TAU; b.beam([Math.sin(a) * 1.3, .1, Math.cos(a) * 1.3], [Math.sin(c) * 1.3, .1, Math.cos(c) * 1.3], .07, W, { glow: 128 }); } for (let i = 0; i < 3; i++) chevron(b, 0, .09, -.6 + i * .5, 0, .34, W, 128); }), MAT_TINT, 12);
   kindOf("hoop", geoOf(b => { for (let i = 0; i < 20; i++) { const a = i / 20 * TAU, c = (i + 1) / 20 * TAU; b.beam([Math.sin(a) * 1.25, Math.cos(a) * 1.25, 0], [Math.sin(c) * 1.25, Math.cos(c) * 1.25, 0], .085, i % 4 < 2 ? W : "#ffd9a0", { glow: ALWAYS }); } }), MAT_TINT, 6);
   kindOf("pup", geoOf(b => drawCapy(b, true, false)), MAT, 8); SHOW.pup.castShadow = true;
-  const beam = new THREE.CylinderGeometry(.16, .5, 1, 12, 8, true).translate(0, .5, 0), c = new Float32Array(beam.attributes.position.count * 3); for (let i = 0; i < c.length / 3; i++) { const y = beam.attributes.position.getY(i); c.fill(smooth(0, .14, y) * (1 - y) ** 1.5, i * 3, i * 3 + 3); } beam.setAttribute("color", new THREE.BufferAttribute(c, 3));
-  kindOf("beam", beam, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .17, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), 24); SHOW.beam.renderOrder = 5;
+  // A soft core keeps a mission visible without a hard cylinder across the view.
+  const beam = new THREE.PlaneGeometry(1.12, 1).translate(0, .5, 0);
+  const shaft = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `varying vec2 vUv; varying vec3 tint;
+      void main() {
+        vUv = uv;
+        tint = sqrt(instanceColor);
+        vec4 p = modelViewMatrix * instanceMatrix * vec4(0., position.y, 0., 1.);
+        p.x += position.x * length(instanceMatrix[0].xyz) * (1. - .58 * uv.y);
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `varying vec2 vUv; varying vec3 tint;
+      void main() {
+        float x = 2. * vUv.x - 1.;
+        float fade = smoothstep(0., .06, vUv.y) * pow(1. - vUv.y, 2.);
+        gl_FragColor = vec4(tint, (.24 * exp(-16. * x * x) + .09 * exp(-4. * x * x)) * fade);
+      }`
+  });
+  kindOf("beam", beam, shaft, 24);
+  SHOW.beam.renderOrder = 5;
   const coin = geoOf(b => { const N = 12, V = (r, z, a, c) => b.v(Math.sin(a) * r, Math.cos(a) * r, z, ...rgbOf(c), 90); b.room(300, 700); for (const s of [-1, 1]) for (let i = 0; i < N; i++) { const a = i / N * TAU, c = (i + 1) / N * TAU, f = b.n; V(.045, s * .03, a, "#a8680c"); V(.045, s * .03, c, "#a8680c"); V(.17, s * .04, a, "#ffc94a"); V(.17, s * .04, c, "#ffc94a"); V(.21, s * .025, a, "#e39417"); V(.21, s * .025, c, "#e39417"); for (const [p, q, r] of [[0, 2, 1], [1, 2, 3], [2, 4, 3], [3, 4, 5]]) s > 0 ? b.t(f + p, f + q, f + r) : b.t(f + p, f + r, f + q); } for (let i = 0; i < N; i++) { const a = i / N * TAU, c = (i + 1) / N * TAU, f = b.n; for (const [R, k] of [[.21, 1], [.045, -1]]) { const g = b.n; V(R, -.027, a, "#b9720c"); V(R, .027, a, "#b9720c"); V(R, -.027, c, "#b9720c"); V(R, .027, c, "#b9720c"); if (k > 0) { b.t(g, g + 1, g + 2); b.t(g + 1, g + 3, g + 2); } else { b.t(g, g + 2, g + 1); b.t(g + 1, g + 2, g + 3); } } } });
   kindOf("coin", coin, MAT, 120);
 }
@@ -229,9 +256,9 @@ function check(id) {                                // lights that are not chall
 const popT = { t: 0 };
 function pop(dt, t) { if (popT.t <= 0) return; popT.t -= dt; const u = 1 - popT.t / 1.5, p = RIG.position; show("star", p.x, p.y + 1.5 + 1.1 * Math.min(1, u * 3.5) + Math.max(0, u - .72) * 14, p.z, calm ? 0 : t * 7, 1.5 * smooth(0, .16, u) * (1 + .25 * Math.sin(clamp(u * 5, 0, 1) * Math.PI)), "#ffc93c"); }
 function starred(g) {                                // after every new light: one more part of the festa, and whatever it unlocks
-  if (SAVE.track === g.id) SAVE.track = null; plan.g = null; popT.t = 1.5; SFX.star ? SFX.star() : SFX.done(); BUZZ(60); FX.slow(.22); FX.ring(RIG.position.x, RIG.position.y + .1, RIG.position.z, "#ffc93c"); FESTA.set(stars(), GOALS.length); if (Math.hypot(RIG.position.x - FESTA.at[0], RIG.position.z - FESTA.at[1]) < 45) setTimeout(() => SFX.light?.(), 1200); { const b = $("goalsBtn"); b.classList.remove("won"); void b.offsetWidth; b.classList.add("won"); } unlock(); store.save(); hud(); if (stars() === GOALS.length) later({ medal: 5, title: "Every light is home", sub: "Go and tell Bia. This one will be big!", ms: 6000, old: () => SAVE.festa > 1 });
+  if (SAVE.track === g.id) SAVE.track = null; plan.g = null; popT.t = 1.5; SFX.star ? SFX.star() : SFX.done(); BUZZ(60); FX.slow(.22); FX.ring(RIG.position.x, RIG.position.y + .1, RIG.position.z, "#ffc93c"); FESTA.set(stars(), GOALS.length); if (Math.hypot(RIG.position.x - FESTA.at[0], RIG.position.z - FESTA.at[1]) < 45) setTimeout(() => SFX.light?.(), 1200); { const b = $("goalsBtn"); b.classList.remove("won"); void b.offsetWidth; b.classList.add("won"); } unlock(); store.save(); hud(); if (stars() === GOALS.length) later({ medal: 5, title: "Every light is home", sub: `Go and tell ${host.name}. This one will be big!`, ms: 6000, old: () => SAVE.festa > 1 });
 }
-function skills() { SKILL.glide = has("glide"); SKILL.fly = quest.on ? quest.on.need === "fly" : has("fly") || quest.rocket > 0; }
+function skills() { SKILL.glide = has("glide"); SKILL.fly = RIG.position.x > 700 || (quest.on ? quest.on.need === "fly" : has("fly") || quest.rocket > 0); }
 function unlock() { const u = UNLOCKS.filter(u => u.n > SAVE.stars && u.n <= stars()).pop(); SAVE.stars = Math.max(SAVE.stars, stars()); skills(); if (!u) return; if (u.id === "fly") SAVE.fly = true; later({ medal: 5, title: u.name, sub: perInput(u.text), ms: 5000, big: u.id === "fly" || u.id === "party", old: () => u.id === "party" && SAVE.festa > 0 }); }
 
 // ---------- the card: results, stars and unlocks, one after the other ----------
@@ -241,11 +268,11 @@ function card(o) { const c = $("prize"); clearTimeout(card.t); if (!o) { c.class
 function nextCard(dt) { if (cards.length && cards[0].old && cards[0].old()) cards.shift(); if (!cards.length || quest.on || dance.on || TALK.on || fete.on) return; card.wait = card.open ? (card.wait || 0) + dt : 9; if (card.wait > (card.open && card.now.truth ? 5 : card.open ? 3 : 0)) { card.wait = 0; card(cards.shift()); } }
 
 // ---------- one-line hints, each shown once when it helps ----------
-const HINTS = { go: ["Move with WASD or the arrow keys", "Slide your left thumb to walk"], jump: ["Space to jump, once more in the air", "Tap Jump, then tap it again in the air"], run: ["Hold Shift to run", "Tap Run, or touch the stick twice"], glide: ["Hold Space in the air to glide", "Hold Jump in the air to glide"], fly: ["Hold Space to climb, C to go down", "Hold Up to climb, Down to sink"], ring: ["Press E to play", "Tap Play to start"], talk: ["Press E to talk", "Tap Talk to say hello"], ride: ["R to ride your capybara", "Tap Ride: your capybara is fast"], again: ["Z to try again, Escape to leave"] };
+const HINTS = { go: ["Move with WASD or the arrow keys", "Slide the stick to walk"], jump: ["Space to jump, once more in the air", "Tap Jump, then tap it again in the air"], run: ["Hold Shift to run", "Tap Run, or touch the stick twice"], glide: ["Hold Space in the air to glide", "Hold Jump in the air to glide"], fly: ["Hold Space to climb, C to go down", "Hold Up to climb, Down to sink"], ring: ["Press E to play", "Tap Play to start"], talk: ["Press E to talk", "Tap Talk to say hello"], ride: ["R to ride your capybara", "Tap Ride to travel faster"], again: ["Z to try again, Escape to leave"] };
 const FOLLOWED = { go: () => walked > 2.5, jump: () => MV.dbl, run: () => INP.run && speed > 6, glide: () => MV.mode === "glide", ring: () => !!quest.on || TALK.on, talk: () => TALK.on, fly: () => MV.mode === "fly" && walked > 10, ride: () => riding };
 function hint(id, force) { if (!force && (SAVE.told.includes(id) || quest.age < quest.hush)) return; quest.hush = quest.age + 3.5;   // one at a time, long enough to read
   if (!SAVE.told.includes(id)) SAVE.told.push(id); say2(perInput(HINTS[id])); hint.now = id; hint.t = 9; }
-function hints(dt) { const p = RIG.position; quest.age += dt; if (TALK.on || fete.on) return; const foot = !DRIVE.now; hint.t = (hint.t || 0) - dt; if (hint.now && FOLLOWED[hint.now] && FOLLOWED[hint.now]()) { hint.now = null; hint.t = 0; hush(); }
+function hints(dt) { if (RIG.position.x > 700) return; const p = RIG.position; quest.age += dt; if (TALK.on || fete.on) return; const foot = !DRIVE.now; hint.t = (hint.t || 0) - dt; if (hint.now && FOLLOWED[hint.now] && FOLLOWED[hint.now]()) { hint.now = null; hint.t = 0; hush(); }
   if ((hint.t > 0 && walked > 2.5) || card.open || cards.length || $("say2").classList.contains("on")) return; if (foot && quest.age > 1.4 && walked < 2) hint("go");   // one at a time, and never over a card
   if (foot && walked > 5 && speed > 2 && !INP.run && !flying && !riding) hint("run"); if (foot && walked > 4 && !SAVE.told.includes("jump") && (SAVE.told.includes("run") || INP.run) && !quest.on && p.z < 18) hint("jump"); if (foot && spotNow && !quest.on && /^Play |^Talk /.test(spotNow.label)) hint(spotNow.label[0] === "P" ? "ring" : "talk");
   if (foot && SAVE.friend && !quest.on && walked > 160 && SAVE.ride < 1 && !flying && !(quest.rocket > 0) && !(quest.adrift > 0)) hint("ride"); if (quest.on && race.t > 6 && !thumbs) hint("again"); }
@@ -272,9 +299,10 @@ function running(dt, t) {
   const T = quest.on; if (!T) return; const S = quest.S, K = KINDS[T.kind], was = race.t; race.t += dt; if (race.t < 0) { speed = 0; const n = Math.ceil(-race.t / HOLD * 3); if (n !== quest.count) { quest.count = n; SFX.count ? SFX.count(n) : SFX.beep(440); } text("stripTime", "Ready"); if (K.draw) K.draw(T, S, t); return; } if (was < 0) { SFX.count ? SFX.count(0) : SFX.beep(880); tell("Go!"); toldT = .9; }
   const r = K.step(T, S, dt, t), P = parOf(T); if (r !== undefined) return finish(T.id, r); if (race.t > P.time) return finish(T.id, null); const left = P.low && T.kind !== "race" ? race.t : T.kind === "race" ? race.t : P.time - race.t; text("stripTime", P.time > 1e5 ? "" : left.toFixed(1) + " s"); const rest = P.time - race.t; $("strip").classList.toggle("hurry", rest < 5); if (rest < 5 && Math.ceil(rest) !== quest.warn) { quest.warn = Math.ceil(rest); SFX.tick ? SFX.tick(quest.warn) : SFX.beep(700); } text("stripN", K.text ? K.text(T, S) : String(S.n)); $("stripWay").style.visibility = S.to ? "" : "hidden"; if (S.to) compass($("stripWay"), S.to[0], S.to[2]); if (K.draw) K.draw(T, S, t);
 }
-const FETE = { id: "festa", name: "The festa", need: 1, how: () => "Tell Bia to start the festa", at: () => FRIENDS.bia.w.still };
-function now() { return SAVE.festa < 1 && stars() >= PARTY || SAVE.festa < 2 && stars() === GOALS.length ? FETE : tracked() || (plan.g && canDo(plan.g) ? plan.g : null); }   // what the guide points at
-const giver = g => g.id !== "festa" && !asked(g.id) && FRIENDS[LIGHTS[g.id].who].w && !(g.kind && g.id === "race") ? FRIENDS[LIGHTS[g.id].who] : null;
+const FETE = { id: "festa", place: "hills", name: "The festa", need: 1, how: () => `Tell ${host.name} to start the festa`, at: () => host.w.still };
+const festaReady = () => SAVE.festa < 1 && stars() >= PARTY || SAVE.festa < 2 && stars() === GOALS.length;
+function now() { if (RIG.position.x > 700) return null; return islandGuide.active || tracked() || (festaReady() ? FETE : plan.g && canDo(plan.g) ? plan.g : null); }
+const giver = g => g.id !== "festa" && g.id !== "waypoint" && !asked(g.id) && FRIENDS[LIGHTS[g.id].who].w && !(g.kind && g.id === "race") ? FRIENDS[LIGHTS[g.id].who] : null;
 const aim = g => { const F = giver(g); return F ? F.w.still : g.at(RIG.position); };
 const planText = g => { const F = giver(g); return F ? `Talk to ${F.name}` : carry === g.id ? `${g.how()}, ${loadText()}` : g.how() + (g.need > 1 && !g.kind ? `, ${Math.min(Math.floor(g.have()), g.need)}/${g.need}` : ""); };
 function guide(dt) {                                 // keeps one light in mind: near, early in the list, and not the one that just went wrong
@@ -293,32 +321,146 @@ ON.step.push((dt, t) => {
   if (!open()) running(dt, t); spots(t); coins(dt, t); tricks(dt); rocketing(dt); restRivals(); nextCard(dt); guide(dt); hints(dt); calmTop(dt); pop(dt, t); if (flying && !wasUp && !DRIVE.now && has("jump") && !MV.launched && vy > 4 && vy < 7.9) vy = MV.vyWas = 9.3; wasUp = flying; if (has("energy")) ENERGY.now = ENERGY.max; if (here && !SAVE.seen.includes(here.id)) { SAVE.seen.push(here.id); store.save(); } if (SAVE.trail !== "none" && speed > 4) FX.trail(p.x, p.y + .25, p.z, SAVE.trail === "rainbow" ? RAINBOW[Math.floor(t * 6) % 5] : TRAILS[SAVE.trail][3]);
   if (saveT > 0 && (saveT -= dt) <= 0) store.save(); for (const k in SHOW) { const m = SHOW[k]; m.visible = m.count > 0; if (m.visible) { m.instanceMatrix.updateRange.count = m.count * 16; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) { m.instanceColor.updateRange.count = m.count * 3; m.instanceColor.needsUpdate = true; } } }
 });
-ON.put.push(() => { $("photo").hidden = true; hush(); quest.rocket = Math.min(quest.rocket, .01); });
+ON.put.push(() => { skills(); hud(); $("photo").hidden = true; hush(); quest.rocket = Math.min(quest.rocket, .01); });
 
 // ---------- the goals screen ----------
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 1.8 3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5L7 14.3l-5.2-5 7.1-.9z"/></svg>', el = (tag, cls, s) => { const e = document.createElement(tag); if (cls) e.className = cls; if (s !== undefined) e.textContent = s; return e; };
 function standBy(x, z, y0) { let best = null; for (let r = 3.4; r < 9 && !best; r += 1.4) for (let i = 0; i < 12 && !best; i++) { const a = i / 12 * TAU + 2.6, X = x + Math.sin(a) * r, Z = z + Math.cos(a) * r, y = groundH(X, Z); if (landDist(X, Z) > 2 && clear(X, Z, y, .4) && floorAt(X, Z, 9) < y + .5 && !roomAt(X, Z) && Math.abs(y - y0) < 2.5) best = [X, Z, Math.atan2(x - X, z - Z)]; } return best || [x, z, 0]; }
+function trackGoal(g) {
+  islandGuide.clear();
+  hush();
+  SAVE.track = g === FETE ? null : g.id; // clearing a mission returns the guide to the pending festa
+  trip.t = 0; store.save(); hud(); $("goals").close();
+}
 function goThere(g) {                                // only to places Emma has already been to
-  const q = aim(g) || PLACES[0].at, P = PLACES.reduce((a, b) => (rectDist(q[0], q[1], b) < rectDist(q[0], q[1], a) ? b : a)); $("goals").close(); SAVE.track = isDone(g.id) ? null : g.id; store.save(); travel({ ...P, at: standBy(q[0], q[1], groundH(q[0], q[1])) }).then(hud);
+  const q = aim(g) || PLACES[0].at, P = PLACES.reduce((a, b) => (rectDist(q[0], q[1], b) < rectDist(q[0], q[1], a) ? b : a)); trackGoal(g); travel({ ...P, at: standBy(q[0], q[1], groundH(q[0], q[1])) }).then(hud);
 }
 const near = g => { const q = aim(g); return q && PLACES.some(P => seenPlace(P.id) && rectDist(q[0], q[1], P) < 22); };
-function pickRow(title, id, list, now, set, ok) { const box = el("div", "row"), h = el("h3", "", title), l = el("div", "links"); l.id = id; for (const [k, [n]] of Object.entries(list)) { const b = el("button", "key", n), can = ok(k); b.disabled = !can; b.setAttribute("aria-pressed", now() === k); b.onclick = () => { set(k); store.save(); openGoals(); }; l.append(b); } box.append(h, l); return box; }
-function openGoals() {                              // what is next, what is still out there, and what is home
-  if (busy || !ready || dance.on || TALK.on || fete.on) return; held.clear(); const n = stars(), D = $("goals"); if (!D.open) SFX.page?.(); const was = document.activeElement?.dataset?.id, first = now(), u = UNLOCKS.find(u => u.n > n); text("goalsTitle", `${n} of ${GOALS.length} lights`);
-  const up = $("nextUp"), bar = el("div", "lamps"); for (let i = 0; i < GOALS.length; i++) bar.append(el("i", (i < n ? "lit" : "") + (i === PARTY - 1 ? " mark" : ""))); up.replaceChildren(bar, el("p", "", n < PARTY ? `${PARTY - n} more and the festa can start.${u && u.n < PARTY ? ` At ${u.n}: ${u.name}.` : ""}` : SAVE.festa ? `${GOALS.length - n ? `${GOALS.length - n} still out there.` : "Every one is home."}${u ? ` At ${u.n}: ${u.name}.` : ""}` : "The festa can start! Go and tell Bia in the village."));
-  const act2 = (g, name, fn, cls = "key") => { const b = el("button", cls, name); b.dataset.id = g.id + name; b.setAttribute("aria-label", `${name}: ${g.name}`); b.onclick = fn; return b; }, row = (g, ...btn) => { const L = LIGHTS[g.id], F = FRIENDS[L.who], li = el("li", "goal"), f = el("i", "face"), w = el("div"), a = el("div", "acts"); f.innerHTML = faceOf(F); w.append(el("h4", "", g.name), el("p", "", asked(g.id) ? g.about : `${F.name} is looking for you.`)); const T = g.kind && trialOf(g.id); if (T && asked(g.id)) w.append(el("p", "facts", `${MEDALS[1]}: ${aimText(T, 2)}. ${MEDALS[3]}: ${aimText(T, 0)}`)); if (!T && g.need > 1) w.append(el("p", "facts", `${Math.min(g.have(), g.need)} of ${g.need}${g.unit || ""}`)); a.append(...btn); li.append(f, w, a); return li; };
-  const box = $("goalList"), part = (title, cls) => { const li = el("li", "group"), ul = el("ul", cls); li.append(el("h3", "", title), ul); box.append(li); return ul; }; box.replaceChildren(); const open = GOALS.filter(canDo).sort((a, b) => (b === first) - (a === first)), next = open.slice(0, 3), rest = GOALS.filter(g => !isDone(g.id) && !next.includes(g)), done = GOALS.filter(g => isDone(g.id)), today = daily();
-  if (next.length) { const ul = part("Next", "cards"); for (const g of next) ul.append(row(g, act2(g, "Show the way", () => { SAVE.track = g.id; store.save(); trip.t = 0; hud(); D.close(); }), ...(near(g) ? [act2(g, "Go there", () => goThere(g), "way2")] : []))); }
-  if (rest.length) { const ul = part("Still out there", "dots"); for (const g of rest) { const li = el("li", "", can(g) ? FRIENDS[LIGHTS[g.id].who].name : g.lock ? `At ${g.lock} lights` : g.fly ? `At ${FLYAT} lights` : "Later"); li.insertAdjacentHTML("afterbegin", STAR); ul.append(li); } }
-  if (done.length) { const ul = part("Home", "dots"); for (const g of done) { const T = g.kind && trialOf(g.id), m = T ? SAVE.medals[g.id] || 0 : 4, li = el("li", `m${m}`); li.innerHTML = STAR; const w = el("span", "", g.name); if (T) { const rec = SAVE.records[g.id]; w.append(el("small", "", `${rec !== undefined ? valueText(T, rec) + ". " : ""}${m < 3 ? `${MEDALS[m + 1]}: ${aimText(T, 2 - m)}` : "Gold"}${today === T && SAVE.daily !== dayNow() ? ". Today: 15 coins" : ""}`)); } li.append(w); if (T) li.append(act2(g, "Play", () => { D.close(); const q = T.at, P = PLACES.reduce((a, b) => (rectDist(q[0], q[1], b) < rectDist(q[0], q[1], a) ? b : a)); travel({ ...P, at: q.slice() }).then(() => begin(T)); }, "way2")); ul.append(li); } }
+function pickRow(title, id, list, now, set, ok) { const box = el("div", "row"), h = el("h3", "", title), l = el("div", "links"); l.id = id; for (const [k, [n]] of Object.entries(list)) { const b = el("button", "key", n), can = ok(k); b.disabled = !can; b.setAttribute("aria-pressed", now() === k); b.onclick = () => { set(k); store.save(); for (const item of l.children) item.setAttribute("aria-pressed", item === b); }; l.append(b); } box.append(h, l); return box; }
+function goalAction(g, name, fn, cls = "key") {
+  const b = el("button", cls, name);
+  b.dataset.id = g.id + name;
+  b.setAttribute("aria-label", name + " · " + g.name);
+  b.onclick = fn;
+  return b;
+}
+function missionCard(g, current) {
+  const F = g === FETE ? host : FRIENDS[LIGHTS[g.id].who], q = aim(g), p = RIG.position;
+  const li = el("li", "goal"), f = el("i", "face"), heading = el("div"), details = el("div", "details"), acts = el("div", "acts");
+  f.innerHTML = faceOf(F);
+  const title = el("h4", "", g.name);
+  if (g === current) {
+    li.classList.add("current");
+    title.append(el("small", "", g === FETE || g.id === SAVE.track ? "Tracking" : "Suggested"));
+  }
+  heading.append(title);
+  if (q) {
+    const distance = Math.round(Math.hypot(q[0] - p.x, q[1] - p.z));
+    heading.append(el("p", "where", islandGuide.area(q[0], q[1]) + " · " + distance + " m"));
+  }
+  const T = g.kind && trialOf(g.id);
+  let next = planText(g);
+  if (!giver(g)) {
+    if (T) next = T.kind === "dance" ? "Go to the dance stage" : perInput(["Press E at the start ring", "Tap Play at the start ring"]);
+    if (g.id === "look") next = "Climb the lookout";
+    if (g.id === "tower") next = "Fly to the roof";
+  }
+  if (ITEMS[g.id] && carry && carry !== g.id) next = "Finish delivering the " + ITEMS[carry].name + " first";
+  details.append(el("strong", "", next));
+  if (g.about && g.about !== next + ".") details.append(el("p", "", g.about));
+  if (T) details.append(el("p", "facts", "Bronze " + aimText(T, 2) + " · Gold " + aimText(T, 0)));
+  if (g.id === "pups") {
+    const following = SAVE.pups.filter(v => v === 1).length;
+    details.append(el("p", "facts", g.have() + " home · " + following + " following · " + (g.need - following - g.have()) + " missing"));
+  } else if (g.need > 1 && giver(g)) details.append(el("p", "facts", Math.min(g.have(), g.need) + " of " + g.need + (g.unit || "")));
+  if (ITEMS[g.id]) details.append(el("p", "facts", ITEMS[g.id].spill ? "Walk without jumping or dashing." : "Deliver within " + ITEMS[g.id].warm + " seconds."));
+  acts.append(goalAction(g, "Show the way", () => trackGoal(g)));
+  if (["fruit", "pups", "photos"].includes(g.id)) {
+    acts.append(goalAction(g, "View map", () => { $("goals").close(); openMap(g.id); }, "way2"));
+  }
+  if (near(g)) acts.append(goalAction(g, "Go there", () => goThere(g), "way2"));
+  li.append(f, heading, details, acts);
+  return li;
+}
+function openGoals() {
+  if (busy || !ready || dance.on || TALK.on || fete.on) return;
+  held.clear();
+  const n = stars(), D = $("goals"), first = now(), u = UNLOCKS.find(u => u.n > n);
+  text("goalsTitle", `${n} of ${GOALS.length} lights`);
+  const up = $("nextUp"), bar = el("div", "lamps");
+  bar.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < GOALS.length; i++) bar.append(el("i", (i < n ? "lit" : "") + (i === PARTY - 1 ? " mark" : "")));
+  const left = n < PARTY ? PARTY - n : GOALS.length - n;
+  const progress = festaReady() ? `The festa is ready! Talk to ${host.name} in the village.` : !left ? "Every light is home." :
+    left + (left === 1 ? " light " : " lights ") + (n < PARTY ? "until the festa." : "left to find.");
+  up.replaceChildren(bar, el("p", "", progress + (u && u.n !== PARTY ? ` Next at ${u.n} lights · ${u.name}` : "")));
+  const box = $("goalList"), filter = $("goalFilter"), areas = [...PLACES, { id: "all", name: "Across the island" }];
+  const open = GOALS.filter(canDo), locked = GOALS.filter(g => !isDone(g.id) && !can(g)), done = GOALS.filter(g => isDone(g.id)), today = daily();
+  if (festaReady()) open.unshift(FETE);
+  // Keep the current objective at the top, then use the original progression within each area.
+  const priority = first?.place || here?.id;
+  areas.sort((a, b) => (b.id === priority) - (a.id === priority));
+  open.sort((a, b) => (b === first) - (a === first));
+  const groups = [];
+  function part(title, cls, status, area, count) {
+    const li = el("li", "group"), ul = el("ul", cls), heading = el("h3", "", title);
+    if (count) heading.append(el("span", "", count));
+    li.append(heading, ul); box.append(li); groups.push({ li, status, area });
+    return ul;
+  }
+  box.replaceChildren();
+  for (const area of areas) {
+    const available = open.filter(g => g.place === area.id);
+    if (!available.length) continue;
+    const total = GOALS.filter(g => g.place === area.id).length, got = done.filter(g => g.place === area.id).length;
+    const ul = part(area.name, "cards", "available", area.id, `${got}/${total} lights`);
+    for (const g of available) ul.append(missionCard(g, first));
+  }
+  if (locked.length) {
+    const ul = part("Locked", "dots", "locked");
+    for (const g of locked) {
+      const li = el("li"), w = el("span", "", g.name);
+      const reason = g.id === "treasure" ? "Complete Pond friend to ride the capybara." :
+        g.fly ? `Unlock flying at ${FLYAT} lights.` : `Unlock the glider at ${g.lock} lights.`;
+      li.innerHTML = STAR; w.append(el("small", "", reason)); li.append(w); ul.append(li);
+    }
+  }
+  if (done.length) { const ul = part("Completed", "dots", "done"); for (const g of done) { const T = g.kind && trialOf(g.id), m = T ? SAVE.medals[g.id] || 0 : 4, li = el("li", `m${m}`); li.innerHTML = STAR; const w = el("span", "", g.name); if (T) { const rec = SAVE.records[g.id]; w.append(el("small", "", `${rec !== undefined ? valueText(T, rec) + ". " : ""}${m < 3 ? `${MEDALS[m + 1]}: ${aimText(T, 2 - m)}` : "Gold"}${today === T && SAVE.daily !== dayNow() ? ". Today: 15 coins" : ""}`)); } li.append(w); if (T) li.append(goalAction(g, "Play", () => { islandGuide.clear(); D.close(); const q = T.at, P = PLACES.reduce((a, b) => (rectDist(q[0], q[1], b) < rectDist(q[0], q[1], a) ? b : a)); travel({ ...P, at: q.slice() }).then(() => begin(T)); }, "way2")); ul.append(li); } }
+  const visitors = Object.values(FRIENDS).filter(f => f.tip && f.w);
+  const met = visitors.filter(f => SAVE.met.includes(f.id)).length;
+  const visits = part("Meet the seven", "cards", "visits", null, met + "/" + visitors.length + " met");
+  for (const f of visitors) {
+    const li = el("li", "goal"), portrait = el("i", "face"), heading = el("div"), acts = el("div", "acts");
+    portrait.innerHTML = faceOf(f);
+    const title = el("h4", "", f.name);
+    if (SAVE.met.includes(f.id)) title.append(el("small", "", "Met"));
+    const { x, z } = f.hot, distance = Math.round(Math.hypot(x - RIG.position.x, z - RIG.position.z));
+    heading.append(title, el("p", "where", islandGuide.area(x, z) + " · " + distance + " m"));
+    acts.append(goalAction(f, "Show the way", () => { D.close(); islandGuide.visit(f); }));
+    li.append(portrait, heading, acts); visits.append(li);
+  }
+  const option = (value, caption) => {
+    const item = el("option", "", caption); item.value = value; filter.append(item);
+  };
+  filter.replaceChildren();
+  option("", "All missions");
+  option("visits", "Meet the seven (" + met + "/" + visitors.length + ")");
+  if (open.length) option("available", "Available (" + open.length + ")");
+  for (const area of areas) if (groups.some(g => g.area === area.id)) option(area.id, area.name);
+  if (locked.length) option("locked", "Locked (" + locked.length + ")");
+  if (done.length) option("done", "Completed (" + done.length + ")");
+  filter.onchange = () => {
+    for (const group of groups) group.li.hidden = !!filter.value && filter.value !== group.area && filter.value !== group.status;
+    D.scrollTop = 0;
+  };
   const X = $("extras"); X.replaceChildren(); if (has("sky")) X.append(pickRow("Time of day", "skies", SKIES, () => SAVE.sky, k => { SAVE.sky = k; }, () => true));
-  X.append(el("p", "facts", `${SAVE.purse} coins to spend at Nico's stall in the village. Best combo: ${SAVE.combo.toLocaleString("en")}.`)); if (!D.open) D.showModal(); if (was) D.querySelector(`[data-id="${was}"]`)?.focus();
+  X.append(el("p", "facts", `${SAVE.purse} coins to spend at Nico's stall in the village. Best combo: ${SAVE.combo.toLocaleString("en")}.`)); if (!D.open) { SFX.page?.(); D.showModal(); D.scrollTop = 0; }
 }
 const QUESTCSS = `
 #goalsBtn { gap: 5px; } #goalsBtn svg { width: 20px; height: 20px; fill: var(--yuzu); stroke: var(--yuzu-edge); stroke-width: 1.4; }
 #fruit.bump i { animation: bump .25s; } @keyframes bump { 40% { transform: scale(1.45); } }
 .trial #danceStop { display: none; } #stripTime:empty { display: none; } .trial #say, .trial .place, .trial #help, .trial .top { visibility: hidden; } .talk .quest { visibility: hidden; }
-.top { align-items: center; } .top #fruit { min-height: 40px; border-radius: 12px; box-shadow: 0 4px 0 var(--edge); order: 8; pointer-events: none; } .top #goalsBtn { order: 9; } .top > *, .place { transition: opacity .25s, transform .08s, visibility .25s; } .going .top > :not(#goalsBtn):not(#fruit), .going .place:not(.new), .carded .place, .tricking .place, .carded .top > :not(#goalsBtn):not(#fruit) { opacity: 0; visibility: hidden; }
+.top { align-items: center; } .top #fruit { min-height: 40px; border-radius: 12px; box-shadow: 0 4px 0 var(--edge); order: 8; pointer-events: none; } .top #goalsBtn { order: 9; } .top > *, .place { transition: opacity .25s, transform .08s, visibility .25s; } .going .top > a, .going .place:not(.new), .carded .place, .tricking .place, .carded .top > :not(#goalsBtn):not(#fruit) { opacity: 0; visibility: hidden; }
 #goalsBtn.won { animation: won .9s cubic-bezier(.2, 1.6, .4, 1); } @keyframes won { 25% { transform: scale(1.35) rotate(-4deg); background: var(--yuzu); } 60% { background: var(--yuzu); } }
 #strip { position: fixed; top: var(--t); left: var(--l); display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 5px 6px 5px 14px; border-radius: 16px; background: var(--ink); color: var(--paper); } #strip > div { display: grid; line-height: 1.15; } #stripName { font-size: 13px; font-weight: 700; } #stripAim { font-size: 13px; color: #cfe0dc; }
 #stripTime { font: 400 24px/1.1 var(--display); font-variant-numeric: tabular-nums; min-width: 4.1em; } #strip.hurry #stripTime { color: #ff9d8a; } #stripN { font-weight: 700; font-size: 16px; color: var(--yuzu); min-width: 3.2em; } #stripWay { flex: none; width: 26px; height: 26px; fill: var(--yuzu); } #strip .key { min-height: 44px; min-width: 44px; padding: 4px 10px; background: #24505d; box-shadow: none; color: inherit; font-size: 14px; } .rocket #strip .key, .rocket #stripWay, .rocket #stripN { display: none; }
@@ -327,15 +469,58 @@ const QUESTCSS = `
 #prize.m5 { background: var(--yuzu); } #prize.m5 > svg { fill: #fff; stroke: var(--yuzu-edge); } #prize.big { padding: 18px 26px; } #prize.big #prizeTitle { font-size: clamp(28px, 5vw, 52px); white-space: nowrap; } #prize.big > svg { width: 84px; height: 84px; }
 #prize.m1 > svg, .m1 > svg { fill: #d98a50 !important; stroke: #a85f2c !important; } #prize.m2 > svg, .m2 > svg { fill: #c9d6e0 !important; stroke: #8fa1ae !important; } #prize.m3 > svg, #prize.m4 > svg, .m3 > svg, .m4 > svg { fill: var(--yuzu) !important; stroke: var(--yuzu-edge) !important; }
 #say2 { z-index: 2; } 
-#goals { width: min(980px, calc(100vw - 24px)); } #goals ul { list-style: none; margin: 0; padding: 0; } #goals p { margin: 0; } #nextUp { display: grid; gap: 8px; margin-bottom: 18px; } #nextUp > p { font-weight: 700; }
-#goalList .group { display: block; padding: 0; border: 0; margin-bottom: 20px; } #goalList .group > h3 { display: flex; justify-content: space-between; margin-bottom: 8px; font: 400 19px/1.2 var(--display); } #goalList h3 span { font-variant-numeric: tabular-nums; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; } #goalList .goal { display: grid; grid-template-columns: 34px 1fr; align-content: start; gap: 2px 10px; padding: 12px; border: 0; border-radius: 14px; background: #f1f5ef; } .goal > svg { width: 34px; height: 34px; fill: none; stroke: #a9b5b0; stroke-width: 1.8; stroke-linejoin: round; } #goalList h4 { margin: 0; font: 700 17px/1.25 var(--body); } #goalList .goal p { font-size: 15px; line-height: 1.35; } #goals .facts { margin-top: 4px; font-size: 14px !important; font-weight: 700; color: #3c5963; font-variant-numeric: tabular-nums; }
-.acts { grid-column: 2; display: flex; align-items: center; gap: 14px; margin-top: 8px; } #goals .acts .key { min-height: 44px; background: var(--paper); } .way2 { min-height: 44px; padding: 0 4px; border: 0; background: none; text-decoration: underline; } #extras { display: grid; gap: 18px; } #extras h3 { margin: 0 0 10px; font: 700 17px/1.25 var(--body); } #extras .key[aria-pressed="true"] { background: var(--yuzu); box-shadow: 0 4px 0 var(--yuzu-edge); } #extras .key:disabled { opacity: .55; cursor: default; }
+#goals {
+  width: min(980px, calc(100vw - var(--l) - var(--r))); max-height: calc(100dvh - var(--t) - var(--b));
+  padding: 0 16px 20px; scroll-padding-block: 80px 12px;
+}
+#goals .maphead {
+  top: 0; display: grid; grid-template-columns: 1fr minmax(120px, 200px) auto; gap: 10px;
+  margin: 0 0 14px; padding: 10px 0 14px; border-bottom: 2px solid #e6f1ea;
+}
+#goals h2 { font-size: clamp(18px, 3vw, 26px); }
+#goalFilter {
+  width: 100%; min-width: 0; min-height: 44px; padding: 0 9px; background: var(--paper);
+  border: 2px solid var(--edge); border-radius: 12px; font: 700 16px var(--body); color: inherit; cursor: pointer;
+}
+#goals ul { list-style: none; margin: 0; padding: 0; } #goals p { margin: 0; }
+#nextUp { display: grid; gap: 8px; margin-bottom: 18px; }
+#nextUp > p { font-weight: 700; font-size: 15px; line-height: 1.35; }
+#goalList .group { display: block; padding: 0; border: 0; margin-bottom: 20px; }
+#goalList .group > h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; font: 400 18px/1.22 var(--display); }
+#goalList h3 span { flex: none; font: 700 14px var(--body); font-variant-numeric: tabular-nums; }
+#goalList .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(282px, 100%), 1fr)); gap: 12px; }
+#goalList .goal {
+  display: grid; grid-template-columns: 46px minmax(0, 1fr); grid-template-rows: auto 1fr auto;
+  gap: 8px 10px; padding: 12px 12px 16px; border: 0; border-radius: 16px; background: #eef4ed;
+}
+#goalList .current { background: #fff3c8; box-shadow: inset 0 0 0 2px var(--yuzu); }
+#goalList h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin: 0; font: 700 17px/1.25 var(--body); }
+#goalList h4 small { padding: 3px 7px; background: var(--ink); color: var(--paper); font-size: 12px; border-radius: 8px; }
+#goalList .goal p, #goalList .details { font-size: 15px; line-height: 1.35; }
+#goalList .details { align-self: start; }
+#goalList .details, #goalList .acts { grid-column: 1 / -1; }
+#goalList .goal strong { color: #176544; }
+#goalList .where, #goals .facts { margin-top: 4px; font-size: 14px !important; font-weight: 700; color: #3c5963; font-variant-numeric: tabular-nums; }
+#goalList .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#goals .acts .key { flex: 1; padding-inline: 10px; background: var(--yuzu); box-shadow: 0 4px 0 var(--yuzu-edge); }
+#goals .way2 { min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: none; text-decoration: underline; }
+@media (max-width: 540px) {
+  #goals { padding-inline: 12px; scroll-padding-top: 130px; }
+  #goals .maphead { grid-template-columns: 1fr auto; }
+  #goalFilter { grid-column: 1 / -1; grid-row: 2; }
+  #goalList .group > h3 { font-size: 16px; }
+}
+@media (max-height: 500px) {
+  #goals .maphead { margin-bottom: 8px; padding: 6px 0 10px; }
+  #nextUp { margin-bottom: 10px; gap: 5px; }
+  #goalList .cards { grid-template-columns: repeat(auto-fill, minmax(min(244px, 100%), 1fr)); }
+}
+#extras { display: grid; gap: 18px; } #extras h3 { margin: 0 0 10px; font: 700 17px/1.25 var(--body); } #extras .key[aria-pressed="true"] { background: var(--yuzu); box-shadow: 0 4px 0 var(--yuzu-edge); } #extras .key:disabled { opacity: .55; cursor: default; }
 .lamps { display: flex; gap: 4px; } .lamps i { flex: 1; height: 14px; border-radius: 7px; background: #e1e9e2; } .lamps .lit { background: var(--yuzu); } .lamps .mark { outline: 3px solid var(--ipe); outline-offset: 1px; }
-.goal .face { width: 46px; height: 46px; border-radius: 12px; overflow: hidden; background: #bfe4ef; } .face svg { display: block; } #goalList .goal { grid-template-columns: 46px 1fr; } .dots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; } #goalList .dots li { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 2px 0; border: 0; font-weight: 700; font-size: 15px; } .dots span { flex: 1; line-height: 1.2; } .dots small { display: block; font-size: 13px; font-weight: 500; } .dots svg { flex: none; width: 24px; height: 24px; fill: none; stroke: #a9b5b0; stroke-width: 1.8; stroke-linejoin: round; }
+.goal .face { width: 46px; height: 46px; border-radius: 12px; overflow: hidden; background: #bfe4ef; } .face svg { display: block; } .dots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; } #goalList .dots li { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 2px 0; border: 0; font-weight: 700; font-size: 15px; } .dots span { flex: 1; line-height: 1.2; } .dots small { display: block; font-size: 13px; font-weight: 500; } .dots svg { flex: none; width: 24px; height: 24px; fill: none; stroke: #a9b5b0; stroke-width: 1.8; stroke-linejoin: round; }
 #prizeTrue { margin-top: 3px; font-size: 14px; font-weight: 500; line-height: 1.3; max-width: 44ch; white-space: normal; } #prizeTrue:empty { display: none; } #prizeLink { text-decoration: none; }
-@media (max-width: 700px) { #strip { right: var(--r); top: calc(var(--t) + 56px); gap: 8px; } #strip > div { flex: 1; } #stripTime { min-width: 3.6em; font-size: 21px; } #tricks { top: calc(var(--t) + 122px); } #prize { top: 22%; flex-wrap: wrap; width: 92vw; } #prize div { flex: 1 1 60%; } #prize .key { flex: 1; } .top { justify-content: space-between; gap: 5px; } .top .key { font-size: 14px; } .top a { margin-left: 0; } .top #fruit, .top #goalsBtn { padding-inline: 8px; } .going .top, .carded .top { justify-content: flex-end; } }
-@media (max-height: 500px) and (min-width: 560px) { #strip { min-height: 44px; padding: 3px 4px 3px 12px; gap: 9px; } #stripTime { font-size: 20px; } #strip .key { min-height: 40px; } #tricks { top: calc(var(--t) + 56px); } #prize { top: var(--t); } #prize.big { top: 14%; } #prizeTitle { font-size: 19px; } #prizeSub { font-size: 14px; } #prize div { flex: none; white-space: nowrap; } #prize { max-width: none; width: max-content; } #prize .key { padding: 6px 12px; font-size: 14px; } #prize > svg { width: 42px; height: 42px; } .cards { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); } }
+@media (max-width: 700px) { #strip { right: var(--r); top: calc(var(--t) + 56px); gap: 8px; } #strip > div { flex: 1; } #stripTime { min-width: 3.6em; font-size: 21px; } #tricks { top: calc(var(--t) + 122px); } #prize { top: 22%; flex-wrap: wrap; width: 92vw; } #prize div { flex: 1 1 60%; } #prize .key { flex: 1; } .top { justify-content: space-between; gap: 5px; } .top .key { font-size: 14px; } .top a { margin-left: 0; } .top #fruit, .top #goalsBtn { padding-inline: 8px; } .carded .top { justify-content: flex-end; } }
+@media (max-height: 500px) and (min-width: 560px) { #strip { min-height: 44px; padding: 3px 4px 3px 12px; gap: 9px; } #stripTime { font-size: 20px; } #strip .key { min-height: 40px; } #tricks { top: calc(var(--t) + 56px); } #prize { top: var(--t); } #prize.big { top: 14%; } #prizeTitle { font-size: 19px; } #prizeSub { font-size: 14px; } #prize div { flex: none; white-space: nowrap; } #prize { max-width: none; width: max-content; } #prize .key { padding: 6px 12px; font-size: 14px; } #prize > svg { width: 42px; height: 42px; } }
 `;
 ON.setup.push(() => {
   const css = el("style"); css.textContent = QUESTCSS; document.head.append(css); const add = (tag, id, html, attrs = {}) => { const e = el(tag); e.id = id; e.innerHTML = html; for (const k in attrs) e.setAttribute(k, attrs[k]); $("fade").before(e); return e; };
@@ -344,10 +529,20 @@ ON.setup.push(() => {
   $("stripAgain").onclick = $("prizeAgain").onclick = () => begin(quest.on || quest.last); $("stripLeave").onclick = stopRace; $("prizeShut").onclick = () => card(null); $("prizeBrag").onclick = () => { clearTimeout(card.t); share(card.now.brag); };
   addEventListener("keydown", e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || busy || TALK.on || $("shop").open || $("goals").open || $("map").open) return; const again = card.open && card.now.again; if (e.code === "KeyZ" && (quest.on || again)) begin(quest.on || quest.last); else if (e.code === "Escape" && (quest.on || again)) quest.on ? stopRace() : card(null); else return; e.stopImmediatePropagation(); e.preventDefault(); }, true);
   const G = $("goalsBtn"); G.innerHTML = `${STAR}<b id="goalN"></b>`; $("fruit").setAttribute("aria-label", "Coins"); document.querySelector(".top").append($("fruit")); $("help").hidden = true;   // the hints say it when it is needed
-  const D = $("goals"), up = el("div"), X = el("div"); up.id = "nextUp"; X.id = "extras"; $("goalList").before(up); $("again").before(X); for (const e of [...D.children]) if (e.tagName === "H3" || e.id === "hats") e.remove(); G.onclick = $("guide").onclick = openGoals; $("goalsClose").onclick = () => D.close(); D.onclick = e => { if (e.target === D) D.close(); };
+  const filter = el("select"); filter.id = "goalFilter"; filter.setAttribute("aria-label", "Filter missions by area or progress"); $("goalsClose").before(filter);
+  const D = $("goals"), up = el("div"), X = el("div"); up.id = "nextUp"; X.id = "extras"; $("goalList").before(up); $("again").before(X); for (const e of [...D.children]) if (e.tagName === "H3" || e.id === "hats") e.remove(); G.onclick = $("guide").onclick = openGoals; $("goalsClose").onclick = () => D.close(); D.onclick = e => {
+    if (e.target !== D) return;
+    const r = D.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) D.close();
+  };
   makeShow(); for (const k of SAVE.coins) GOT.add(k); layCoins(); readCoins(); FESTA.set(stars(), GOALS.length); unlock(); hud();
 });
-const pins = () => { const g0 = now(); return GOALS.filter(g => canDo(g) || g === g0).map(g => ({ g, q: aim(g) })).filter(o => o.q).map(({ g, q }) => ({ x: q[0], z: q[1], id: g.id, name: g.name, now: g === g0 })); };
-return { clear, callers, now, aim, canDo, pins, nextText: () => (now() ? planText(now()) : ""), quest, race, stopRace, finishTrial: finish, shootGoal, check, hud, openGoals, begin, trialOf, parOf, hoops: KINDS.shoot.hoops, launch, skills, TRIALS, UNLOCKS, STEPS, PINS, trick };
+function pins() {
+  const current = now(), available = GOALS.filter(canDo);
+  if (festaReady()) available.push(FETE);
+  return available.map(g => ({ g, q: aim(g) })).filter(o => o.q)
+    .map(({ g, q }) => ({ x: q[0], z: q[1], id: g.id, name: g.name, now: g === current }));
+}
+return { clear, callers, now, aim, canDo, pins, coinSpots: () => Array.from(COINCELL.values()).flat().filter(c => !GOT.has(c.id)), nextText: () => (now() ? planText(now()) : ""), quest, race, stopRace, finishTrial: finish, shootGoal, check, hud, openGoals, begin, trialOf, parOf, hoops: KINDS.shoot.hoops, launch, skills, TRIALS, UNLOCKS, STEPS, PINS, trick };
 })();
 const { quest, race, stopRace, finishTrial, shootGoal, check, hud, openGoals } = QUESTS;

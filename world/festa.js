@@ -5,13 +5,196 @@ const PARTYAT = 14, fete = { on: false, t: 0, step: "", boom: 0 };
 
 // ---------- where everybody stands: at their own work, and in the village once their lights are home ----------
 const lightsOf = id => GOALS.filter(g => LIGHTS[g.id].who === id), RINGSPOTS = [];
+function seatFriends() {
+  const [cx, cz] = FESTA.at;
+  const occupied = WALKERS.filter(w => w.still && (w.dance || !w.friend || [FESTA_HOST, "tome", "nico"].includes(w.friend))).map(w => w.still);
+  RINGSPOTS.push(...FESTA.spots);
+  // Keep a clear aisle between the square and the stage, even with a full cast.
+  for (const radius of [6.6, 5.1, 8.3, 10]) {
+    for (let i = 0; i < 32; i++) {
+      if (RINGSPOTS.length >= Object.keys(FRIENDS).length) return;
+      const angle = i * TAU / 32 + .2, x = cx + Math.sin(angle) * radius, z = cz + Math.cos(angle) * radius;
+      if (Math.abs(x - cx) < 1.6 || z > 26 || Math.hypot(x + 113, z - 19.4) < 4.6) continue;
+      const tooNear = ([a, b]) => Math.hypot(x - a, z - b) < 1.25;
+      if (RINGSPOTS.some(tooNear) || occupied.some(tooNear)) continue;
+      const y = groundH(x, z);
+      if (QUESTS.clear(x, z, y, .48) && Math.abs(floorAt(x, z, 9) - y) < .35) RINGSPOTS.push([x, z, angle + Math.PI]);
+    }
+  }
+}
 function placeFriend(id) {
-  const F = FRIENDS[id], w = F.w; if (!w) return; if (!RINGSPOTS.length) for (let i = 0; i < 20; i++) { const a = i * TAU / 20 + .2, x = FESTA.at[0] + Math.sin(a) * 6.6, z = FESTA.at[1] + Math.cos(a) * 6.6; if (QUESTS.clear(x, z, groundH(x, z), .4) && Math.abs(x - FESTA.at[0]) > 1.4 && z < 27 && Math.hypot(x - FRIENDS.bia.at[0], z - FRIENDS.bia.at[1]) > 4.2 && Math.hypot((x + 113) / 4.8, (z - 19.4) / 4.2) > 1) RINGSPOTS.push([x, z, a + Math.PI]); if (i === 19) RINGSPOTS.push(...(FESTA.spots || [])); }
-  const stays = ["bia", "nico", "tome", "zeca"].includes(id), go = fete.on ? id !== "bia" : !stays && lightsOf(id).every(g => isDone(g.id)), spot = RINGSPOTS[(Object.keys(FRIENDS).indexOf(id) + 12) % RINGSPOTS.length], to = go && spot ? spot : F.at || w.spot;
-  if (!race.on && Math.hypot(to[0] - w.still[0], to[1] - w.still[1]) > .3 && (fete.on || !ready || Math.hypot(w.still[0] - RIG.position.x, w.still[1] - RIG.position.z) > 30)) { w.still = to.slice(); w.y = go ? undefined : F.y; w.ry = undefined; }
+  const F = FRIENDS[id], w = F.w;
+  if (!w) return;
+  if (!RINGSPOTS.length) seatFriends();
+  const stays = F.tip || [FESTA_HOST, "nico", "tome", "zeca"].includes(id);
+  const go = fete.on ? id !== FESTA_HOST : !stays && lightsOf(id).every(g => isDone(g.id));
+  const spot = RINGSPOTS[Object.keys(FRIENDS).indexOf(id)], to = go && spot ? spot : F.at || w.spot;
+  if (!race.on && Math.hypot(to[0] - w.still[0], to[1] - w.still[1]) > .3 && (fete.on || !ready || Math.hypot(w.still[0] - RIG.position.x, w.still[1] - RIG.position.z) > 30)) { w.still = to.slice(); w.nap = 0; w.y = go && spot ? undefined : F.y; w.ry = undefined; }
   F.hot.x = w.still[0]; F.hot.z = w.still[1];
 }
-const faceOf = F => `<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="${F.shirt}" d="M8 64 14 50l12-4h12l12 4 6 14z"/><path fill="${F.skin}" d="m26 40h12v8l-6 5-6-5z"/><path fill="${F.skin}" d="m18 20 6-8h16l6 8v14l-7 9-7 3-7-3-7-9z"/><path fill="rgba(0,0,0,.07)" d="M32 12h8l6 8v14l-7 9-7 3z"/><path fill="${F.hair}" d="m16 26 1-12 9-8h13l8 7 1 13-4-8-9-3-12 2-4 4z"/><path fill="#14353f" d="M24 28h4v4h-4zM36 28h4v4h-4z"/><path fill="none" stroke="#14353f" stroke-width="2.4" stroke-linecap="round" d="m27 37 5 2.4 5-2.4"/></svg>`;
+// Shared by the conversation panel and the smaller goal cards. All colours
+// come from the cast. The delivery recipients have no walker or wardrobe.
+function faceOf(F) {
+  const { id, shirt, hair, skin, pants } = F;
+  const [cut, outfit, glasses] = people.styles[id] || [0, 0, 0];
+  const ink = "#281c26", ivory = "#fff2d1", gold = "#e8c766";
+  const shape = (color, d) => `<path fill="${color}" d="${d}"/>`;
+  const line = (color, width, d) => `<path fill="none" stroke="${color}" stroke-width="${width}" d="${d}"/>`;
+  const dot = (color, x, y, r) => `<circle fill="${color}" cx="${x}" cy="${y}" r="${r}"/>`;
+  const shirtBase = "M6 64 10 53Q12 49 26 46H38Q52 49 54 53L58 64Z";
+  let back = "", fringe = "", accessories = "", clothes = "", frames = glasses ? ink : null;
+  let iris = ink, mouth = "#632d33", lashes = false;
+  const parted = "M13 30Q9 3 32 5Q55 3 51 30L45 23Q35 17 32 12Q28 18 19 23Z";
+  const straight = "M12 52 12 24Q11 6 31 6Q53 5 52 25L53 53 43 50H20Z";
+  const beard = color => shape(color, "M15 27 19 31 21 36 25 39Q26 35 32 35T39 39L43 36 45 31 49 27 48 38 42 45Q32 51 22 45L16 38ZM25 38Q32 46 39 38Q32 35 25 38Z");
+
+  switch (id) {
+    case "dion":
+      back = shape(hair, straight);
+      fringe = parted;
+      accessories = shape("#3c3a3a", "M13 6 22 10 23 3 28 8 32 1 36 8 41 3 42 10 51 6 48 16Q32 12 16 16Z")
+        + line("#8a8580", 1.6, "M16 14Q32 10 48 14")
+        + line(gold, 2.7, "M15 34V41M49 34V41");
+      clothes = line("#1f7a4a", 3, "M24 47Q32 58 40 47")
+        + line("#1f7a4a", 1.9, "M26 57 28 55V62M34 55C30 55 30 62 34 62S38 55 34 55");
+      lashes = true; mouth = "#d4727a";
+      break;
+    case "eric":
+      fringe = "M14 30 10 15 17 16 12 8 26 9Q45 -3 50 13L52 27 46 24 42 15Q35 22 22 20L19 26Z";
+      iris = "#6f97b8";
+      clothes = line("#b4bfcb", 1.5, "M23 48Q32 60 41 48") + line("#26272b", 5, "M46 50 24 65");
+      break;
+    case "camilo":
+      back = shape(hair, "M14 20H50V43L44 40 43 46H21L20 40 14 43Z");
+      fringe = "M12 30Q5 7 22 5Q28 3 32 8Q37 3 43 5Q58 8 52 30L47 25 45 29Q35 23 32 13Q29 23 19 29L17 25Z";
+      clothes = line("#cfd4da", 1.8, "M22 49Q32 65 42 49");
+      accessories = line("#cfd4da", 1.7, "M14 34V38M50 34V38") + dot("#16161a", 50, 39, 2);
+      break;
+    case "dani":
+      back = shape(hair, straight);
+      fringe = "M12 29Q9 3 29 6Q53 3 52 30L47 27Q43 20 29 14Q27 20 17 26Z";
+      frames = "#b08a62"; iris = "#4a2a1a"; mouth = "#d8696c"; lashes = true;
+      clothes = shape("#b3283a", "M17 46Q32 40 47 46L45 55 39 56 42 64H23L25 56 18 54Z")
+        + shape("#2e3550", "M18 47 24 46 25 54 19 54ZM32 44H39L38 55H32ZM25 56H33V64H23Z")
+        + line("#efe4d6", 2.3, "M18 49Q32 54 46 49M25 59H40");
+      break;
+    case "olivia":
+      back = shape(hair, "M10 55Q4 49 10 40Q5 35 10 24Q8 6 29 5Q52 1 54 24Q60 31 54 39Q60 49 53 56L44 49H21Z");
+      fringe = "M12 33Q7 9 24 7Q44 -2 52 17L51 31 44 25Q31 21 26 13Q24 20 18 24Z";
+      lashes = true; mouth = "#d2555c";
+      accessories = line(gold, 2, "M15 33a4 4 0 1 0 .1 0M49 33a4 4 0 1 0 .1 0");
+      clothes = shape(skin, "M11 52Q16 49 25 47L41 48Q32 56 10 56Z")
+        + line(gold, 1.4, "M24 48Q32 57 40 48M22 49Q32 64 42 49")
+        + line("#363338", 2.8, "M46 49 23 64")
+        + shape("#cfd4da", "M22 55 24 58 28 58 25 61 26 64 22 62 18 64 19 61 16 58 20 58Z");
+      break;
+    case "yesir":
+      back = shape(hair, "M8 53Q1 47 7 40Q1 32 8 27Q4 17 12 13Q13 3 23 6Q32 0 39 5Q49 2 52 12Q61 13 56 24Q63 29 57 36Q64 45 56 49L53 55 43 50H20Z");
+      fringe = "M12 26Q7 13 20 12Q25 3 32 11Q42 4 46 14Q55 15 50 28L44 26Q42 18 36 19L32 14Q29 19 24 18Q24 24 18 24L16 31Z";
+      lashes = true; mouth = "#cf5a62";
+      clothes = shape("#1f1b1d", "M22 48H42L37 64H27Z") + line("#c9ccd2", 1, "M21 49 26 64M43 49 38 64")
+        + line(gold, 1.6, "M24 48Q32 63 40 48");
+      break;
+    case "glenn":
+      fringe = "M14 29 13 16 21 10H44L51 16 50 29 46 25 45 19H19L18 25Z";
+      frames = gold;
+      accessories = beard(hair)
+        + shape("#16603f", "M16 3Q32 0 48 3L46 16H18Z")
+        + shape("#173535", "M17 9H47V15H17Z") + shape(gold, "M27 9H37V15H27Z") + shape(ink, "M30 11H34V13H30Z")
+        + line("#239b57", 4.5, "M10 17Q32 13 54 17")
+        + shape("#9b243a99", "M16 25H30V34L26 36H20L16 33ZM34 25H48V33L44 36H38L34 34Z")
+        + line("#ffe9c8", 1.6, "M20 30 23 27M38 30 41 27")
+        + shape("#ffbf57", "M45 44H59L57 60H47Z") + line(ivory, 4, "M45 44H59")
+        + line(skin, 5, "M59 52 54 54");
+      clothes = shape("#30333a", "M2 64 6 53Q9 49 23 47L27 64ZM62 64 58 53Q55 49 41 47L37 64Z")
+        + line("#565661", 2.4, "M19 49 15 54 22 63M45 49 49 54 42 63");
+      break;
+    case "keith":
+      fringe = "M14 29 13 17 19 18 17 29ZM50 29 51 17 45 18 47 29Z";
+      accessories = shape("#203858", "M12 18Q13 4 32 4T52 18Z")
+        + line("#51708e", 1.6, "M31 5Q23 7 23 16M33 5Q41 7 41 16")
+        + shape("#152644", "M9 18Q34 12 53 17L51 21Q32 18 15 22Z")
+        + shape("#fffdf3", "M27 7H37V14H27Z") + dot("#cf3846", 32, 10.5, 2.4);
+      clothes = shape("#e1fff4", "M16 49 25 46 32 52 39 46 48 49 40 56 32 52 24 56Z")
+        + line("#31383f", 2.3, "M21 48 26 56M43 48 38 56")
+        + shape("#303841", "M21 54H27L29 52H35L37 54H43V64H21Z")
+        + dot("#b3c5d0", 32, 59, 5) + dot("#24344c", 32, 59, 3.4) + dot("#82dbed", 31, 58, 1.4);
+      break;
+    case "daniela":
+      back = shape(hair, "M9 62Q4 57 9 47Q5 40 10 31Q7 7 25 5L32 6Q53 1 54 24Q59 34 54 42Q61 51 55 62L43 54H21Z");
+      fringe = parted; lashes = true; mouth = "#b14956"; frames = null;
+      clothes = line("#602337", 5, "M22 47Q32 56 42 47")
+        + line("#b85b68", 1.5, "M25 56 28 59 25 62M31 56 34 59 31 62M37 56 40 59 37 62");
+      accessories = shape(hair, "M12 21Q21 25 16 38Q21 44 16 53L18 61Q9 58 13 47Q7 38 12 21ZM52 21Q43 25 48 38Q43 44 48 53L46 61Q55 58 51 47Q57 38 52 21Z")
+        + line("#ffffff28", 1.8, "M28 9Q15 15 15 23M36 9Q49 15 49 23")
+        + line(skin, 4.5, "M11 46 16 36M11 46 6 34") + dot(skin, 11, 47, 5.5)
+        + line(skin, 6, "M11 48 13 55") + line(gold, 2, "M16 52 9 54M10 40 7 41")
+        + line(shirt, 11, "M13 58 15 64");
+      break;
+    case "diana":
+      back = shape(hair, "M12 45Q1 43 8 32Q1 23 10 18Q7 8 19 8Q25 0 33 6Q42 0 48 9Q59 8 55 20Q64 26 56 33Q62 43 51 46L43 43H22Z");
+      fringe = "M13 28Q7 13 20 11Q32 2 42 10Q54 12 51 29L46 25Q40 26 40 19Q31 23 28 15Q25 23 19 21L17 29Z";
+      lashes = true; mouth = "#ba4853";
+      accessories = dot("#fffdf3", 44, 14, 4) + dot("#fffdf3", 49, 10, 4) + dot("#fffdf3", 54, 14, 4)
+        + dot("#fffdf3", 52, 19, 4) + dot("#fffdf3", 46, 19, 4) + dot(shirt, 49, 15, 3.1)
+        + dot(gold, 15, 35, 2) + dot(gold, 49, 35, 2);
+      clothes = shape(skin, "M10 53Q13 49 26 46H38Q51 49 54 53L57 64H47L44 54Q32 61 20 54L17 64H7Z")
+        + line(shirt, 4, "M20 49 21 57M44 49 43 57") + line(ivory, 2, "M19 56Q32 62 45 56");
+      break;
+    case "epaminondas":
+      fringe = "M13 27 13 16H51V27L46 29 44 20H20L18 29Z";
+      accessories = beard(hair)
+        + shape("#fffdf3", "M14 17Q1 10 19 5Q32 0 45 5Q63 10 50 17Z")
+        + shape("#1a304f", "M13 13H51V18Q32 24 13 18Z")
+        + line(gold, 2, "M15 15Q32 18 49 15") + dot(shirt, 32, 9.5, 4.9)
+        + line(gold, 1.5, "M32 7V12M29.5 10Q32 14 34.5 10M30.5 8H33.5");
+      clothes = line("#fffdf4", 3.5, "M13 52H51M10 59H54")
+        + shape(shirt, "M21 47 26 46 32 51 38 46 43 47 32 58Z");
+      break;
+    case "samuel":
+      fringe = "M14 30 12 19Q13 11 19 11Q20 5 27 7Q31 2 37 6Q44 4 46 11Q54 11 51 28L47 30 44 20 40 16Q30 20 22 17L18 29Z";
+      accessories = beard(hair) + line(hair, 2.8, "M18 34Q20 46 32 47T46 34");
+      clothes = shape("#fffdf5", "M21 48Q32 55 43 48L40 64H24Z")
+        + shape("#9097a2", "M14 50 19 43 24 45 29 64H14ZM50 50 45 43 40 45 35 64H50Z")
+        + line("#d5d9dd", 2, "M23 49 27 63M41 49 37 63")
+        + line("#2b62b2", 6, "M15 50 14 64M49 50 50 64") + line("#72a6ed", 2, "M14 56H16M48 56H50");
+      break;
+    case "ryo":
+      back = shape(hair, "M14 18H50V36Q49 42 52 44L47 43 47 47 40 44H24L17 47 17 43 12 44Q15 42 14 36Z");
+      fringe = "M14 29Q9 15 17 12Q17 5 25 6Q30 0 39 3L37 6Q46 3 47 11Q55 13 51 29L46 26 42 16Q37 19 29 16Q21 15 18 26Z";
+      accessories = line("#ffffff26", 2, "M21 13Q22 10 26 9M28 12Q29 7 34 7M36 13Q39 10 42 11");
+      clothes = shape(shirt, "M2 64 6 54Q9 50 22 47L26 64ZM62 64 58 54Q55 50 42 47L38 64Z")
+        + line("#85878d", 2.2, "M23 48Q32 57 41 48")
+        + line("#202127", 6, "M17 50 42 65") + line("#74787e", 2, "M25 52 22 57");
+      break;
+    default:
+      fringe = cut === 0 ? "M14 29 13 14 23 6 40 6 50 13 50 29 45 24 43 16 25 22 28 17 20 22Z" : parted;
+      if (cut === 1) { back = dot(hair, 32, 9, 9); accessories = line("#ffcb4f", 3, "M24 8Q32 5 40 8"); }
+      if (cut === 2) accessories = shape(shirt, "M12 19Q13 4 32 4T52 19Z")
+        + shape(shirt, "M10 18H54L51 22Q33 19 13 22Z") + line("#0003", 1.7, "M11 19Q32 14 53 19") + dot(ivory, 32, 11, 3);
+      if (cut === 3) back = shape(hair, "M10 44 13 18H51L54 44 43 48H21Z");
+      if (outfit === 0) clothes = shape(ivory, "M39 55H47V60L43 62 39 60Z");
+      if (outfit === 1) clothes = shape(pants, "M18 49 22 48 25 56H39L42 48 46 49 43 56V64H21V56Z");
+      if (outfit === 2) clothes = shape(ivory, "M10 55H54L56 60H8Z");
+      if (outfit === 3) clothes = line("#834728", 4, "M45 49 21 65") + line("#ffd56e", 3, "M32 55 35 59");
+  }
+  if (frames) accessories += `<g fill="none" stroke="${frames}" stroke-width="2.2">
+    <rect x="16" y="24" width="14" height="12" rx="5"/><rect x="34" y="24" width="14" height="12" rx="5"/>
+    <path d="M30 28H34M13 26H16M48 26H51"/></g>`;
+  const smile = id === "eric" || id === "ryo" || id === "samuel" ? shape("#71363b", "M25 37Q32 39 39 37Q32 49 25 37Z") + line("#fff", 2, "M28 39H36")
+    : line(mouth, 2.3, "M27 38Q32 42 37 38");
+  return `<svg viewBox="0 0 64 64" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+    ${back}${shape(shirt, shirtBase)}${shape(skin, "M26 41H38V48Q32 54 26 48Z")}${clothes}
+    ${dot(skin, 16, 31, 4)}${dot(skin, 48, 31, 4)}
+    ${shape(skin, "M15 22 22 11H42L49 22 47 36 41 43 32 46 23 43 17 36Z")}
+    ${shape("#3118261c", "M32 11H42L49 22 47 36 41 43 32 46 41 39 44 33 43 21Z")}
+    ${shape(hair, fringe)}${line(hair, 2.1, "M20 23Q24 21 27 23M37 23Q41 21 44 23")}
+    ${line("#c14a484d", 3, "M19 35H23M41 35H45")}${line("#6e352b4d", 2, "M31 34H33")}
+    ${lashes ? line(ink, 1.8, "M20 27 24 29M44 27 40 29") : ""}
+    ${dot(iris, 24, 30, 3)}${dot(iris, 40, 30, 3)}${dot("#fff", 23, 29, 1)}${dot("#fff", 39, 29, 1)}
+    ${smile}${accessories}</svg>`;
+}
+
 
 // ---------- talking: one person, short lines, sometimes a question. A tap anywhere goes on ----------
 const talk = { who: null, lines: [], i: 0, n: 0, s: "", done: null, pick: 0 };
@@ -42,13 +225,26 @@ const remember = s => { if (!SAVE.told.includes(s)) SAVE.told.push(s); };
 // ---------- meeting somebody: they ask for help, or thank Emma ----------
 const SHUT = { glide: "Come back with 3 lights and I will lend you my glider.", night: `Mine is up in the sky. Come back when you can fly, at ${FLYAT} lights.`, tower: `The next one is on the tallest roof. Come back when you can fly, at ${FLYAT} lights.`, treasure: "Mine is across the water. You will need a friend who swims. Try the pond." };
 function askFor(id) {                                 // the lines for one light; a challenge ends with a question and can start at once
+  islandGuide.clear();
   const T = QUESTS.trialOf(id), L = LIGHTS[id]; TALK.open(whoIs(L.who), T ? [...L.ask, { ask: "Ready?", a: ["Let's go", "Later"] }] : L.ask, pick => { remember("a:" + id); if (!SAVE.met.includes(L.who)) SAVE.met.push(L.who); SAVE.track = id; trip.t = 0; store.save(); hud(); if (T && !pick) QUESTS.begin(T); else if (ITEMS[id] && !carry) take(id); });
 }
 function meet(id) {
   const F = FRIENDS[id], n = SAVE.done.length; if (!SAVE.met.includes(id)) SAVE.met.push(id); store.save(); if (id === "nico") return openShop();
-  if (id === "bia" && n >= PARTYAT && SAVE.festa < (n === GOALS.length ? 2 : 1)) return TALK.open(whoIs(id), [n === GOALS.length ? "Every single light is home. I counted twice!" : `${n} lights! That is enough for a real festa.`, { ask: "Shall we start?", a: ["Start the festa", "Not yet"] }], pick => { if (!pick) startFesta(); });
-  const list = lightsOf(id).filter(g => !isDone(g.id)), g = list.find(QUESTS.canDo); if (g) return askFor(g.id);
-  if (list.length) return TALK.open(whoIs(id), [SHUT[list[0].id] || F.end[0]]); if (id !== "bia") return TALK.open(whoIs(id), SAVE.festa ? [F.end[0], "What a night. Thank you, Emma."] : F.end);
+  if (F.tip) {
+    if (isDone(F.tip)) return TALK.open(whoIs(id), F.end);
+    const goal = GOALS.find(g => g.id === F.tip);
+    // The islet is reachable once Emma has befriended the capybara.
+    const next = F.tip === "treasure" && !SAVE.friend ? GOALS.find(g => g.id === "friend") : goal;
+    if (!QUESTS.canDo(next)) return TALK.open(whoIs(id), [F.intro]);
+    return TALK.open(whoIs(id), [F.intro, { ask: "Show you the way to “" + next.name + "”?", a: ["Show the way", "Later"] }], pick => {
+      if (pick === 0) { islandGuide.clear(); SAVE.track = next.id; store.save(); hud(); }
+    });
+  }
+  const list = lightsOf(id).filter(g => !isDone(g.id));
+  const selected = list.find(g => g.id === SAVE.track && QUESTS.canDo(g));
+  if (!selected && id === FESTA_HOST && n >= PARTYAT && SAVE.festa < (n === GOALS.length ? 2 : 1)) return TALK.open(whoIs(id), [n === GOALS.length ? "Every single light is home. I counted twice!" : `${n} lights! That is enough for a real festa.`, { ask: "Shall we start?", a: ["Start the festa", "Not yet"] }], pick => { if (!pick) startFesta(); });
+  const g = selected || list.find(QUESTS.canDo); if (g) return askFor(g.id);
+  if (list.length) return TALK.open(whoIs(id), [SHUT[list[0].id] || F.end[0]]); if (id !== FESTA_HOST) return TALK.open(whoIs(id), SAVE.festa ? [F.end[0], "What a night. Thank you, Emma."] : F.end);
   const to = QUESTS.now(), who = to && LIGHTS[to.id] && FRIENDS[LIGHTS[to.id].who]; TALK.open(whoIs(id), [SAVE.festa ? `${n} of ${GOALS.length} lights. Look at it shine!` : `${n} lights are home. ${PARTYAT - n} more and we can start.`, ...(who ? [`I think ${who.name} could use some help.`] : [])]);
 }
 
@@ -75,7 +271,7 @@ function startAt() {
 }
 function opening() {
   const n = SAVE.done.length; if (n) return void setTimeout(() => { if (!TALK.on) say2(n === GOALS.length ? "Welcome back. Every light is home." : `Welcome back! ${n} of ${GOALS.length} lights are home.`); }, 700);
-  setTimeout(() => TALK.open(whoIs("bia"), ["Emma! The wind blew away every light of tonight's festa!", "They fell all over the island, like stars. Help me bring them home?", "One is stuck above the trampoline. Bounce, then jump again!"], () => { remember("a:first"); if (!SAVE.met.includes("bia")) SAVE.met.push("bia"); store.save(); if (rectDist(RIG.position.x, RIG.position.z, PLACES[0]) < 0) { rotY = heading = Math.PI; view.az = 0; view.el = .24; } hud(); }), 700);
+  setTimeout(() => TALK.open(whoIs(FESTA_HOST), ["Emma! The wind blew away every light of tonight's festa!", "They fell all over the island, like stars. Help me bring them home?", "One is stuck above the trampoline. Bounce, then jump again!"], () => { remember("a:first"); if (!SAVE.met.includes(FESTA_HOST)) SAVE.met.push(FESTA_HOST); store.save(); if (rectDist(RIG.position.x, RIG.position.z, PLACES[0]) < 0) { rotY = heading = Math.PI; view.az = 0; view.el = .24; } hud(); }), 700);
 }
 
 // ---------- Nico's stall ----------
@@ -123,7 +319,7 @@ const song = { on: false, hold: false, y: .4, notes: [], long: 22,
 const HOORAY = { label: "Dance", yaw: 0, pose: (P, t, a) => { const k = Math.floor(t / 2.4) % 3; P.y += Math.abs(Math.sin(t * 6.4)) * .05 * a; P.hipRoll += .1 * Math.sin(t * 6.4) * a; if (k === 0) addJoy(P, t, a); else addWave(P, t, a, k === 1 ? "L" : "R"); } };
 async function startFesta() {
   if (fete.on) return; Object.assign(fete, { on: true, t: 0, step: "speech", all: SAVE.done.length === GOALS.length }); document.body.classList.add("fete"); await travel({ ...PLACES[0], at: [-113, 27.4, Math.PI] }); fold(true); SND.party = true; FESTA.party(true); for (const id in FRIENDS) placeFriend(id);
-  TALK.open({ ...whoIs("bia"), x: undefined }, ["Friends! Look up. Emma brought our lights home!", fete.all ? "All twenty-four of them. Music, please, and don't stop till sunrise!" : "Music, please. And nobody goes home before sunrise!"], () => { fete.step = "dance"; fete.t = 0; act(HOORAY); burst(RIG.position.x, RIG.position.z, 200); });
+  TALK.open({ ...whoIs(FESTA_HOST), x: undefined }, ["Friends! Look up. Emma brought our lights home!", fete.all ? "All twenty-four of them. Music, please, and don't stop till sunrise!" : "Music, please. And nobody goes home before sunrise!"], () => { fete.step = "dance"; fete.t = 0; act(HOORAY); burst(RIG.position.x, RIG.position.z, 200); });
 }
 function feting(dt) {
   if (!fete.on || busy) return; fete.t += dt; view.touched = performance.now(); if (fete.step !== "speech" && action !== HOORAY) act(HOORAY); if (!calm) view.az = Math.sin(fete.t * .22) * .7; view.el = .2; if ((fete.boom -= dt) < 0 && fete.step !== "speech") { fete.boom = calm ? 1.6 : .55; const a = Math.random() * TAU, C = ["#ffc93c", "#ff6fb5", "#4fb3ff", "#5dcf7a", "#fffdf4"]; FX.firework?.(-113 + Math.sin(a) * 14, 15 + Math.random() * 7, 8 + Math.cos(a) * 9, C[Math.floor(Math.random() * 5)]); }

@@ -29,7 +29,21 @@ function rideTube(M, col, secs, { n = 8, p = .7, glow = 0, x = 0 } = {}) {   // 
 }
 function rideWheel(M, x, y, z, r, w, hub, tyre = "#26262e") {   // turns round the x axis; two-tone spokes so the spin shows
   const n = 10, P = (e, R, i) => { const a = i / n * TAU; return [x + e, y + R * Math.sin(a), z + R * Math.cos(a)]; }, W = w / 2;
-  for (let i = 0; i < n; i++) { rideQuad(M, P(-W, r, i), P(W, r, i), P(W, r, i + 1), P(-W, r, i + 1), tyre, 0, i % 2 ? 1 : 1.25); for (const s of [-1, 1]) { const [i0, i1] = s > 0 ? [i + 1, i] : [i, i + 1]; rideQuad(M, P(s * W, r, i0), P(s * W, r, i1), P(s * W, r * .62, i1), P(s * W, r * .62, i0), tyre); rideQuad(M, P(s * W, r * .62, i0), P(s * W, r * .62, i1), P(s * (W + .012), 0, 0), P(s * (W + .012), 0, 0), i % 2 ? hub : "#fff6e0"); } }
+  // Use radius-relative offsets because the animated wheel is built at unit radius.
+  for (let i = 0; i < n; i++) {
+    rideQuad(M, P(-W, r, i), P(W, r, i), P(W, r, i + 1), P(-W, r, i + 1), tyre, 0, i % 2 ? 1 : 1.25);
+    for (const s of [-1, 1]) {
+      const [i0, i1] = s > 0 ? [i + 1, i] : [i, i + 1];
+      const rim = j => P(s * W, r * .64, j), dish = j => P(s * (W - .07 * r), r * .54, j);
+      rideQuad(M, P(s * W, r, i0), P(s * W, r, i1), rim(i1), rim(i0), tyre);
+      rideQuad(M, rim(i0), rim(i1), dish(i1), dish(i0), "#d6dfeb");
+      const f = M.n, col = rgbOf(i % 2 ? hub : "#586071");
+      M.room(3, 3);
+      for (const p of [dish(i0), dish(i1), P(s * (W + .045 * r), 0, 0)]) M.v(...p, ...col);
+      M.t(f, f + 1, f + 2);
+    }
+  }
+  M.box(w + .16 * r, .28 * r, .28 * r, DARK, x, y - .14 * r, z);
 }
 
 // ---------- the vehicles: facing +z, wheels on y = 0 ----------
@@ -39,34 +53,88 @@ const DRAW = {
     const Y = .105, deck = [[-.4, .055, .06], [-.36, .025, .1], [-.27, 0, .115], [0, 0, .12], [.27, 0, .115], [.36, .025, .1], [.4, .055, .06]];
     for (let i = 1; i < deck.length; i++) { const [z, y, w] = deck[i - 1], [Z, H, W] = deck[i], a = Y + y, b = Y + H, t = .022; rideQuad(M, [-w, a + t, z], [-W, b + t, Z], [W, b + t, Z], [w, a + t, z], i % 2 ? "#33353f" : "#3a3d48"); rideQuad(M, [w, a, z], [W, b, Z], [-W, b, Z], [-w, a, z], c); for (const s of [-1, 1]) { const q = [[s * w, a, z], [s * w, a + t, z], [s * W, b + t, Z], [s * W, b, Z]]; rideQuad(M, ...(s > 0 ? q : q.reverse()), "#e8b86a"); } }
     M.box(.05, .004, .3, "#ffc93c", 0, Y + .023, 0, { shade: 1 }); for (const z of [-.23, .23]) { M.box(.13, .035, .045, STEEL, 0, .055, z); for (const s of [-1, 1]) rideWheel(M, s * .085, .038, z, .038, .045, "#ffc93c", "#fff3dc"); }
+    // Truck risers, four bolts per truck, and a two-colour graphic visible in a flip.
+    for (const s of [-1, 1]) {
+      M.box(.087, .026, .099, DARK, 0, .082, s * .23);
+      for (const x of [-.032, .032]) for (const d of [-.03, .03]) M.floor(.013, .013, STEEL, x, .129, s * .23 + d);
+      M.floor(.016, .31, c, s * .082, .129, 0);
+      const a = s * .038;
+      rideQuad(M, [-.105, .103, a - .08], [.105, .103, a + .012], [.105, .103, a + .051], [-.105, .103, a - .041], s > 0 ? CREAM : DARK);
+    }
   } },
   scooter: { wheels: [[0, .165, -.36, .165, .1], [0, .165, .46, .165, .1, 1]], hub: STEEL, pivot: [0, 0, .46],
     body(M, c) {
       rideTube(M, c, [[-.62, .33, .07, .05], [-.52, .32, .15, .12], [-.36, .3, .17, .15], [-.16, .27, .15, .14], [-.05, .2, .12, .07]], { n: 10 }); rideTube(M, c, [[-.08, .15, .12, .035], [.2, .15, .14, .035], [.3, .19, .13, .05]], { p: .5 });   // the round tail and the footboard
       M.box(.22, .012, .24, DARK, 0, .186, .08); for (const s of [-1, 1]) { M.box(.012, .05, .22, CREAM, s * .168, .29, -.36, { shade: 1 }); M.blob(.045, .045, .02, "#ff9a3c", s * .11, .31, -.6, { rough: 0, glow: 128 }); }
       rideTube(M, "#7a3f2a", [[-.44, .44, .09, .03], [-.36, .455, .125, .04], [-.14, .45, .11, .035], [-.02, .43, .07, .025]]); M.box(.07, .05, .02, "#ff4a3c", 0, .36, -.62, { glow: ALWAYS }); M.beam([.1, .17, -.32], [.13, .17, -.62], .025, STEEL); M.box(.13, .09, .012, CREAM, 0, .2, -.6); M.box(.26, .02, .2, STEEL, 0, .42, -.62); M.box(.2, .13, .15, "#a8743f", 0, .44, -.63); M.box(.21, .02, .16, "#8a5a34", 0, .57, -.63);
+      // Leather straps wrap the rear case. Slotted vents sit above the engine.
+      for (const s of [-1, 1]) {
+        M.box(.023, .151, .165, "#573323", s * .064, .443, -.63);
+        M.box(.034, .031, .009, "#ffc163", s * .064, .527, -.715);
+        M.pane(.018, .015, DARK, s * .064, .535, -.721, { ry: Math.PI });
+        M.beam([s * .097, .425, -.46], [s * .097, .425, -.676], .009, STEEL);
+        for (let i = 0; i < 3; i++) M.pane(.023, .037, DARK, s * .176, .296, -.42 + i * .058, { ry: s * Math.PI / 2 });
+        M.beam([s * .119, .443, -.35], [s * .107, .439, -.14], .005, CREAM);
+      }
+      M.pane(.083, .025, "#26374c", 0, .236, -.608, { ry: Math.PI });
     },
     steer(M, c) {                                    // turns with the front wheel: shield, light, handlebar
       rideTube(M, c, [[-.17, .34, .13, .17], [-.13, .35, .16, .2], [-.09, .35, .1, .19]], { n: 10 }); rideTube(M, c, [[-.2, .19, .04, .02], [-.08, .3, .06, .05], [.06, .34, .06, .035], [.17, .27, .045, .02]]); for (const s of [-1, 1]) M.beam([s * .07, .165, 0], [s * .06, .36, -.1], .016, STEEL);
       M.beam([0, .5, -.15], [0, .62, -.24], .03, c); rideTube(M, c, [[-.3, .63, .05, .04], [-.22, .645, .075, .06], [-.14, .645, .055, .05]]); M.blob(.05, .05, .03, "#fff2c0", 0, .645, -.13, { rough: 0, glow: ALWAYS });
       for (const s of [-1, 1]) { M.beam([s * .05, .64, -.24], [s * .27, .655, -.29], .016, STEEL); M.beam([s * .19, .652, -.275], [s * .29, .657, -.295], .025, DARK); M.beam([s * .15, .66, -.26], [s * .2, .78, -.25], .008, STEEL); M.blob(.045, .035, .015, STEEL, s * .2, .79, -.25, { rough: 0 }); }
+      M.box(.067, .038, .019, DARK, 0, .612, -.304);
+      M.pane(.047, .022, "#94ede2", 0, .619, -.316, { ry: Math.PI, glow: NIGHT });
+      for (const s of [-1, 1]) {
+        M.pane(.052, .03, "#a1d1e3", s * .2, .775, -.266, { ry: Math.PI });
+        M.beam([s * .17, .65, -.256], [s * .27, .644, -.245], .007, STEEL);
+        M.box(.037, .048, .024, "#ff9a3c", s * .101, .424, -.094, { glow: NIGHT });
+      }
     } },
   kart: { wheels: [[-.43, .16, -.42, .16, .2], [.43, .16, -.42, .16, .2], [-.4, .135, .46, .135, .15, 1], [.4, .135, .46, .135, .15, 1]], hub: "#ffc93c", pivot: [0, .4, .14],
     body(M, c) {
       rideTube(M, DARK, [[-.56, .1, .2, .04], [-.5, .1, .28, .05], [.4, .1, .24, .045], [.5, .1, .16, .04]], { p: .4 }); rideTube(M, c, [[.26, .19, .15, .1], [.44, .19, .17, .1], [.62, .17, .15, .075], [.74, .14, .09, .04]], { p: .6 });   // floor and nose
       M.box(.74, .025, .16, c, 0, .07, .72, { tx: .92 }); M.box(.06, .012, .34, CREAM, 0, .287, .4, { shade: 1 }); for (const s of [-1, 1]) { rideTube(M, c, [[-.24, .15, .06, .06], [-.12, .16, .085, .09], [.18, .16, .085, .09], [.3, .15, .05, .05]], { x: s * .36, p: .6 }); M.box(.012, .06, .26, CREAM, s * .447, .13, .03, { shade: 1 }); M.beam([s * .2, .13, .46], [s * .36, .135, .46], .02, STEEL); M.beam([s * .2, .15, -.42], [s * .36, .16, -.42], .025, STEEL); M.blob(.045, .035, .02, "#fff2c0", s * .1, .2, .69, { rough: 0, glow: ALWAYS }); M.box(.07, .04, .02, "#ff4a3c", s * .16, .2, -.65, { glow: ALWAYS }); }
       rideTube(M, "#3a3d48", [[-.3, .3, .15, .16], [-.24, .3, .17, .18], [-.18, .26, .15, .12]], { p: .6 }); M.box(.3, .06, .3, "#3a3d48", 0, .13, -.12); M.box(.3, .17, .2, STEEL, 0, .14, -.46); M.box(.2, .06, .14, c, 0, .31, -.46); for (const s of [-1, 1]) { M.beam([s * .1, .24, -.54], [s * .1, .27, -.7], .032, STEEL); M.beam([s * .26, .14, -.36], [s * .26, .52, -.42], .016, CREAM); } M.beam([-.27, .52, -.42], [.27, .52, -.42], .016, CREAM); M.box(.6, .02, .14, c, 0, .54, -.48);
+      // Checkerboard aerofoil, cooling fins and a pair of dark exhaust mouths.
+      for (const s of [-1, 1]) {
+        M.box(.024, .091, .181, c, s * .303, .509, -.48);
+        M.box(.061, .078, .17, c, s * .324, .074, .717, { tx: .64 });
+        M.pane(.044, .044, DARK, s * .1, .248, -.708, { ry: Math.PI });
+        M.beam([s * .155, .154, -.48], [s * .25, .216, -.38], .015, DARK);
+        M.box(.118, .051, .127, DARK, s * .171, .194, -.581);
+      }
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) M.floor(.07, .065, (i + j) % 2 ? CREAM : DARK, (i - 3.5) * .07, .562, -.5125 + j * .065);
+      for (let i = -2; i <= 2; i++) M.box(.018, .03, .126, DARK, i * .037, .35, -.46);
     },
-    steer(M) { const R = .1; for (let i = 0; i < 8; i++) { const P = k => { const a = k / 8 * TAU; return [Math.cos(a) * R, Math.sin(a) * R * .85, -Math.sin(a) * R * .5]; }; M.beam(P(i), P(i + 1), .014, DARK); } M.beam([-R, 0, 0], [R, 0, 0], .012, STEEL); M.beam([0, 0, 0], [0, -.08, .16], .014, STEEL); } },
+    steer(M) { const R = .1; for (let i = 0; i < 8; i++) { const P = k => { const a = k / 8 * TAU; return [Math.cos(a) * R, Math.sin(a) * R * .85, -Math.sin(a) * R * .5]; }; M.beam(P(i), P(i + 1), .014, DARK); } M.beam([-R, 0, 0], [R, 0, 0], .012, STEEL); M.beam([0, 0, 0], [0, -.08, .16], .014, STEEL); M.box(.052, .047, .041, "#ffc93c", 0, -.022, -.014); } },
   jet: { pivot: [0, 0, .2],
     body(M, c) {
       rideTube(M, CREAM, [[-.72, .04, .2, .08], [-.6, .03, .27, .13], [.1, .03, .28, .15], [.5, .06, .2, .12], [.86, .13, .04, .04]], { n: 10, p: .6 }); rideTube(M, c, [[-.7, .13, .19, .05], [-.55, .15, .25, .07], [.1, .16, .25, .09], [.5, .19, .16, .08], [.8, .19, .03, .02]], { n: 10, p: .6 });
       rideTube(M, c, [[.02, .28, .1, .06], [.18, .32, .13, .12], [.36, .3, .11, .09], [.56, .24, .05, .03]]); rideTube(M, DARK, [[-.6, .27, .08, .05], [-.5, .3, .11, .08], [-.1, .3, .1, .08], [.02, .28, .07, .05]]); for (const s of [-1, 1]) { M.box(.02, .05, .7, "#ffc93c", s * .262, .1, -.22, { shade: 1 }); M.box(.08, .02, .6, DARK, s * .2, .215, -.24); } M.box(.1, .06, .06, "#ff4a3c", 0, .3, -.62, { glow: ALWAYS });
+      rideTube(M, STEEL, [[-.774, .046, .097, .067], [-.705, .046, .112, .081]]);
+      rideTube(M, DARK, [[-.779, .046, .073, .045], [-.768, .046, .074, .048]]);
+      for (const s of [-1, 1]) {
+        M.beam([s * .113, .166, -.658], [s * .113, .25, -.658], .014, DARK);
+        M.beam([s * .244, .155, .088], [s * .122, .21, .532], .012, CREAM);
+        M.beam([s * .099, .341, -.505], [s * .094, .341, -.099], .009, c);
+        for (let i = 0; i < 5; i++) M.floor(.063, .026, "#727987", s * .2, .237, -.472 + i * .105);
+      }
+      M.beam([-.113, .25, -.658], [.113, .25, -.658], .015, DARK);
     },
-    steer(M, c) { M.beam([0, .38, .06], [0, .52, -.04], .035, DARK); M.box(.12, .05, .08, c, 0, .5, -.03); for (const s of [-1, 1]) { M.beam([s * .03, .53, -.05], [s * .25, .55, -.1], .017, STEEL); M.beam([s * .17, .545, -.085], [s * .27, .552, -.105], .025, DARK); } } },
+    steer(M, c) { M.beam([0, .38, .06], [0, .52, -.04], .035, DARK); M.box(.12, .05, .08, c, 0, .5, -.03); M.floor(.093, .059, DARK, 0, .552, -.03); M.floor(.058, .032, "#66e4ea", 0, .555, -.03, { glow: NIGHT }); for (const s of [-1, 1]) { M.beam([s * .03, .53, -.05], [s * .25, .55, -.1], .017, STEEL); M.beam([s * .17, .545, -.085], [s * .27, .552, -.105], .025, DARK); } } },
   plane: { body(M, c) {                              // a folded sheet of paper, big enough to sit on
     const N = [0, .16, 1.35], K = [0, -.12, -.75], both = (a, b, d, col, k) => { M.room(6, 6); for (const q of [[a, b, d], [a, d, b]]) { const [r, g, e] = rgbOf(col), f = M.n; q.forEach(p => M.v(p[0], p[1], p[2], r * k, g * k, e * k)); M.t(f, f + 1, f + 2); } };
     for (const s of [-1, 1]) { const I = [s * .1, .17, -.8], O = [s * 1.25, .24, -.8]; both(N, I, O, CREAM, s > 0 ? 1 : .95); both(N, [s * .8, .235, -.8], [s * 1.25, .262, -.8], c, 1); both(N, K, I, "#e9dcbc", s > 0 ? .9 : .82); }
+    // Raised folds at the trailing edge with a small airmail stripe on each wing.
+    for (const s of [-1, 1]) {
+      const tip = [s * 1.25, .262, -.8];
+      both(tip, [s * .905, .236, -.8], [s * 1.224, .398, -.77], c, .87);
+      both(tip, [s * 1.224, .398, -.77], [s * .979, .236, -.334], CREAM, .97);
+      for (let i = 0; i < 4; i++) {
+        const x = .167 + .135 * i, y = .182 + .008 * i;
+        both([s * x, y, -.76], [s * (x + .115), y + .007, -.76], [s * (x + .093), y + .005, -.604], i % 2 ? c : "#31749b", 1);
+      }
+    }
   } },
 };
 const RIDE_MAT = worldMaterial(function ride(s) { s.uniforms.uLamp = LAMP; s.fragmentShader = "uniform vec3 uLamp;\n" + s.fragmentShader.replace(FRAG_GLOW, FRAG_GLOW + " totalEmissiveRadiance += diffuseColor.rgb * uLamp;"); });

@@ -82,6 +82,10 @@ const islandLight = (() => {
   const uniforms = {
     frame: { value: null }, depth: { value: null }, bright: { value: null },
     pixel: { value: new THREE.Vector2() }, focus: { value: 0 }, night: U.uNight,
+    invProj: { value: cam.projectionMatrixInverse }, viewToLight: { value: new THREE.Matrix4() },
+    lightDir: { value: new THREE.Vector3() }, sunDepth: { value: null }, shafts: { value: 0 },
+    air: { value: null }, sunTint: U.uSunCol, airSize: { value: new THREE.Vector2() },
+    reprojection: { value: new THREE.Matrix4() }, shutter: { value: 0 },
     clip: { value: new THREE.Vector2(cam.near, cam.far) },
   };
   function pass(fragmentShader) {
@@ -104,7 +108,27 @@ const islandLight = (() => {
       gl_FragColor = vec4(.25 * (pick(vec2(-1.)) + pick(vec2(1.)) +
         pick(vec2(-1., 1.)) + pick(vec2(1., -1.))), 1.);
     }`);
+  const airPass = pass(islandOptics.atmosphere);
   const finish = pass(`
+    #include <packing>
+    uniform sampler2D air;
+    uniform vec2 airSize;
+    uniform float shutter;
+    uniform vec3 sunTint;
+    uniform mat4 reprojection;
+    vec2 lighting(float metres) {
+      vec2 base = floor(at * airSize - .5) + .5;
+      vec3 total = vec3(0.);
+      for (int i = 0; i < 4; ++i) {
+        vec2 q = base + vec2(mod(float(i), 2.), floor(float(i) * .5));
+        vec4 tap = texture2D(air, q / airSize);
+        float delta = abs(unpackRGToDepth(tap.ba) * 64. - min(64., metres));
+        vec2 w = 1. - abs(at * airSize - q);
+        float weight = w.x * w.y / (1. + 180. * delta * delta);
+        total += vec3(tap.rg, 1.) * weight;
+      }
+      return mix(vec2(1., 0.), total.xy / max(.0001, total.z), smoothstep(.002, .06, total.z));
+    }
     uniform sampler2D bright, depth;
     uniform float night, focus;
     uniform vec2 clip;
@@ -112,26 +136,52 @@ const islandLight = (() => {
       float z = texture2D(depth, at).r;
       float metres = clip.x * clip.y / (clip.y - z * (clip.y - clip.x));
       // Keep Emma, nearby interactions and signs in focus even when the camera moves.
-      float blur = smoothstep(focus + 10., focus + 42., metres);
-      vec2 d = pixel * (.32 + blur * 1.0);
+      float blur = smoothstep(focus + 22., focus + 70., metres);
+      vec2 d = pixel * (.33 + blur * .58);
       vec3 c = texture2D(frame, at).rgb;
       vec3 surround = texture2D(frame, at + d).rgb + texture2D(frame, at - d).rgb
         + texture2D(frame, at + vec2(d.x, -d.y)).rgb + texture2D(frame, at + vec2(-d.x, d.y)).rgb;
-      c = mix(c, surround * .25, .36 + blur * .44);
+      c = mix(c, surround * .25, .29 + blur * .39);
+      // Reproject static scenery through the previous camera. Limit exposure and
+      // reject samples on the foreground side of a depth discontinuity.
+      if (shutter > 0. && metres > focus + .35) {
+        vec4 prev = reprojection * vec4(at * 2. - 1., z * 2. - 1., 1.);
+        vec2 velocity = (prev.xy / max(.01, prev.w) * .5 + .5 - at) * shutter;
+        float len = length(velocity / pixel);
+        velocity *= min(1., 5. / max(.01, len));
+        vec3 trail = vec3(0.);
+        for (int i = 0; i < 4; i++) {
+          vec2 uv = at + velocity * (.25 * float(i + 1));
+          float keep = step(z - .002, texture2D(depth, uv).r);
+          trail += mix(c, texture2D(frame, uv).rgb, keep);
+        }
+        c = mix(c, trail * .25, .38 * smoothstep(.45, 3., len));
+      }
+      vec2 lightingAt = lighting(metres);
+      c = c * lightingAt.x + (1. - c) * sunTint * lightingAt.y;
       vec3 glow = mix(texture2D(bright, at, 1.).rgb, texture2D(bright, at, 3.).rgb, .55);
-      c += glow * (1. - c) * mix(.14, .40, night);
+      c += glow * (1. - c) * mix(.078, .28, night);
       float luma = dot(c, vec3(.2126, .7152, .0722));
-      c = mix(vec3(luma), c, 1.055);
+      c = mix(vec3(luma), c, .86 + .045 * night);
+      c += .13 * c * (1. - c) * (2. * c - 1.);
+      vec2 lens = at - .5;
+      c *= 1. - .19 * dot(lens, lens);
       c += (1. - luma) * vec3(-.012, .004, .024) + luma * (1. - night) * vec3(.012, .004, -.012);
       gl_FragColor = vec4(c, 1.);
     }`);
 
-  let picture, bloom;
+  let picture, bloom, air, lastFrame = 0;
+  const prev = new THREE.Matrix4(), inverse = new THREE.Matrix4();
+  ON.put.push(() => { lastFrame = 0; });
   function resize() {
     const { width: w, height: h } = canvas;
+    lastFrame = 0;
     if (level > 1 || (LOW && level !== 0) || !gl.capabilities.isWebGL2 || !w || !h) {
       picture?.dispose();
       bloom?.dispose();
+      air?.dispose();
+      air = uniforms.air.value = null;
+      islandOptics.resize(0, 0);
       picture = bloom = uniforms.frame.value = uniforms.depth.value = uniforms.bright.value = null;
       return;
     }
@@ -139,28 +189,53 @@ const islandLight = (() => {
     if (!picture) {
       picture = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h) });
       bloom = new THREE.WebGLRenderTarget(bw, bh, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      air = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      uniforms.air.value = air.texture;
       uniforms.frame.value = picture.texture;
       uniforms.depth.value = picture.depthTexture;
       uniforms.bright.value = bloom.texture;
     }
     picture.setSize(w, h);
     bloom.setSize(bw, bh);
+    const scale = LOW || level ? 3 : 2;
+    air.setSize(Math.ceil(w / scale), Math.ceil(h / scale));
+    uniforms.airSize.value.set(air.width, air.height);
+    islandOptics.resize(w, h);
     uniforms.pixel.value.set(1 / w, 1 / h);
   }
 
-  // Count the scene and both full-screen draws together in the renderer stats.
+  // Only cull for the primary camera. Hidden geometry may still be in the mirror.
+  function primary() {
+    islandVisibility.cull(cam);
+    try { gl.render(scene, cam); } finally { islandVisibility.restore(); }
+  }
   gl.info.autoReset = false;
   function draw() {
     gl.info.reset();
     U.uDetail.value = level <= 2 ? 1 : 0;
     const p = RIG.position;
     U.uWake.value.set(p.x, p.z, !calm && p.y < .2 ? smooth(0, 4, speed) : 0);
-    bits.visible = !calm && !room;
+    bits.visible = !calm && !room && RIG.position.x<8000;
     bits.geometry.setDrawRange(0, Math.ceil(bits.geometry.attributes.position.count / (1 + level * .5)));
-    if (!picture) return gl.render(scene, cam);
-    uniforms.focus.value = calm ? cam.far : view.now;
+    U.uShadowReach.value = LEVELS[level].map ? LEVELS[level].half : 0;
+    if (!picture) return primary();
+    cam.updateMatrixWorld();
+    islandOptics.reflectScene();
+    uniforms.clip.value.set(cam.near,cam.far); uniforms.focus.value = calm ? cam.far : view.now;
     gl.setRenderTarget(picture);
-    gl.render(scene, cam);
+    primary();
+    const now = performance.now(), elapsed = now - lastFrame;
+    inverse.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
+    uniforms.reprojection.value.multiplyMatrices(prev, inverse);
+    uniforms.shutter.value = !calm && lastFrame && elapsed < 85 ? Math.min(.62, 8 / Math.max(1, elapsed)) : 0;
+    prev.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    lastFrame = now;
+    uniforms.lightDir.value.copy(U.uSun.value).transformDirection(cam.matrixWorldInverse);
+    uniforms.viewToLight.value.multiplyMatrices(key.shadow.matrix, cam.matrixWorld);
+    uniforms.sunDepth.value = key.shadow.map?.texture || null;
+    uniforms.shafts.value = key.shadow.map && !LOW ? 1 - U.uNight.value : 0;
+    gl.setRenderTarget(air);
+    gl.render(airPass, screen);
     gl.setRenderTarget(bloom);
     gl.render(highlights, screen);
     gl.setRenderTarget(null);

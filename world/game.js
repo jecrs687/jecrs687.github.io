@@ -2,6 +2,7 @@
 // deliveries, photos, fruit and saved progress. Stars, challenges, coins, combos and unlocks are in quests.js.
 // Loaded before world.js; start.js calls gameSetup and gameStep.
 "use strict";
+const FESTA_HOST = "dani";
 const POND = [-138, 12], SWIM = -.88, SAVE = { friend: false, ride: 0, goals: 0, pao: 0, coffee: 0, chest: 0, best: 0, bestDance: 0, photos: [], fruit: [], pups: [0, 0, 0, 0, 0], done: [], hat: "yuzu", track: null, mute: false,
   medals: {}, records: {}, coins: [], combo: 0, stars: 0, told: [], trail: "none", sky: "auto", coat: "brown", v: 0, purse: 0, own: [], met: [], seen: ["hills"], at: [], name: "", fly: false, cave: 0, festa: 0, daily: "" };
 const store = {
@@ -9,12 +10,14 @@ const store = {
     try { const s = JSON.parse(localStorage.getItem("emma-world") || "{}"); for (const k in SAVE) if (typeof s[k] === typeof SAVE[k] || k === "track") SAVE[k] = s[k] ?? SAVE[k]; if (s.gold === true && !s.v) SAVE.coat = "gold"; } catch (e) { /* private mode: play without saving */ }
     SAVE.pups = SAVE.pups.map(v => (v === 1 ? 0 : v)); const n = SAVE.done.length;
     if (!SAVE.v && n) {                                // a save from before the festa: nothing that was won is taken away
-      SAVE.fly = n >= 5; SAVE.own = Object.keys(OLDHATS).filter(k => SAVE.done.includes(OLDHATS[k])); SAVE.seen = PLACES.map(P => P.id); SAVE.met = ["bia"]; if (SAVE.friend && !SAVE.done.includes("friend")) SAVE.done.push("friend");
+      SAVE.fly = n >= 5; SAVE.own = Object.keys(OLDHATS).filter(k => SAVE.done.includes(OLDHATS[k])); SAVE.seen = PLACES.map(P => P.id); SAVE.met = [FESTA_HOST]; if (SAVE.friend && !SAVE.done.includes("friend")) SAVE.done.push("friend");
       SAVE.medals = Object.fromEntries(Object.entries(SAVE.medals).map(([k, v]) => [k, Math.min(v, 2)])); SAVE.records = {}; SAVE.track = null; SAVE.purse = Math.min(300, SAVE.coins.length); if (n > 11 || SAVE.trail !== "none") SAVE.own.push("t:" + SAVE.trail);
     }
+    // Transfer the old host's introduction once, even if the player already met Dani.
+    SAVE.met = [...new Set(SAVE.met.map(id => id === "bia" ? FESTA_HOST : id))];
     SAVE.done = SAVE.done.filter(id => GOALS.some(g => g.id === id)); SAVE.fresh = !n; SAVE.v = 2;
   },
-  save() { const p = RIG.position; if (ready && !quest.on && !busy && !DRIVE.now && landDist(p.x, p.z) > 2 && Math.abs(p.y - groundH(p.x, p.z)) < .8 && !roomAt(p.x, p.z)) SAVE.at = [+p.x.toFixed(1), +p.z.toFixed(1), +rotY.toFixed(2)]; try { localStorage.setItem("emma-world", JSON.stringify(SAVE)); } catch (e) { /* same */ } },
+  save() { const p = RIG.position; if (ready && p.x < 700 && !quest.on && !busy && !DRIVE.now && landDist(p.x, p.z) > 2 && Math.abs(p.y - groundH(p.x, p.z)) < .8 && !roomAt(p.x, p.z)) SAVE.at = [+p.x.toFixed(1), +p.z.toFixed(1), +rotY.toFixed(2)]; try { localStorage.setItem("emma-world", JSON.stringify(SAVE)); } catch (e) { /* same */ } },
 };
 const OLDHATS = { flower: "photos", cap: "football", straw: "pups", phones: "dance", crown: "treasure" };
 const seenPlace = id => SAVE.seen.includes(id), palName = () => SAVE.name || "your capybara";
@@ -48,7 +51,6 @@ const CAVE = [-136.4, -26.8], YUZUS = 15;
 
 // ---------- the people of the festa: where they stand, how they look, and what they say when all is done ----------
 const FRIENDS = {
-  bia: { name: "Bia", at: [-110.8, 26.2, -.7], skin: "#c98d5e", shirt: "#c93a74", pants: "#33415e", hair: "#2a1a14", pitch: 1.15, end: [] },
   tome: { name: "Tomé", at: [-119.4, 23, 1.4], skin: "#8a5a3a", shirt: "#f4efe0", pants: "#5a4a3f", hair: "#b8b4b0", pitch: .85, end: ["Tonight I bake two hundred. One hundred are for me."] },
   nico: { name: "Nico", at: [-104.8, 28.2, -2.2], skin: "#e8b48a", shirt: "#2fa866", pants: "#33415e", hair: "#c99a4a", pitch: 1, end: [] },
   ivo: { name: "Ivo", at: [-128.6, 8.8, .9], skin: "#5f3d28", shirt: "#5fae6a", pants: "#a8835a", hair: "#1c1c22", pitch: .95, end: ["The capybaras are combing their hair for tonight. It takes all day."] },
@@ -56,40 +58,69 @@ const FRIENDS = {
   zeca: { name: "Zeca", at: null, skin: "#8a5a3a", shirt: "#e0604f", pants: "#2f2f38", hair: "#1c1c22", pitch: 1.1, end: ["Best of three? Best of thirty?"] },
   pina: { name: "Pina", at: [-149.6, -10.6, 2.4], skin: "#f0c8a0", shirt: "#7a6fd0", pants: "#7a8aa0", hair: "#b8b4b0", pitch: .9, end: ["From up here you can count the lights coming home."] },
   mino: { name: "Mino", at: [-114.4, 75.6, 0], y: .85, skin: "#e8b48a", shirt: "#3f8fc4", pants: "#f4efe0", hair: "#b8b4b0", pitch: .8, end: ["Shh, the fish are thinking."] },
-  rosa: { name: "Rosa", at: [-1.2, -11.4, 0], skin: "#c98d5e", shirt: "#8a5a34", pants: "#2f2f38", hair: "#8a3f24", pitch: 1.1, end: ["Your usual? It is going cold already."] },
+  rosa: { name: "Rosa", at: [-1.04, -11.4, 0], scale: 1.2, skin: "#c98d5e", shirt: "#8a5a34", pants: "#2f2f38", hair: "#8a3f24", pitch: 1.1, end: ["Your usual? It is going cold already."] },
   ada: { name: "Ada", at: [58.6, -7.4, -2.2], skin: "#5f3d28", shirt: "#f0b83a", pants: "#33415e", hair: "#2a1a14", pitch: 1, end: ["It passed all the tests. Then I tested it."] },
   theo: { name: "Theo", at: [-13.2, 8.9, 3.6], skin: "#f0c8a0", shirt: "#2f2f38", pants: "#33415e", hair: "#5a3520", pitch: .9, end: ["This one is called Compile Error. It never ends."] },
   kenji: { name: "Kenji", at: [118.4, -8.2, 1.2], skin: "#e8b48a", shirt: "#4fe3ff", pants: "#2f2f38", hair: "#1c1c22", pitch: 1.05, end: ["My knees remember you."] },
   hana: { name: "Hana", at: [104.3, -1.5, .1], skin: "#f0c8a0", shirt: "#ff6fb5", pants: "#33415e", hair: "#1c1c22", pitch: 1.3, end: ["One more song? There is always one more song."] },
   mika: { name: "Mika", at: [156.2, 8.6, 3.4], y: 3, skin: "#e8b48a", shirt: "#fffdf4", pants: "#c8322f", hair: "#1c1c22", pitch: 1.2, end: ["Listen. You can hear the petals."] },
+  // The six guest designs share the island rig. Their quest IDs stay stable across saves.
+  dion: { name: "Dion", at: [-106.8, -12, -.6], skin: "#efc3a3", shirt: "#f8c91c", pants: "#8fb0d0", hair: "#3e281f", pitch: 1.08, scale: .97, end: ["I heard the net sing all the way from the touchline."] },
+  eric: { name: "Eric", at: [22, -20, -.7], skin: "#f1bf9f", shirt: "#f3f1ec", pants: "#54779f", hair: "#a67c4c", pitch: .94, scale: 1.06, end: ["You looked tiny from down here. Then the whole roof lit up!"] },
+  camilo: { name: "Camilo", at: [55, -4.4, 1.3], skin: "#e6b58e", shirt: "#4d3a30", pants: "#1d1c20", hair: "#15110f", pitch: 1, scale: 1.02, end: ["I counted every landing. You found the rhythm."] },
+  dani: { name: "Dani", at: [-114.5, 27, .6], skin: "#f2cbae", shirt: "#c9ab84", pants: "#26262c", hair: "#2b1d18", pitch: 1.12, scale: .95, end: ["All five asleep in a heap. I counted the little noses twice."] },
+  olivia: { name: "Olivia", at: [-5.2, 5.3, -2.1], skin: "#dca67d", shirt: "#1b191d", pants: "#7fa3c8", hair: "#17100f", pitch: 1.04, scale: 1, end: ["My shoes are still full of coins. You can hear me coming!"] },
+  yesir: { name: "Yesir (Susu)", at: [89, 6.3, -1.9], skin: "#ecbd98", shirt: "#5b2f25", pants: "#2b292d", hair: "#4a2a1e", pitch: 1.18, scale: .95, end: ["I put the four prints together. The whole island fits in one frame."] },
+  // These seven give directions without taking over a light from its original host.
+  glenn: { name: "Glenn", at: [-5, -5, .6], skin: "#e7ac88", shirt: "#ba542e", pants: "#252733", hair: "#332222", pitch: .88, scale: 1.02,
+    tip: "fruit", intro: "In Malta I’m usually the first to call a toast. Dani’s making yuzu lemonade for the festa. Help me fill the pitcher?",
+    end: ["To Emma! And to whoever squeezed all that yuzu. My hands are still sticky."] },
+  keith: { name: "Keith", at: [110, 6.1, 1.8], skin: "#dfa477", shirt: "#45b3af", pants: "#34435d", hair: "#422b25", pitch: .97, scale: 1,
+    tip: "photos", intro: "Merħba! That’s how we say welcome in Malta. Here I say はい、チーズ！ It’s Japanese for “say cheese!” Susu needs four photos.",
+    end: ["Four perfect shots! You even caught my hat before the wind took it."] },
+  daniela: { name: "Daniela", at: [126, 6, -1.9], skin: "#f3c2a2", shirt: "#983346", pants: "#302735", hair: "#58372b", pitch: 1.22, scale: .98,
+    tip: "dance", intro: "I taught Kenji a dance from Romania. He taught me how to trip over an arrow. Want to see who’s got better moves?",
+    end: ["You beat the machine! Quick, strike a pose. Two fingers up!"] },
+  diana: { name: "Diana", at: [-146, -9, 1.2], skin: "#c98d62", shirt: "#ffc641", pants: "#bd5b39", hair: "#261c26", pitch: 1.11, scale: .96,
+    tip: "look", intro: "See the petals blowing uphill? I followed them to Pina’s lookout. Something up there shines brighter than the flowers.",
+    end: ["I can see the whole garden from up there. Even my tiny patch of yellow daisies."] },
+  epaminondas: { name: "Epaminondas", at: [-137, 16, 1.9], skin: "#c5885d", shirt: "#17395f", pants: "#31405a", hair: "#aaa8a3", pitch: .8, scale: 1.07,
+    tip: "treasure", intro: "I’ve sailed every inch of this coast. Mino knows where the chest sank, but you’ll need a capybara to reach it.",
+    end: ["I’m making that capybara my first mate. Best swimmer on the island."] },
+  samuel: { name: "Samuel (Totoro)", at: [-102, 16, -1.1], skin: "#a36649", shirt: "#a6aab0", pants: "#464952", hair: "#201a1c", pitch: .91, scale: 1.03,
+    tip: "pups", intro: "Call me Totoro! I take this backpack everywhere. I packed five snacks for Dani’s pups, but they’ve all wandered off.",
+    end: ["Five pups, five snacks, one empty backpack. Let’s go for another walk!"] },
+  ryo: { name: "Ryo", at: [99, 5.8, 1.9], skin: "#e7b394", shirt: "#646572", pants: "#91afcb", hair: "#171923", pitch: 1.06, scale: 1.03,
+    tip: "sing", intro: "Hana says I grin so much I miss half the words at karaoke. You take the high notes. I’ll sing backup!",
+    end: ["I heard you from across the street! Next time we’re doing a duet."] },
 };
 
 // ---------- the 24 lights. who asks for it, what they say, how they thank Emma, and the true thing about Emma each one brings back ----------
 const LIGHTS = {
-  first: { who: "bia", ask: ["One is stuck above the trampoline.", "Bounce, then jump again in the air!"], truth: "I love a good sunrise, so my world starts with one." },
+  first: { who: FESTA_HOST, ask: ["One is stuck above the trampoline.", "Bounce, then jump again in the air!"], truth: "I love a good sunrise, so my world starts with one." },
   friend: { who: "ivo", ask: ["One capybara by the pond has a light in its fur.", "Pet it. They like being asked nicely."], truth: "Every story needs a sidekick. Mine is a capybara with a yuzu on its head." },
   look: { who: "pina", ask: ["There is one right on top of the lookout.", "Careful. That one still wants to fly!"], truth: "Digital nomad: Brazil, then Italy, now Malta. Everything I need fits in one suitcase." },
   glide: { who: "pina", ask: ["Run off the edge, then hold Jump and glide through the hoops.", "Do not let go. That is the whole trick."], truth: "I am learning Japanese and Korean, one flashcard at a time. 一文字ずつ, 한 글자씩." },
   cave: { who: "pina", ask: ["At night something glows behind the waterfall.", "I am too old to get wet. You are not."], truth: "And when the night gets quiet, the piano." },
   tag: { who: "ivo", ask: ["Five of them ran off with one light. They think it is a game.", "So play. Touch all five!"], truth: "I am Brazilian and Italian." },
-  pups: { who: "ivo", ask: ["Five pups went to look for the lights and got lost.", "They will follow you home. Listen for the squeaks."], truth: "Now I live by the sea in Malta. Loyal to my friends, and I love my sister Aurora." },
+  pups: { who: "dani", ask: ["Five pups followed a light out of the village. I can still hear them squeaking.", "Find them across the island and lead them back to the pond."], truth: "Now I live by the sea in Malta. Loyal to my friends, and I love my sister Aurora." },
   tumble: { who: "dudu", ask: ["I hid one under my bowling pins, by the chapel. All 28 of them.", "Knock them all down, fast!"], truth: "Small builds of mine: a border creator, a box-shadow generator, Bin2Dec, a calculator." },
-  football: { who: "dudu", ask: ["I keep one behind my goal. Nobody gets past me.", "40 seconds. A hoop in the goal counts double."], truth: "I speak Portuguese, Italian and English." },
+  football: { who: "dion", ask: ["Number ten reporting for duty! I’ll set the ball up. You shoot.", "You have 40 seconds. Aim through a hoop for double points!"], truth: "I speak Portuguese, Italian and English." },
   race: { who: "zeca", ask: ["I never lose. Well, almost never.", "First to the Tokyo crossing keeps the light!"], truth: "I also write code close to the metal: C, C++, Assembly and VHDL." },
   pao: { who: "tome", ask: ["The crane team found a light. They will swap it for lunch.", "Warm lunch. That is the hard part."], truth: "By day I build for the web and for phones, from the front end down to the database." },
   coffee: { who: "rosa", ask: ["Somebody at the bus stop found a light and won't move without coffee.", "Take it there. Try not to spill it."], truth: "Most days look like this: a laptop, a terminal and a coffee going cold." },
-  plaza: { who: "rosa", ask: ["Ever since the wind, it rains coins on the square.", "Catch enough in 25 seconds and the light comes down too."], truth: "I usually work close to AI. My pair programmer is Claude." },
+  plaza: { who: "olivia", ask: ["I took one step into the square and coins started raining down.", "Catch at least fifteen in 25 seconds. I’ll watch the clock."], truth: "I usually work close to AI. My pair programmer is Claude." },
   wheels: { who: "ada", ask: ["A light fell on the ring road and it keeps rolling.", "Take the scooter, one full lap. Mind the cars!"], truth: "My everyday stack: Next.js, Node.js, TypeScript and React Native." },
-  steps: { who: "ada", ask: ["I built these steps to reach one. Then I looked down.", "Hop to the top for me? If you fall, you start from the last step."], truth: "My projects: Tesify, Meetnow, NovelBr and a rich text editor.", link: ["Tesify", "https://tesify.app/"] },
-  tower: { who: "ada", ask: ["The tallest roof in the city has one. I can see it from my desk.", "You will need to fly."], truth: "Also in the cloud: AWS, Google Cloud and MongoDB." },
+  steps: { who: "camilo", ask: ["Watch my hands. Left, right, pause. That’s the rhythm of the sky steps.", "Jump from disc to disc. If you slip, try again from the last one."], truth: "My projects: Tesify, Meetnow, NovelBr and a rich text editor.", link: ["Tesify", "https://tesify.app/"] },
+  tower: { who: "eric", ask: ["See that glint on the tallest roof? I thought it was a window until it winked at me.", "Fly up above the city and catch it. I’ll watch from here."], truth: "Also in the cloud: AWS, Google Cloud and MongoDB." },
   band: { who: "theo", ask: ["We found a light inside the amplifier. It only comes out for a good melody.", "I play it, you play it back?"], truth: "Guitar on a park bench at sunset. Music is my favourite language." },
   dance: { who: "kenji", ask: ["The dance machine ate a light. It only gives it back to dancers.", "Hit the arrows on the beat. Wrong ones cost you!"], truth: "Anime and J-pop pulled me down a rabbit hole I never climbed out of." },
   sing: { who: "hana", ask: ["The karaoke machine swallowed one!", "Hold to sing higher, let go to sing lower. Follow the line."], truth: "J-pop, K-pop, anything with a key change. Hand me the mic." },
   hide: { who: "hana", ask: ["Five pups took a light and hid near the crossing.", "They squeak when you come close. They can't help it."], truth: "K-dramas, anime and far too much popcorn. Just one more episode." },
   night: { who: "mika", ask: ["The last wind left hoops over the roofs. A light runs through them.", "Fly after it, before the petals fall."], truth: "How I work with AI: prompt, review, ship." },
-  photos: { who: "bia", ask: ["Four places will miss tonight. Bring me a photo of each, with you in it.", "The fountain, the Tokyo crossing, the lookout and the lighthouse."], truth: "Selfie first." },
+  photos: { who: "yesir", ask: ["Call me Susu! I’m making a postcard for the festa. Will you be in it?", "Take a selfie at the fountain, Tokyo crossing, the lookout and the lighthouse."], truth: "Selfie first." },
   treasure: { who: "mino", ask: ["I saw one sink into a chest on the islet, north of the city.", "A capybara swims better than my boat."], truth: "I put my code on GitHub, where anyone can look.", link: ["GitHub", "https://github.com/jecrs687"] },
-  fruit: { who: "bia", ask: [`We need ${YUZUS} yuzu for tonight's lemonade. Yuzu-ade. You know.`, "They grow all over the island, some in silly places."], truth: "I write too. My articles are on DEV and Medium.", link: ["Articles on DEV", "https://dev.to/jecrs687"] },
+  fruit: { who: FESTA_HOST, ask: [`We need ${YUZUS} yuzu for tonight's lemonade. Yuzu-ade. You know.`, "They grow all over the island, some in silly places."], truth: "I write too. My articles are on DEV and Medium.", link: ["Articles on DEV", "https://dev.to/jecrs687"] },
 };
 const carryGoal = (id, name) => ({ id, name, how: () => (carry === id ? `Take the ${ITEMS[id].name} to the ${ITEMS[id].by.name.toLowerCase()}` : `Pick up the ${ITEMS[id].name}`), about: `Bring ${ITEMS[id].name} to the ${ITEMS[id].by.name.toLowerCase()}.`, need: 1, have: () => SAVE[id], at: () => (carry === id ? ITEMS[id].to : ITEMS[id].from) });
 const GOALS = [
@@ -113,14 +144,19 @@ BUILDERS.game = () => {
   // trampolines, boost arrows, the chest
   put(-97, 19.6, 1.9, M => { for (const s of [-1, 1]) M.cyl(.07, .06, 4.1, 6, "#fffdf4", s * 1.9, 0, 0); M.box(3.9, .7, .1, "#c93a74", 0, 3.4, 0); M.sign(go, 3.6, .62, 0, 3.44, .07, { both: false }); M.sign(go, 3.6, .62, 0, 3.44, -.07, { ry: Math.PI }); for (let i = 0; i < 16; i++) M.floor(.24, .24, i % 2 ? "#fffdf4" : "#14353f", -1.8 + (i % 8) * .5 + (i > 7 ? .25 : 0), .04, i > 7 ? .25 : 0); });
   { const [cx, cz] = turn(1.9, 0, 1.9); for (const s of [-1, 1]) W3D.round(-97 + cx * s, 19.6 + cz * s, .1, 4); }
-  for (const [x, z] of BOUNCE) { put(x, z, 0, M => { M.cyl(.95, .95, .24, 16, "#3a7bd5"); M.cyl(.74, .74, .03, 16, "#14353f", 0, .235, 0); for (let i = 0; i < 4; i++) chevron(M, Math.sin(i * Math.PI / 2) * .36, .275, Math.cos(i * Math.PI / 2) * .36, i * Math.PI / 2 + Math.PI, .2, "#ffc93c"); }); W3D.plat(x, z, 1.5, 1.5, 0, groundH(x, z) + .25); }
-  for (const [x, z, a] of PADS) put(x, z, a, M => { M.floor(1.5, 2.5, "#c93a74", 0, .045, 0); for (let i = 0; i < 3; i++) chevron(M, 0, .055, -.7 + i * .75, 0, .5, "#fff3b0"); });
-  put(CHEST[0], CHEST[1], 2.6, M => { M.box(.9, .42, .58, "#8a5a34", 0, 0, 0); M.box(.94, .26, .62, "#a8743f", 0, .42, 0, { tx: .96, tz: .55 }); for (const x of [-.32, .32]) { M.box(.09, .45, .62, "#e8c25a", x, 0, 0); M.box(.09, .28, .66, "#e8c25a", x, .42, 0, { tz: .55 }); } M.box(.16, .2, .06, "#ffd23f", 0, .32, .31); }); W3D.block(CHEST[0], CHEST[1], .9, .6, 2.6);
+  for (const [x, z] of BOUNCE) { put(x, z, 0, islandBounce); W3D.plat(x, z, 1.5, 1.5, 0, groundH(x, z) + .25); }
+  for (const [x, z, a] of PADS) put(x, z, a, M => { M.floor(1.5, 2.5, "#c93a74", 0, .045, 0);
+    for (const s of [-1, 1]) {
+      M.floor(.119, 2.5, "#55234b", .693 * s, .051, 0);
+      for (let j = -3; j <= 3; j++) M.floor(.061, .205, "#ffbd44", .693 * s, .054, .338 * j, { glow: NIGHT });
+    }
+    for (let i = 0; i < 3; i++) chevron(M, 0, .055, -.7 + i * .75, 0, .5, "#fff3b0"); });
+  put(CHEST[0], CHEST[1], 2.6, islandChest); W3D.block(CHEST[0], CHEST[1], .9, .6, 2.6);
   for (const s of [-1, 1]) WALKERS.push(keepers[s < 0 ? 0 : 1] = { still: [-112 + s * 9.7, -8, -s * Math.PI / 2], keeper: true, words: ["Not today!", "Come on, shoot!"] });
   for (const id in FRIENDS) { const F = FRIENDS[id]; F.id = id; if (F.at) WALKERS.push(F.w = { still: F.at.slice(), y: F.y, friend: id }); HOT.push(F.hot = { x: 0, z: 0, r: 2.5, label: id === "nico" ? "Shop" : `Talk to ${F.name}`, when: () => !!F.w && !quest.on, run: () => { if (riding) toggleRide(); meet(id); } }); }
   for (const id in ITEMS) { const I = ITEMS[id]; HOT.push({ x: I.from[0], z: I.from[1], r: 2.1, label: `Take the ${I.name}`, when: () => !isDone(id) && !carry && SAVE.told.includes("a:" + id), run: () => take(id) }, { x: I.to[0], z: I.to[1], r: 2.6, label: `Give the ${I.name}`, when: () => carry === id, run: () => give(id) }); }
   HOT.push({ x: CAVE[0], z: CAVE[1], r: 2.4, label: "Open the chest", when: () => !SAVE.cave && RIG.position.y < 4, run: () => { SAVE.cave = 1; burst(...CAVE); check(); } });
-  HOT.push({ x: 121.4, z: -5.5, r: 1.4, label: "Dance", when: () => SAVE.met.includes("bia") && !quest.on, run: () => QUESTS.begin(QUESTS.trialOf("dance")) }, { x: CHEST[0], z: CHEST[1], r: 2.2, label: "Open the chest", when: () => !SAVE.chest, run: () => { SAVE.chest = 1; if (!SAVE.own.includes("crown")) SAVE.own.push("crown"); burst(CHEST[0], CHEST[1]); check(); } });
+  HOT.push({ x: 121.4, z: -5.5, r: 1.4, label: "Dance", when: () => SAVE.met.includes(FESTA_HOST) && !quest.on, run: () => QUESTS.begin(QUESTS.trialOf("dance")) }, { x: CHEST[0], z: CHEST[1], r: 2.2, label: "Open the chest", when: () => !SAVE.chest, run: () => { SAVE.chest = 1; if (!SAVE.own.includes("crown")) SAVE.own.push("crown"); burst(CHEST[0], CHEST[1]); check(); } });
 };
 function chevron(M, x, y, z, a, s, col, glow = ALWAYS) { const c = Math.cos(a), n = Math.sin(a), [r, g, b] = rgbOf(col), f = M.n; M.room(6, 12); for (const [u, w] of [[0, 1], [1, 0], [1, -.62], [0, .38], [-1, -.62], [-1, 0]]) M.v(x + (c * u + n * w) * s, y, z + (-n * u + c * w) * s, r, g, b, glow); for (const [p, q, k] of [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]]) M.t(f + p, f + q, f + k); }
 LAND.push({ a: [20, -93], r: 9 }, { a: [-20, 93], r: 8 });
@@ -129,8 +165,37 @@ LAND.push({ a: [20, -93], r: 9 }, { a: [-20, 93], r: 8 });
 let riding = false, rideW = 0, swimming = false, carry = null, boost = 0, stepAt = 0, petT = 0;
 const keepers = [], trail = [], pal = { x: 0, y: 0, z: 0, ry: 0, p: 0, v: 0, mesh: null, legs: [], hat: null }, pupsM = [];
 function drawCapy(b, legs = true, hat = true, F = "#9a6a43", D = "#6b4529") {
-  b.blob(.255, .2, .37, F, 0, .31, -.03, { rough: .06 }); if (legs) for (const [i, j] of [[-.13, .18], [.13, .18], [-.13, -.21], [.13, -.21]]) b.box(.09, .17, .1, D, i, 0, j);
-  b.blob(.14, .13, .19, F, 0, .47, .32, { rough: .05 }); b.blob(.115, .1, .09, "#b98a5e", 0, .44, .47, { rough: .04 }); for (const i of [-1, 1]) { b.blob(.035, .035, .02, D, i * .09, .6, .24); b.blob(.02, .022, .02, "#1e140e", i * .118, .5, .4, { rough: 0 }); b.blob(.014, .018, .01, "#1e140e", i * .035, .47, .555, { rough: 0 }); } if (hat) drawHat(b, "yuzu");
+  // Pups have a rounder head and larger eyes. Keep the adult crown at the hat socket.
+  const pup = legs && !hat, eye = pup ? .029 : .023, ink = "#231812";
+  const first = b.n, cream = rgbOf("#ffe1aa");
+  b.blob(.255, .2, .37, F, 0, .31, -.03, { rough: .045 });
+  b.blob(pup ? .171 : .157, .15, .192, F, 0, .456, .316, { rough: .023 });
+  b.blob(.13, .108, .105, F, 0, .432, .467, { rough: .018 });
+  // Blend the belly and cheeks into the selected coat at build time.
+  for (let i = first; i < b.n; i++) {
+    const y = b.pos[i * 3 + 1], z = b.pos[i * 3 + 2];
+    const warmth = .43 * (1 - smooth(.155, .31, y)) + .35 * smooth(.38, .5, z);
+    for (let c = 0; c < 3; c++) b.col[i * 4 + c] = lerp(b.col[i * 4 + c], cream[c], warmth);
+  }
+  b.blob(.091, .056, .043, D, 0, .465, .544, { rough: 0 });
+  for (const side of [-1, 1]) {
+    const x = side * (pup ? .134 : .124);
+    b.blob(.041, .045, .027, D, side * .106, .572, .232, { rough: .025 });
+    b.box(.04, .037, .012, "#df956e", side * .106, .556, .255, { tx: .75 });
+    b.blob(eye, eye, eye, ink, x, .497, .406, { rough: 0 });
+    b.box(.012, .012, .012, "#fff8dc", x + side * eye * .62, .5, .406 + eye * .71);
+    b.box(.021, .014, .012, ink, side * .037, .47, .582, { ry: side * .28 });
+    b.beam([0, .411, .57], [side * .04, .419, .565], .004, ink);
+  }
+  b.beam([0, .411, .57], [0, .438, .576], .004, ink);
+  if (legs) for (const [x, z] of CAPY_FEET) capyPaw(b, x, 0, z);
+  if (hat) drawHat(b, "yuzu");
+}
+const CAPY_FEET = [[-.13, .18], [.13, .18], [-.13, -.21], [.13, -.21]];
+function capyPaw(b, x, y, z) {
+  b.cyl(.044, .064, .19, 6, "#68432d", x, y + .034, z);
+  b.box(.105, .066, .13, "#523426", x, y, z + .017, { tx: .79, tz: .77 });
+  for (let i = -1; i <= 1; i++) b.box(.026, .029, .038, "#866147", x + i * .031, y + .003, z + (i ? .078 : .087), { tx: .8, tz: .7 });
 }
 function drawHat(b, k) {
   const y = .6, z = .3; if (k === "yuzu") { b.blob(.065, .06, .065, "#f5b335", 0, y + .065, z, { rough: .03 }); b.box(.05, .012, .03, "#5c9a48", .03, y + .12, z); }
@@ -143,7 +208,14 @@ function drawHat(b, k) {
 const geoOf = fn => { const b = new Builder(); fn(b); return b.geometry(); };
 function wearHat() { if (pal.hat) { pal.hat.geometry.dispose(); pal.mesh.remove(pal.hat); } pal.hat = new THREE.Mesh(geoOf(b => drawHat(b, SAVE.hat)), MAT); pal.hat.castShadow = true; pal.mesh.add(pal.hat); }
 function makePals() {
-  pal.mesh = new THREE.Mesh(geoOf(b => drawCapy(b, false, false)), MAT); pal.mesh.castShadow = true; const leg = geoOf(b => b.box(.09, .22, .1, "#6b4529", 0, -.2, 0)); for (const [x, z] of [[-.13, .18], [.13, .18], [-.13, -.21], [.13, -.21]]) { const m = new THREE.Mesh(leg, MAT); m.position.set(x, .2, z); m.castShadow = true; pal.mesh.add(m); pal.legs.push(m); } scene.add(pal.mesh); wearHat();
+  pal.mesh = new THREE.Mesh(geoOf(b => drawCapy(b, false, false)), MAT); pal.mesh.castShadow = true;
+  const leg = geoOf(b => capyPaw(b, 0, -.2, 0));
+  for (const [x, z] of CAPY_FEET) {
+    const m = new THREE.Mesh(leg, MAT);
+    m.position.set(x, .2, z); m.castShadow = true;
+    pal.mesh.add(m); pal.legs.push(m);
+  }
+  scene.add(pal.mesh); wearHat();
   const g = geoOf(b => drawCapy(b, true, false)); LOST.forEach(() => { const m = new THREE.Mesh(g, MAT); m.castShadow = true; scene.add(m); pupsM.push({ m, x: 0, y: 0, z: 0, ry: 0, p: Math.random() * 6 }); });
 }
 const PALSIZE = 1.5;
@@ -171,16 +243,18 @@ const say2 = s => { $("say2").textContent = s; $("say2").classList.add("on"); do
 const trip = { t: 0, way: null, len: 0 }, marks = {};
 function makeMarks() {
   const inst = (geo, n) => { const m = new THREE.InstancedMesh(geo, MAT, n); m.frustumCulled = false; m.count = 0; scene.add(m); return m; }; marks.chev = inst(geoOf(b => chevron(b, 0, 0, 0, 0, .36, "#ff9a00", 128)), 14);
-  marks.fruit = inst(geoOf(b => { b.blob(.2, .19, .2, "#dfe03a", 0, 0, 0, { rough: .05, glow: NIGHT }); b.box(.03, .09, .03, "#5a3f28", 0, .17, 0); for (const s of [-1, 1]) b.box(.2, .025, .11, "#4f9a3f", s * .1, .21, 0, { ry: s * .5 }); }), FRUIT.length); marks.fruit.castShadow = true;
+  marks.fruit = inst(geoOf(islandFruit), FRUIT.length); marks.fruit.castShadow = true;
   marks.aim = new THREE.Mesh(geoOf(b => { b.cyl(.01, .34, .42, 4, "#ff9a00", 0, 0, 0, { glow: 128 }); b.box(.24, .42, .24, "#ff9a00", 0, .42, 0, { glow: 128 }); }), MAT);
-  marks.bag = new THREE.Mesh(geoOf(b => { b.box(.26, .27, .18, "#d9b27a", 0, 0, 0); b.box(.27, .05, .19, "#fffdf4", 0, .13, 0); b.beam([-.07, .27, 0], [0, .37, 0], .012, "#8a5a34"); b.beam([.07, .27, 0], [0, .37, 0], .012, "#8a5a34"); }), MAT); scene.add(marks.aim, marks.bag);
+  marks.bag = new THREE.Mesh(geoOf(islandParcel), MAT); scene.add(marks.aim, marks.bag);
 }
 function arrows(dt, t) {
-  const p = RIG.position, g = QUESTS.now(), picked = g && (g.id === SAVE.track || g.id === "festa"), to = !dance.on && !race.on && !fete.on && !(action && action !== WAVE) && g ? QUESTS.aim(g) : null; trip.t -= dt; if (!to) { marks.chev.count = 0; marks.aim.visible = false; } else {
+  if (RIG.position.x > 700) { marks.chev.count=0; marks.aim.visible=false; marks.bag.visible=false; return; }
+  islandGuide.update();
+  const p = RIG.position, g = QUESTS.now(), picked = g && (g.id === SAVE.track || g.id === "festa" || g === islandGuide.active || g.id === "first"), to = !dance.on && !race.on && !fete.on && !(action && action !== WAVE) && g ? QUESTS.aim(g) : null; trip.t -= dt; if (!to) { marks.chev.count = 0; marks.aim.visible = false; } else {
     if (trip.t <= 0) { trip.t = .4; trip.way = wayTo(p.x, p.z, to[0], to[1]); trip.len = wayLength(trip.way); hud(); } const straight = Math.hypot(to[0] - p.x, to[1] - p.z), W = trip.way; let n = 0, s = 1.5 + (calm ? 0 : (t * 1.6) % 1.5), i = 1, base = 0, look = null;
     const end = Math.min(trip.len - 1.2, 15); while (s < end && n < 13 && i < W.length) { const a = W[i - 1], b = W[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (s > base + L) { base += L; i++; continue; } const u = (s - base) / (L || 1), x = lerp(a[0], b[0], u), z = lerp(a[1], b[1], u), k = Math.min(1, (s - 1.2) / 1.2, (end + 1 - s) / 2); if (!look && s > 5) look = [x, z]; const y = Math.max(floorAt(x, z, p.y + 1), -.3) + .09; mtx.compose(tmp.set(x, y, z), quat.setFromAxisAngle(UP, Math.atan2(b[0] - a[0], b[1] - a[1])), siz.setScalar(Math.max(.01, k))); marks.chev.setMatrixAt(n++, mtx); s += 1.5; } if (!picked) n = 0; marks.chev.count = n; marks.chev.instanceMatrix.needsUpdate = true;
-    marks.aim.visible = picked && straight < RF * .8 && straight > 3; marks.aim.position.set(to[0], Math.max(floorAt(to[0], to[1], 9), -.3) + 2.9 + Math.sin(t * 3.4) * .13, to[1]); marks.aim.rotation.y = t * 1.6; marks.aim.scale.setScalar(clamp(straight / 14, 1, 3.2));
-    look = look || to; const dx = look[0] - p.x, dz = look[1] - p.z, c = Math.cos(facing()), q = Math.sin(facing()); $("way").hidden = false; $("way").style.transform = `rotate(${Math.atan2(dx * c - dz * q, -dx * q - dz * c)}rad)`; const up = g.fly ? floorAt(to[0], to[1], 60) - p.y : 0, m = straight < 12 && up > 4 ? `${Math.round(up)} m up` : `${Math.round(straight < 9 ? straight : trip.len)} m`; if ($("metres").textContent !== m) $("metres").textContent = m;
+    marks.aim.visible = picked && straight < RF * .8 && (straight > 3 || g.point?.y > p.y + 2); marks.aim.position.set(to[0], Math.max(g.point?.y !== undefined ? g.point.y - 1.9 : floorAt(to[0], to[1], 9), -.3) + 2.9 + (calm ? 0 : Math.sin(t * 3.4) * .13), to[1]); marks.aim.rotation.y = calm ? 0 : t * 1.6; marks.aim.scale.setScalar(clamp(straight / 14, 1, 3.2));
+    look = look || to; const dx = look[0] - p.x, dz = look[1] - p.z, c = Math.cos(facing()), q = Math.sin(facing()); $("way").hidden = false; $("way").style.transform = `rotate(${Math.atan2(dx * c - dz * q, -dx * q - dz * c)}rad)`; const up = g.point?.y !== undefined ? g.point.y - p.y : g.fly ? floorAt(to[0], to[1], 60) - p.y : 0, m = straight < 12 && up > 4 ? `${Math.round(up)} m up` : `${Math.round(straight < 9 ? straight : trip.len)} m`; if ($("metres").textContent !== m) $("metres").textContent = m;
   }
   marks.bag.visible = !!carry; if (carry) { const s = Math.sin(rotY), c = Math.cos(rotY); marks.bag.position.set(p.x + s * .3, p.y + .52 + rideW * .5, p.z + c * .3); marks.bag.rotation.y = rotY; }
   let n = 0; FRUIT.forEach(([x, z, h], i) => { if (SAVE.fruit.includes(i)) return; const d = Math.hypot(x - p.x, z - p.z); if (d > RN + 8) return; const y = Math.max(floorAt(x, z, 9), -.45) + (h || .5) + Math.sin(t * 2.2 + i) * .07; if (d < .95 && Math.abs(y - p.y - .6 - rideW * .4) < 1.25) { SAVE.fruit.push(i); SFX.fruit(); BUZZ(12); burst(x, z, 16, y); if (!isDone("fruit")) tell(`Yuzu ${Math.min(SAVE.fruit.length, YUZUS)} of ${YUZUS}`); store.save(); hud(); check(); return; } mtx.compose(tmp.set(x, y, z), quat.setFromAxisAngle(UP, t * 1.4 + i), siz.setScalar(1.25)); marks.fruit.setMatrixAt(n++, mtx); }); marks.fruit.count = n; marks.fruit.instanceMatrix.needsUpdate = true;

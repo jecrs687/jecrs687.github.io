@@ -42,7 +42,9 @@
   <link rel="preload" as="font" type="font/woff2" href="/world/lib/dela.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/world/lib/zen-700.woff2" crossorigin />
   <link rel="stylesheet" href="/world/lib/fonts.css?v=1" />
-  <link rel="stylesheet" href="/world/world.css?v=7" />
+  <link rel="stylesheet" href="/world/world.css?v=15" />
+  <link rel="stylesheet" href="/world/guide.css?v=8" />
+  <link rel="stylesheet" href="/world/journeys.css?v=10" />
   <style>
     /* the loader: Emma and the capybara run under a string of lanterns that light up one by one, from night to sunrise */
     #loader { --u: 0; position: fixed; inset: 0; z-index: 9; display: grid; grid-template-rows: 1fr auto 1fr; justify-items: center; align-items: center; padding: max(16px, env(safe-area-inset-top)) 24px max(16px, env(safe-area-inset-bottom)); overflow: hidden; text-align: center; background: linear-gradient(#0f1538, #3a3a78 70%, #6a4a86); color: #fffdf4; transition: opacity .6s; }
@@ -56,6 +58,8 @@
     #loader.bad #ldEmma { animation: none; } #loader.bad::before { opacity: 0; } #loader.bad #ldText { font-size: 18px; opacity: 1; } #loader.bad #ldTip { display: none; }
     @media (prefers-reduced-motion: reduce) { #ldEmma { animation: none; } }
   </style>
+  <script type="module" crossorigin src="/assets/world-Rhx9KcGJ.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/preload-helper-DV17LiXd.js">
 </head>
 <body>
 <canvas id="stage" role="img" aria-label="A 3D island. Emma, a small low-poly character with glasses and a capybara T-shirt, walks wherever you steer."></canvas>
@@ -68,6 +72,7 @@
   <button class="key icon" id="pauseBtn" aria-label="Pause and settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
   <button class="key" id="goalsBtn">Goals <b id="goalN">0/12</b></button><button class="key" id="mapBtn">Map</button><a class="key" href="/app.html" aria-label="Open the website"><span class="long">Open the website</span><span class="short">Website</span></a>
 </nav>
+<button type="button" id="miniMap" hidden aria-label="Open street map and zoom" aria-haspopup="dialog"><canvas width="256" height="256" aria-hidden="true"></canvas><b aria-hidden="true">N</b><span hidden></span></button>
 <div class="quest"><button id="guide" hidden><i id="way" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 21l-9-4.6L3 21z"/></svg></i><span id="guideText"></span><b id="metres"></b></button><span id="fruit" role="img" aria-label="Yuzu picked"><i></i><b id="fruitN">0</b></span></div>
 <p id="help"><span class="keys">WASD or arrows to walk, hold Shift to run, Space to jump. Q dashes, C slides, F flies. Drag to look around.</span><span class="touch">Left thumb walks, right thumb looks. Tap Run to go faster.</span></p>
 <div id="zone" aria-hidden="true"></div><div id="stick" aria-hidden="true"><i></i></div>
@@ -85,8 +90,18 @@
 
 <dialog id="map" aria-labelledby="mapTitle">
   <div class="maphead"><h2 id="mapTitle">Where to?</h2><button class="key" id="mapClose">Close</button></div>
+  <nav id="regions" aria-label="Travel regions"></nav>
+  <section id="atlasPanel" hidden aria-labelledby="mapTitle">
+    <div id="atlasSheet"><canvas id="atlasMap" width="900" height="820" aria-label="Regional map. Choose a town from the list or select land on the map."></canvas><div id="atlasPins"></div></div>
+    <div id="atlasList"><h3 id="atlasName"></h3><p id="atlasStory"></p><button class="key" id="depart">Travel</button>
+      <div id="atlasStops" role="group" aria-label="Places to visit"></div>
+      <small id="atlasCredits"></small>
+    </div>
+  </section>
+  <div id="mapFilters" role="group" aria-label="Show on map"></div>
   <div class="chart"><canvas id="mapPic" aria-hidden="true"></canvas><div id="pins"></div><i id="aim" aria-hidden="true" hidden></i><i id="me" aria-hidden="true"></i></div>
-  <p>Three places are open. Twelve more are on the way, from the Malta coast to a karaoke box. Until then you can see them in the film.</p>
+  <div id="mapInfo" aria-live="polite"></div>
+  <div id="mapTrips"><h3>Fast travel</h3><div id="mapTravel"></div><p>Visit a place to unlock it.</p></div>
   <div class="links"><a class="key" href="/film.html">Watch the film</a><a class="key" href="/emma.html">Pose Emma</a><a class="key" href="https://github.com/jecrs687" target="_blank" rel="noopener">GitHub</a><a class="key" href="https://www.linkedin.com/in/jecrs687/" target="_blank" rel="noopener">LinkedIn</a><a class="key" href="https://instagram.com/jecrs687" target="_blank" rel="noopener">Instagram</a></div>
 </dialog>
 
@@ -114,22 +129,43 @@
   var OFFLINE = "The world could not load. Check your connection and try again.";
 </script>
 <script src="/world/lib/three.min.js?v=149" onerror="worldFail(OFFLINE)"></script>
-<script src="/film/emma.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/engine.js?v=8" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/kit.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/places.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/sound.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/game.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/world.js?v=8" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/move.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/quests.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/festa.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/juice.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/toys.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/rides.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/hills2.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/town2.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/lighting.js?v=1" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/start.js?v=8" onerror="worldFail(OFFLINE)"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 </body>
 </html>

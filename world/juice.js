@@ -90,11 +90,11 @@ const PO = {}; Object.assign(FX, { puff: tell1((x, y, z, o = NONE) => { PO.n = o
 
 // ---------- watching Emma: every step, jump, landing, skid and dash gets its answer ----------
 const DUST = { grass: "#f4f0c4", sand: "#fbeec6", dirt: "#f3d9b0", stone: "#f2efe8", wood: "#f3dfbd", water: "#e9fbff" }, LEAVES = { hills: ["#ffd84a", "#ff8fb0", "#8fbf4a"], city: ["#8fd05a", "#ffb3cf", "#d9e86a"], tokyo: ["#ffb3cf", "#ffd3e2", "#ff8fb8"] }, GLOW = { hills: "#fff0b8", city: "#ffffff", tokyo: "#8fe9ff" };
-function groundKind(p) { if (room) return "wood"; const g = groundH(p.x, p.z), f = floorAt(p.x, p.z, p.y); if (f > g + .12) return p.x < -60 ? "wood" : "stone"; if (g < -.12) return "water"; const T = U.uSplat.value.image, i = (Math.floor((p.z - BOUND.z0) / BOUND.d * T.height) * T.width + Math.floor((p.x - BOUND.x0) / BOUND.w * T.width)) * 4; return T.data[i] > 127 ? (T.data[i + 2] < 60 ? "dirt" : "stone") : g < .55 ? "sand" : "grass"; }
+function groundKind(p) { if (room) return "wood"; const g = groundH(p.x, p.z), f = floorAt(p.x, p.z, p.y); if (f > g + .12) return p.x < -60 ? "wood" : "stone"; if (g < -.12) return "water"; if (p.x > 700) return p.x > 8000 ? 'stone' : 'dirt'; const T = U.uSplat.value.image, i = (Math.floor((p.z - BOUND.z0) / BOUND.d * T.height) * T.width + Math.floor((p.x - BOUND.x0) / BOUND.w * T.width)) * 4; return T.data[i] > 127 ? (T.data[i + 2] < 60 ? "dirt" : "stone") : g < .55 ? "sand" : "grass"; }
 const was = { x: 0, y: 0, z: 0, flying: false, vy: 0, fall: 0, speed: 0, foot: 0, wet: false, air: 0, wake: 0, v: 0, turn: 0 };
 function watch(dt, t) {
   const p = RIG.position, dx = p.x - was.x, dy = p.y - was.y, dz = p.z - was.z, d = Math.hypot(dx, dy, dz), flat1 = Math.hypot(dx, dz); was.x = p.x; was.y = p.y; was.z = p.z; if (busy || !ready || d > 5 || dt <= 0) { was.flying = flying; was.speed = speed; was.v = 0; return; }
-  was.v += (d / dt - was.v) * ease(12, dt); const drive = DRIVE.now, v = was.v, s = Math.sin(rotY), c = Math.cos(rotY), here1 = here ? here.id : "hills", quiet = told === turnN, kind = SND.ground = groundKind(p), col = DUST[kind], big = riding ? 1.35 : 1; fast += (smooth(11.5, 19, v) - fast) * ease(5, dt);
+  was.v += (d / dt - was.v) * ease(12, dt); const drive = DRIVE.now, v = was.v, s = Math.sin(rotY), c = Math.cos(rotY), here1 = here && GLOW[here.id] ? here.id : 'hills', quiet = told === turnN, kind = SND.ground = groundKind(p), col = DUST[kind], big = riding ? 1.35 : 1; fast += (smooth(11.5, 19, v) - fast) * ease(5, dt);
   if (!drive && !swimming) {
     if (flying && !was.flying) { was.fall = 0; if (vy > 1 && !quiet) puff(p.x, p.y, p.z, { n: 5, color: col, size: .1 * big, up: .3 }); }
     else if (flying && vy > was.vy + 2.2 && was.air > .06) { if (!quiet) { shockRing(p.x, p.y - .1, p.z, GLOW[here1], .85); puff(p.x, p.y, p.z, { n: 4, color: "#ffffff", size: .09, up: -.6 }); } was.fall = 0; }
@@ -126,7 +126,42 @@ function shadeSky(dt) {
 const sheet = (geo, uniforms, vertexShader, fragmentShader, order) => { const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); return m; };
 const bow = sheet(new THREE.RingGeometry(58, 67, 40, 1, 0, Math.PI), { k: { value: 0 } }, `varying float vR; void main(){ vR = (length(position.xy) - 58.) / 9.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, `uniform float k; varying float vR; void main(){ vec3 c = clamp(abs(mod(vR * 4.6 + vec3(4.8, 2.8, .8), 6.) - 3.) - 1., 0., 1.); gl_FragColor = vec4(c, k * .2 * smoothstep(0., .3, vR) * smoothstep(1., .7, vR)); }`, -6);
 const glare = sheet(new THREE.PlaneGeometry(1, 1), { k: { value: 0 }, c: U.uSunCol }, `varying vec2 vU; void main(){ vU = uv * 2. - 1.; vec4 p = modelViewMatrix * vec4(0., 0., 0., 1.); p.xy += position.xy * 190.; gl_Position = projectionMatrix * p; }`, `uniform float k; uniform vec3 c; varying vec2 vU; void main(){ float d = max(0., 1. - length(vU)); gl_FragColor = vec4(c, k * d * d * .6); }`, 7);
-const PUFFY = LOW ? 8 : 13, SPAN = 130, puffy = (() => { const b = new Builder(), r = mulberry32(21); for (let k = 0; k < 5; k++) b.blob(1 + r() * .4, .55 + r() * .25, .8 + r() * .3, "#ffffff", (k - 2) * .85, r() * .25, (r() - .5) * .8); const m = new THREE.InstancedMesh(b.geometry(), clouds.material, PUFFY); m.frustumCulled = false; m.visible = false; scene.add(m); return { m, gone: new Float32Array(PUFFY).fill(-99) }; })();
+// The close fly-through clouds use soft billboards. Their centres and
+// radii still drive the same flight interaction as the original cloud bank.
+const PUFFY = LOW ? 8 : 13, SPAN = 130, puffy = (() => {
+  const mist = canvasTex(256, 128, ctx => {
+    const random = mulberry32(21);
+    for (let i = 0; i < 100; i++) {
+      const u = (random() - .5) * 175, r = (16 + random() * 25) * (1. - Math.abs(u) / 200);
+      const x = 128 + u, y = 72 - random() * r + Math.abs(u) * .09;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, "rgba(255,255,255,.32)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  }, false);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { mist: { value: mist }, tint: U.uCloudTint },
+    vertexShader: `varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 p = modelViewMatrix * instanceMatrix[3];
+        p.xy += position.xy * length(instanceMatrix[0].xyz);
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `varying vec2 vUv; uniform vec3 tint; uniform sampler2D mist;
+      void main() {
+        float density = texture2D(mist, vUv).a;
+        gl_FragColor = vec4(tint * (.72 + .32 * vUv.y), .81 * density);
+      }`
+  });
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(6, 3), mat, PUFFY);
+  m.frustumCulled = m.visible = false;
+  scene.add(m);
+  return { m, gone: new Float32Array(PUFFY).fill(-99) };
+})();
 const sky1 = { petals: 0, next: 9, drop: 0, bow: 0, bowAt: 70, star: 0, starAt: 6, a: 0 };
 function weather(dt, t) {
   const p = RIG.position, night = U.uNight.value, inTokyo = here && here.id === "tokyo" && rectDist(p.x, p.z, here) < 4; sky1.next -= dt;
