@@ -19,7 +19,17 @@ function globe(b, rx, ry, seg, rings, col, { glow = 0, half = false } = {}) {   
 }
 function drawBox(b, w, h, d, edge, face, brace) {      // a box with a frame: lighter edges, darker boards, one brace across
   b.box(w, h, d, edge, 0, -h / 2, 0, { shade: .88 }); const m = .055, o = .004;
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, W = k % 2 ? d : w, D = (k % 2 ? w : d) / 2 + o, c = Math.cos(a), s = Math.sin(a), P = (u, y, e = 0) => [c * u + s * (D + e), y, -s * u + c * (D + e)], U = W / 2 - m, V = h / 2 - m; quad(b, [P(-U, -V), P(U, -V), P(U, V), P(-U, V)], face); if (brace) { const t = .07; quad(b, [P(-U, -V, o), P(-U + t, -V, o), P(U, V, o), P(U - t, V, o)], edge); } }
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2, W = k % 2 ? d : w, D = (k % 2 ? w : d) / 2 + o, c = Math.cos(a), s = Math.sin(a);
+    const P = (u, y, e = 0) => [c * u + s * (D + e), y, -s * u + c * (D + e)], U = W / 2 - m, V = h / 2 - m;
+    const board = (x, y, w, h, e, col) => quad(b, [P(x, y, e), P(x + w, y, e), P(x + w, y + h, e), P(x, y + h, e)], col);
+    board(-U, -V, 2 * U, 2 * V, 0, face);
+    for (const x of [-U / 3, U / 3]) board(x - .006, -V, .012, 2 * V, .003, "#603d25");
+    if (brace) quad(b, [P(-U, -V, .007), P(-U + .07, -V, .007), P(U, V, .007), P(U - .07, V, .007)], edge);
+    else board(-.082, V - .058, .164, .036, .006, "#51351f");
+    if (!LOW) for (const side of [-1, 1]) board(side * (U + .026) - .011, V + .017, .022, .022, 0, "#52443b");
+  }
+  if (brace) for (const s of [-1, 1]) b.floor(.012, d - 2 * m, "#603d25", s * w / 7, h / 2 + .008, 0);
   for (const s of [1, -1]) { const U = w / 2 - m, V = d / 2 - m, y = s * (h / 2 + o); quad(b, [[-U, y, V * s], [U, y, V * s], [U, y, -V * s], [-U, y, -V * s]], face); }
 }
 const crateOf = (b, i) => drawBox(b, .56, .56, .56, WOOD[i % 3], ["#8f5d2c", "#7f5026", "#9c6833"][i % 3], true);
@@ -31,7 +41,25 @@ const KINDS = {
   crate: { box: [.56, .56, .56], m: 1, e: .12, mu: .45, lift: 1.6, tough: 6.4, bits: ["plank", 5], stand: true, snd: "wood", draw: crateOf },
   yuzucrate: { box: [.6, .42, .46], m: 1, e: .1, mu: .55, lift: 1.5, tough: 3.6, bits: ["yuzu", 8, "plank", 3], stand: true, snd: "wood", draw: (b, i) => { drawBox(b, .6, .42, .46, WOOD[i % 3], "#8f5d2c", false); for (let k = 0; k < 8; k++) b.blob(.082, .078, .082, k % 3 ? "#ffb52e" : "#ffc94f", -.2 + (k % 4) * .134, .21 + (k > 3 ? .02 : 0), k > 3 ? .1 : -.1, { rough: .03 }); } },
   box: { box: [.62, .5, .5], m: .35, e: .1, mu: .5, lift: 2.4, stand: true, snd: "card", draw: (b, i) => { const c = ["#d3a56c", "#c4955c", "#ddb37e"][i % 3]; b.box(.62, .5, .5, c, 0, -.25, 0, { shade: .86 }); for (const s of [1, -1]) quad(b, [[-.31, s * .254, .045 * s], [.31, s * .254, .045 * s], [.31, s * .254, -.045 * s], [-.31, s * .254, -.045 * s]], "#f0dcae"); for (const s of [1, -1]) { quad(b, [[s * .314, .1, .045 * s], [s * .314, .1, -.045 * s], [s * .314, .25, -.045 * s], [s * .314, .25, .045 * s]], "#f0dcae"); quad(b, [[-.2 * s, -.16, s * .254], [.02 * s, -.16, s * .254], [.02 * s, 0, s * .254], [-.2 * s, 0, s * .254]], ["#c93a74", "#2f74c0", "#1f8f5a", "#e0603f"][i % 4]); } } },
-  domino: { box: [.52, 1, .16], m: .8, e: .05, mu: .5, lift: 1.5, snd: "wood", draw: (b, i) => { const c = POP[i % 6]; b.box(.52, 1, .16, c, 0, -.5, 0, { shade: .9 }); for (const s of [1, -1]) { quad(b, [[-.2 * s, -.012, s * .084], [.2 * s, -.012, s * .084], [.2 * s, .012, s * .084], [-.2 * s, .012, s * .084]], "#fffdf4"); const dot = (x, y) => quad(b, [[(x - .05) * s, y, s * .084], [x * s, y - .05, s * .084], [(x + .05) * s, y, s * .084], [x * s, y + .05, s * .084]], "#fffdf4"); if (i % 2) dot(0, .25); else { dot(-.12, .36); dot(.12, .14); } if (i % 3) { dot(-.12, -.14); dot(.12, -.36); } else dot(0, -.25); } } },
+  domino: { box: [.52, 1, .16], m: .8, e: .05, mu: .5, lift: 1.5, snd: "wood", draw: (b, i) => {
+    const c = POP[i % 6], ivory = "#fffdf4";
+    b.box(.52, 1, .16, c, 0, -.5, 0, { shade: .9 });
+    for (const s of [1, -1]) {
+      const P = (x, y) => [x * s, y, s * .084];
+      const dot = (x, y) => quad(b, [P(x - .045, y), P(x, y - .045), P(x + .045, y), P(x, y + .045)], ivory);
+      b.pane(.42, .018, ivory, 0, -.009, s * .084, { ry: s > 0 ? 0 : Math.PI });
+      for (const h of [-1, 1]) {
+        // Consecutive pieces share the same number at the join.
+        const n = (i + (h < 0 ? 1 : 0)) % 6 + 1, y = h * .246;
+        if (n % 2) dot(0, y);
+        for (const d of [-1, 1]) {
+          if (n >= 2) dot(.122 * d, y + .122 * d);
+          if (n >= 4) dot(.122 * d, y - .122 * d);
+          if (n === 6) dot(.122 * d, y);
+        }
+      }
+    }
+  } },
   plank: { box: [.52, .05, .13], m: .2, e: .2, mu: .5, lift: 2.2, snd: "wood", small: true, draw: (b, i) => b.box(.52, .05, .13, WOOD[i % 3], 0, -.025, 0) },
   barrel: { tube: [.25, .25, .76], m: 1.3, e: .15, mu: .5, lift: 1.6, stand: true, snd: "wood", draw: b => { const W = "#a8683a", D = "#7a4726", H = "#3f4754"; lathe(b, 10, [[.2, -.38, D], [.215, -.31, D], [.215, -.31, H], [.24, -.21, H], [.24, -.21, W], [.265, 0, W], [.24, .21, W], [.24, .21, H], [.215, .31, H], [.215, .31, D], [.2, .38, "#c08a55"]]); } },
   confetti: { tube: [.25, .25, .76], m: .9, e: .15, mu: .5, lift: 1.6, tough: 1.6, snd: "wood", mark: true, draw: b => { const A = "#ff4f86", B = "#ffd23f", W = "#fffdf4"; lathe(b, 10, [[.22, -.38, A], [.24, -.2, A], [.24, -.2, B], [.262, -.06, B], [.262, -.06, W], [.262, .06, W], [.262, .06, B], [.24, .2, B], [.24, .2, A], [.22, .36, A], [.22, .36, W], [.12, .38, W]]); b.cyl(.025, .02, .12, 5, "#5a3f28", 0, .38, 0); b.blob(.05, .06, .05, "#ffb02e", 0, .53, 0, { glow: ALWAYS, rough: .1 }); } },
@@ -48,6 +76,88 @@ const KINDS = {
   yuzu: { ball: .095, m: .1, e: .45, mu: .5, lift: 2, take: true, small: true, snd: "soft", draw: b => { b.blob(.098, .09, .098, "#ffb52e", 0, 0, 0, { rough: .04, glow: 60 }); b.box(.012, .04, .012, "#5a3f28", 0, .08, 0); b.box(.08, .012, .045, "#5c9a48", .035, .1, 0, { ry: .4 }); } },
   lantern: { ball: .27, m: .12, e: .5, mu: .4, drag: .9, lift: 4, take: true, snd: "card", draw: (b, i) => { const c = ["#ff6a4a", "#ffb84f", "#ff7fa6"][i % 3], d = ["#ff8a62", "#ffcb70", "#ff9cba"][i % 3]; globe(b, .27, .25, 10, 7, (k, j) => (j % 2 ? c : d), { glow: 120 }); for (const s of [-1, 1]) b.cyl(.1, .1, .05, 8, "#2a1f2f", 0, s * .235 - .025, 0); } },
   duck: { ball: .19, m: .2, e: .4, mu: .5, low: .09, lift: 3, take: true, snd: "duck", draw: b => { const Y = "#ffd23f"; b.blob(.19, .15, .22, Y, 0, .04, -.02, { rough: .05 }); b.blob(.125, .12, .12, Y, 0, .25, .09, { rough: .03 }); b.box(.09, .035, .1, "#ff7a2f", 0, .225, .21); b.box(.1, .05, .12, "#ffc21f", 0, .1, -.23, { ry: Math.PI / 4 }); for (const s of [-1, 1]) { b.blob(.018, .022, .012, "#1e140e", s * .06, .285, .188, { rough: 0 }); b.blob(.04, .08, .12, "#ffc21f", s * .175, .06, -.03, { rough: .05 }); } } },
+};
+// Local decorations join the same slot as the toy. No separate transforms or draw calls.
+const details = {
+  yuzucrate(b) {
+    for (let k = 0; k < 4; k++) {
+      const x = -.2 + k * .134, z = k % 2 ? .1 : -.1, y = k % 2 ? .306 : .286;
+      b.beam([x, y, z], [x + .047, y + .018, z + .027], .014, "#54873e");
+    }
+  },
+  box(b, i) {
+    for (const s of [-1, 1]) {
+      const ry = s > 0 ? 0 : Math.PI;
+      b.pane(.166, .093, "#fff6db", -.09 * s, -.127, s * .258, { ry });
+      for (let j = 0; j < 2; j++) b.pane(j ? .07 : .126, .013, "#554135", (-.09 - j * .026) * s, -.1 + j * .033, s * .262, { ry });
+      if (!LOW) for (let k = 0; k < 5; k++) b.pane((k + i) % 3 ? .009 : .02, .077, "#543925", s * (.106 + k * .026), .054, s * .254, { ry });
+    }
+  },
+  barrel(b) {
+    for (const d of [-1, 1]) b.floor(.318, .012, "#703f24", 0, .382, d * .079);
+    b.cyl(.036, .031, .015, 6, "#6c3f26", .116, .38, .041);
+    if (!LOW) for (let i = 0; i < 10; i++) {
+      const a = i * TAU / 10, p = (r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+      for (const s of [-1, 1]) b.beam(p(.263, 0), p(.24, s * .205), .004, "#744327");
+    }
+  },
+  can(b) {
+    b.floor(.051, .044, "#4d5c69", 0, .142, .042);
+    b.floor(.031, .052, "#8d969e", 0, .144, -.007);
+    for (const s of [-1, 1]) {
+      const p = (x, y) => [s * x, y, s * .107];
+      quad(b, [p(-.036, 0), p(0, -.027), p(.036, 0), p(0, .027)], "#e8891f");
+      b.pane(.025, .012, "#368354", s * .015, .021, s * .108, { ry: s > 0 ? 0 : Math.PI });
+    }
+  },
+  duck(b, i) {
+    b.box(.097, .017, .086, "#e75b26", 0, .213, .212);
+    for (const s of [-1, 1]) {
+      b.pane(.01, .01, "#ffffff", s * .06 - .004, .288, .201);
+      b.pane(.033, .014, "#ff9562", s * .08, .251, .183, { ry: s * .55 });
+    }
+    if (i % 3 === 0) {
+      b.cyl(.095, .097, .015, 8, "#f6d691", 0, .346, .09);
+      b.cyl(.066, .054, .042, 8, "#e5ae5f", 0, .359, .09);
+      b.cyl(.068, .064, .015, 8, "#d4483d", 0, .36, .09, { cap: false });
+    }
+  },
+  lantern(b) {
+    const brass = "#efb649";
+    for (const s of [-1, 1]) {
+      b.beam([s * .065, .256, 0], [s * .041, .319, 0], .009, brass);
+      b.cyl(.108, .108, .016, 8, brass, 0, s * .244 - .008, 0, { cap: false });
+      const p = (x, y) => [s * x, y, s * .271];
+      quad(b, [p(-.069, 0), p(0, -.085), p(.069, 0), p(0, .085)], "#813447");
+      b.pane(.046, .046, "#ffec99", 0, -.023, s * .275, { ry: s > 0 ? 0 : Math.PI, glow: ALWAYS });
+    }
+    b.beam([-.041, .319, 0], [.041, .319, 0], .009, brass);
+  },
+  confetti(b) {
+    for (let j = 0; j < 10; j++) {
+      const a = j * TAU / 10;
+      b.pane(.045, .055, POP[j % 6], Math.sin(a) * .254, -.027, Math.cos(a) * .254, { ry: a, glow: NIGHT });
+    }
+  },
+  cone(b) {
+    b.cyl(.03, .028, .004, 7, "#873b28", 0, .379, 0);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) b.floor(.033, .033, "#a54229", s * .158, -.128, t * .158);
+  },
+  tyre(b) {
+    // Centre each tread groove on a flat facet of the twelve-sided tread.
+    for (let i = 0; i < 12; i += LOW ? 2 : 1) {
+      const a = (i + .5) * TAU / 12, s = Math.sin(a), c = Math.cos(a);
+      const p = (x, y) => [s * .351 + c * x, y, c * .351 - s * x];
+      quad(b, [p(-.039, -.069), p(-.012, -.069), p(.039, .069), p(.012, .069)], "#181922");
+    }
+  },
+  beach(b) {
+    b.cyl(.064, .061, .014, 8, "#d5dbd4", 0, .409, 0);
+    b.box(.027, .012, .042, "#83969b", 0, .423, 0);
+  },
+  melon(b) {
+    b.beam([0, .229, 0], [-.069, .252, .033], .022, "#3b8a36");
+  },
 };
 for (const n in KINDS) {
   const k = KINDS[n]; k.name = n; k.low = k.low || 0; k.drag = k.drag || .05;
@@ -342,7 +452,7 @@ const MOVE = `attribute float slot; uniform highp sampler2D uToys; vec4 tq; vec3
 const toyMat = worldMaterial(function toys(s) { s.uniforms.uToys = { value: tex }; s.vertexShader = MOVE + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + MOVED).replace("vL = lit.rgb;", "vL = toyAt(2.).rgb;"); });
 const toyDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); toyDepth.onBeforeCompile = s => { s.uniforms.uToys = { value: tex }; s.vertexShader = MOVE + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + MOVED); };
 function makeMesh() {                                  // all toys once, each corner marked with its toy's number
-  const b = new Builder(), n = []; ranges = []; for (const o of all) { const v = b.n, i = b.ni; b.at(0, 0, 0, 0); o.k.draw(b, o.i); for (let k = v; k < b.n; k++) n.push(o.slot); ranges.push(i, b.ni - i); }
+  const b = new Builder(), n = []; ranges = []; for (const o of all) { const v = b.n, i = b.ni; b.at(0, 0, 0, 0); o.k.draw(b, o.i); details[o.kind]?.(b, o.i); for (let k = v; k < b.n; k++) n.push(o.slot); ranges.push(i, b.ni - i); }
   const g = b.geometry(); g.setAttribute("slot", new THREE.BufferAttribute(Float32Array.from(n), 1)); master = Uint32Array.from(g.index.array); g.setIndex(new THREE.BufferAttribute(new Uint32Array(master.length), 1).setUsage(THREE.DynamicDrawUsage));
   if (!tex) { data = new Float32Array(TW * ROWS * 4); tex = new THREE.DataTexture(data, TW, ROWS, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; }
   if (mesh) { mesh.geometry.dispose(); mesh.geometry = g; } else { mesh = new THREE.Mesh(g, toyMat); mesh.customDepthMaterial = toyDepth; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; scene.add(mesh); } stale = false; relist = dirty = true;

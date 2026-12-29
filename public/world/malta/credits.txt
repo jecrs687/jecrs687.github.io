@@ -1,0 +1,28 @@
+Malta regional atlas
+
+Roads, trees, land use, coastlines and building outlines © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+Regional extract via https://download.geofabrik.de/europe/malta.html
+
+Additional satellite building footprints © Microsoft Corporation, Global ML Building Footprints
+https://github.com/microsoft/GlobalMLBuildingFootprints
+Community Data License Agreement – Permissive, Version 2.0
+See CDLA-Permissive-2.0.txt in this folder or https://cdla.dev/permissive-2-0/
+
+Elevation from Mapzen terrain tiles. SRTM data courtesy of the U.S. Geological Survey.
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+The derived geodatabase is available under the Open Database License 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+Download the derived data alongside this file as islands.bin.gz, routes.json and coasts.json.
+The build recipe is tools/build-malta.py in the source repository.
+
+The terrain is simplified. Heights, rooflines, doors, window detailing, some
+neighbouring façades and street furniture are estimates for the game.
+This map is for virtual exploration only.
+
+Surface textures (separate from the Open Database License map data)
+Poly Haven, Sandstone Blocks 04, https://polyhaven.com/a/sandstone_blocks_04
+Poly Haven, Concrete Pavement 02, https://polyhaven.com/a/concrete_pavement_02
+CC0 1.0, https://polyhaven.com/license
+Colour and normal maps converted to WebP, with smaller copies for phones.

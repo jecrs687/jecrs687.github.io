@@ -12,7 +12,7 @@ catch (e) { worldFail("This browser can't show 3D graphics, so the world can't o
 const oops = text => { const o = $("oops"); o.hidden = !text; o.firstElementChild.textContent = text; };
 canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); gl.lost = true; if (typeof store === "object") store.save(); gl.lostT = setTimeout(() => oops("The picture was cleared to save memory. Your progress is safe."), 1200); });
 canvas.addEventListener("webglcontextrestored", () => { gl.lost = false; clearTimeout(gl.lostT); oops(""); });
-gl.outputEncoding = THREE.sRGBEncoding; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false;
+gl.outputEncoding = THREE.sRGBEncoding; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = .88; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false;
 { // soft shadows for half the price: only at the edge of a shadow are all sixteen looks needed. A radius of 0 means no shadows, without building the shaders again
   const C = THREE.ShaderChunk, k = "shadowmap_pars_fragment", i = C[k].indexOf("shadow = (", C[k].indexOf("TYPE_PCF_SOFT )")), at = (x, y) => `texture2DCompare(shadowMap, uv + texelSize * vec2(${x}., ${y}.), shadowCoord.z)`;
   C[k] = (C[k].slice(0, i) + `float few = ${[[0, 0], [1, 0], [0, 1], [1, 1], [-1, -1], [2, -1], [-1, 2], [2, 2]].map(q => at(...q)).join(" + ")}; if (few < .5) return 0.; if (few > 7.5) return 1.;\n` + C[k].slice(i)).replace("float shadow = 1.0;", "float shadow = 1.0; if (shadowRadius == 0.) return shadow;");
@@ -61,11 +61,28 @@ const ENVS = PLACES.map(p => flat(p.env)), OPEN = flat(COUNTRY), PARTY = flat({ 
 const lightAt = [1e9, 0];                            // the light follows Emma a second late, so a fast ride or flight never flips the sky
 function light(x, z) {
   const L = lightAt, late = Math.hypot(x - L[0], z - L[1]) < 45 ? .06 : 1; x = L[0] += (x - L[0]) * late; z = L[1] += (z - L[1]) * late;
-  const w = PLACES.map(p => 1 - smooth(-16, 32, rectDist(x, z, p))), rest = Math.max(0, 1 - w.reduce((a, b) => a + b, 0)), sum = rest + w.reduce((a, b) => a + b, 0);
+  const w = PLACES.map(p => 1 - smooth(-16, 32, rectDist(x, z, p)));
+  if (x > 8000) w[2] = .86 * (1 - smooth(20,125,Math.min(Math.hypot(x-malta.beggars[0],z-malta.beggars[1]),Math.hypot(x-40546,z-19504)*.52)));
+  if (x > 8000) w[2] *= smooth(49,96,Math.hypot(x-maltaSites.mercury[0],z-maltaSites.mercury[1]));
+  const rest = Math.max(0, 1 - w.reduce((a, b) => a + b, 0)), sum = rest + w.reduce((a, b) => a + b, 0);
   for (const k in OPEN) { const v = OPEN[k].map(n => n * rest / sum); ENVS.forEach((e, i) => { if (w[i]) e[k].forEach((n, j) => { v[j] += n * w[i] / sum; }); }); const f = (FESTA.night || 0) * w[0]; env[k] = f ? v.map((n, j) => lerp(n, PARTY[k][j], f)) : v; }
+  if(x>8000) {
+    const day=1-env.night[0];
+    env.sun=env.sun.map((v,i)=>lerp(v,[.38,.93,.36][i],day));
+  }
   U.uNight.value = env.night[0]; U.uDay.value = env.day[0]; raw3(U.uSkyTop.value, env.top); raw3(U.uSkyLow.value, env.low); raw3(sky.material.uniforms.haze.value, env.haze); raw3(MAT_SIGN.uniforms.fogColor.value, env.haze); raw3(U.uDeep.value, env.deep); raw3(U.uShallow.value, env.shallow); raw3(U.uSunCol.value, env.kc.map(v => v * lerp(1, .8, env.night[0]))); U.uSun.value.set(...env.sun).normalize();
   for (const m of probeMaterials) m.envMapIntensity = .32 * U.uDay.value;
-  lit3(scene.fog.color, env.haze); lit3(hemi.color, env.hs); lit3(hemi.groundColor, env.hg); hemi.intensity = env.hi[0]; lit3(key.color, env.kc); key.intensity = env.ki[0]; lit3(fill.color, env.fc); fill.intensity = env.fi[0]; lit3(clouds.material.color, env.cloud); lit3(clouds.material.emissive, env.cloud.map(v => v * .55));
+  lit3(scene.fog.color, env.haze); lit3(hemi.color, env.hs); lit3(hemi.groundColor, env.hg); hemi.intensity = env.hi[0] * .67; lit3(key.color, env.kc); key.intensity = env.ki[0]; lit3(fill.color, env.fc); fill.intensity = env.fi[0] * .49; raw3(U.uCloudTint.value, env.cloud);
+  if(x>8000) {
+    const day=1-env.night[0];
+    // Sunlit limestone returns warm light into the narrow lanes.
+    hemi.groundColor.r=lerp(hemi.groundColor.r,.59,day);
+    hemi.groundColor.g=lerp(hemi.groundColor.g,.44,day);
+    hemi.groundColor.b=lerp(hemi.groundColor.b,.32,day);
+    hemi.intensity*=1+.09*day;
+    key.intensity*=1+.55*day;
+    fill.intensity*=1+.24*day;
+  }
 }
 // the whole island from afar, in one drawing: hills, houses and landmarks as plain shapes. It fades in where the last chunks end
 ON.setup.push(() => {
@@ -93,43 +110,284 @@ function lampLight(m) {
 const MAT_HOLE = worldMaterial(function hole(s) { s.uniforms.uHole = uHole; s.fragmentShader = "uniform vec4 uHole;\n" + s.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n" + HOLE("vViewPosition.z")); });
 
 // ---------- people: one mesh drawn many times, legs and arms swung by the graphics card ----------
-const MAXP = 48, people = (() => {
-  const b = new Builder(), part = [], add = (kind, swing, pivot, arm, fn) => { const n = b.n; fn(); for (let i = n; i < b.n; i++) part.push(kind, swing, pivot, arm); }, W = "#ffffff";
-  for (const s of [-1, 1]) { add(2, s, .46, 0, () => b.box(.12, .38, .13, W, s * .075, .08, 0)); add(4, s, .46, 0, () => b.box(.13, .09, .2, W, s * .075, 0, .03)); add(1, -s, .78, 1, () => b.box(.085, .2, .1, W, s * .2, .6, 0)); add(0, -s, .78, 1, () => b.box(.07, .17, .08, W, s * .2, .44, 0)); }
-  add(2, 0, 0, 0, () => b.box(.28, .12, .18, W, 0, .43, 0)); add(1, 0, 0, 0, () => b.box(.36, .32, .22, W, 0, .52, 0, { tx: .82, tz: .85 })); add(0, 0, 0, 0, () => { b.box(.09, .08, .09, W, 0, .83, 0); b.blob(.185, .19, .18, W, 0, 1.05, .01, { rough: .02 }); b.box(.05, .05, .05, W, 0, 1.0, .185); });
-  add(3, 0, 0, 0, () => { b.blob(.205, .17, .2, W, 0, 1.13, -.035, { rough: .16 }); b.blob(.19, .2, .11, W, 0, 1.03, -.12, { rough: .16 }); }); for (const s of [-1, 1]) { add(4, 0, 0, 0, () => b.box(.03, .05, .02, W, s * .07, 1.03, .175)); add(3, 0, 0, 0, () => b.box(.062, .014, .02, W, s * .072, 1.105, .172)); add(0, 0, 0, 0, () => b.box(.05, .03, .014, "#ffb0a0", s * .112, .985, .156)); }
-  const g = new THREE.InstancedBufferGeometry().copy(b.geometry()); g.deleteAttribute("lit"); g.setAttribute("part", new THREE.BufferAttribute(Float32Array.from(part), 4));
-  const inst = {}; for (const k of ["iSkin", "iShirt", "iPants", "iHair", "iLamp", "iWalk"]) g.setAttribute(k, (inst[k] = new THREE.InstancedBufferAttribute(new Float32Array(MAXP * 3), 3)));
-  const m = new THREE.MeshLambertMaterial({ flatShading: true }); m.onBeforeCompile = s => {
-    s.uniforms.uNight = U.uNight; s.vertexShader = "attribute vec4 col, part; attribute vec3 iSkin, iShirt, iPants, iHair, iLamp, iWalk; varying vec3 vP, vLa;\n" + s.vertexShader.replace("#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0., 1., 0.);").replace("#include <begin_vertex>", `vec3 transformed = position; vP = pow(col.rgb, vec3(2.2)) * (part.x < .5 ? iSkin : part.x < 1.5 ? iShirt : part.x < 2.5 ? iPants : part.x < 3.5 ? iHair : vec3(.02)); vLa = iLamp;
-      float an = sin(iWalk.x) * iWalk.y * part.y * (part.w > .5 ? .8 : 1.); if (part.w > .5 && part.y < 0.) an = mix(an, -2.7 + sin(iWalk.x * 1.6) * .25, iWalk.z); float ca = cos(an), sa = sin(an), py = transformed.y - part.z; if (part.y != 0.) { transformed.y = part.z + py * ca - transformed.z * sa; transformed.z = py * sa + transformed.z * ca; } transformed.y += abs(cos(iWalk.x)) * .025 * iWalk.y;`);
+const MAXP = 48;
+function makePeople(guest = null) {
+  const costume = GUEST_LOOK[guest?.id], capacity = guest ? 1 : MAXP;
+  // One rig for the whole crowd. Store a colour source, swing direction, joint
+  // and optional wardrobe piece per vertex. Each instance picks its own outfit.
+  const b = new Builder(), part = [], W = "#ffffff", cream = "#fff2d1", ink = "#241b2b";
+  const skin = 0, shirt = 1, pants = 2, hair = 3, fixed = 4;
+  const torso = 0, leg = 1, shin = 2, arm = 3, wrist = 4, head = 5, eyes = 6;
+  const style = guest && people.styles[guest.id];
+  const add = (kind, joint, fn, swing = 0, piece = 0) => {
+    if (guest && piece) {
+      if (!style) return;
+      const [cut, outfit, glasses] = style;
+      if (piece !== (cut === 3 ? 9 : cut + 1) && piece !== 4 + outfit && !(piece === 8 && glasses)) return;
+    }
+    const first = b.n;
+    fn();
+    for (let i = first; i < b.n; i++) part.push(kind, swing, joint, piece);
+  };
+  for (const s of [-1, 1]) {
+    const x = s * .076, hand = s * .195;
+    add(pants, leg, () => b.box(.125, .225, .144, W, x, .247, 0, { tx: 1.06 }), s);
+    add(pants, shin, () => b.box(.108, .19, .118, W, x, .08, 0, { tx: 1.15, tz: 1.15 }), s);
+    add(fixed, shin, () => {
+      b.box(.133, .029, .215, cream, x, 0, .035);
+      b.box(.13, .076, .21, costume?.shoes || (guest ? guest.pants : "#342e41"), x, .029, .035, { tx: .88, tz: .75 });
+      b.box(.069, .014, .046, cream, x, .086, .082);
+      b.box(.104, .023, .02, cream, x, .029, .129, { tx: .88 });
+      if (guest) {
+        const accent = costume?.cuff || guest.shirt;
+        b.box(.041, .051, .017, accent, x, .043, -.057);
+        for (const z of [.069, .092]) b.box(.063, .007, .009, ink, x, .1, z);
+        b.beam([x + s * .064, .047, .022], [x + s * .061, .075, .062], .009, accent);
+      }
+    }, s);
+    if (guest && !["diana", "samuel"].includes(guest.id)) {
+      add(pants, shin, () => b.box(.12, .031, .132, "#cfccd9", x, .11, 0), s);
+      add(pants, leg, () => b.beam([x + s * .064, .26, .017], [x + s * .067, .437, .017], .005, "#b3acbe"), s);
+    }
+    const sleeve = guest?.id === "olivia" && s < 0 ? skin : shirt;
+    add(sleeve, arm, () => b.box(.104, .158, .142, W, hand, .625, 0, { tx: .91, tz: .84 }), -s);
+    if (!costume || costume.cuff) add(fixed, arm, () => b.box(.106, .025, .144, costume?.cuff || cream, hand, .625, 0), -s);
+    add(costume?.long ? shirt : skin, wrist, () => {
+      if (costume?.long) b.box(.095, .145, .125, W, hand, .492, 0);
+      else b.box(.073, .145, .083, W, hand, .492, 0);
+    }, -s);
+    add(skin, wrist, () => {
+      b.box(.085, .085, .095, W, hand, .438, .012, { tx: .94 });
+      b.box(.034, .049, .048, W, hand - s * .031, .46, .052);
+    }, -s);
+  }
+  add(pants, torso, () => b.box(.28, .12, .18, W, 0, .425, 0));
+  add(shirt, torso, () => b.box(.316, .32, .218, W, 0, .504, 0, { tx: .96, tz: .88 }));
+  add(skin, torso, () => b.cyl(.082, .072, .092, 8, W, 0, .822, 0));
+  add(fixed, torso, () => b.cyl(.1, .095, .022, 10, costume?.cuff || guest?.shirt || cream, 0, .814, 0));
+
+  // Styles 4–7 are the shirt pocket, café apron, sports jersey and satchel.
+  add(fixed, torso, () => b.box(.081, .075, .014, cream, -.082, .664, .105), 0, 4);
+  add(pants, torso, () => {
+    b.box(.32, .196, .018, W, 0, .445, .116);
+    b.box(.184, .137, .018, W, 0, .631, .105);
+    for (const s of [-1, 1]) b.beam([s * .075, .744, .105], [s * .11, .82, .077], .014, W);
+  }, 0, 5);
+  add(fixed, torso, () => b.box(.166, .056, .01, cream, 0, .55, .126), 0, 5);
+  add(fixed, torso, () => b.box(.316, .057, .213, cream, 0, .666, 0), 0, 6);
+  add(fixed, torso, () => {
+    b.beam([.13, .816, .095], [-.128, .511, .125], .016, "#834728");
+    b.beam([.13, .816, -.095], [-.128, .511, -.115], .016, "#834728");
+    b.box(.174, .137, .081, "#914522", -.11, .455, .135);
+    b.box(.184, .065, .09, "#d27a37", -.11, .534, .14);
+    b.box(.032, .039, .009, "#ffd56e", -.11, .512, .187);
+  }, 0, 7);
+
+  add(skin, head, () => {
+    b.blob(.19, .195, .184, W, 0, 1.055, .012, { rough: 0 });
+    b.box(.039, .035, .046, W, 0, 1.008, .189, { tx: .68 });
+    for (const s of [-1, 1]) {
+      b.box(.05, .078, .068, W, s * .18, .99, .022, { tx: .83 });
+      b.pane(.024, .044, "#d69385", s * .185, 1.006, .057);
+      b.box(.041, .02, .012, "#ffa69c", s * .111, .985, .158, { ry: s * .58 });
+    }
+  });
+  for (const s of [-1, 1]) {
+    add(fixed, eyes, () => {
+      b.box(.043, .054, .025, ink, s * .071, 1.024, .182, { tx: .87 });
+      b.pane(.03, .017, costume?.iris || "#71402c", s * .071, 1.027, .196);
+      b.pane(.02, .026, "#191520", s * .071, 1.038, .197);
+      if (costume?.lips) b.beam([s * .085, 1.07, .19], [s * .101, 1.08, .184], .005, ink);
+      b.pane(.013, .014, W, s * .071 - .007, 1.056, .198);
+    });
+    add(hair, head, () => b.beam([s * .043, 1.109, .18], [s * .098, 1.104, .157], .008, W));
+    add(fixed, head, () => b.beam([0, .955, .173], [s * .04, .967, .171], .008, costume?.lips || "#58232c"));
+    add(fixed, head, () => {
+      for (const y of [1.006, 1.093]) b.beam([s * .017, y, .205], [s * .128, y, .186], .007, ink);
+      for (const [x, z] of [[.017, .205], [.128, .186]]) b.beam([s * x, 1.001, z], [s * x, 1.098, z], .007, ink);
+      b.beam([s * .127, 1.068, .186], [s * .194, 1.063, .024], .006, ink);
+    }, 0, 8);
+  }
+  add(fixed, head, () => b.beam([-.019, 1.063, .205], [.019, 1.063, .205], .006, ink), 0, 8);
+  if (guest?.id !== "keith") add(hair, head, () => {
+    b.blob(.205, .157, .2, W, 0, 1.146, -.032, { rough: .074 });
+    b.blob(.193, .185, .119, W, 0, 1.047, -.11, { rough: .06 });
+    for (const s of [-1, 1]) b.box(.047, .118, .11, W, s * .162, 1.059, .047);
+  });
+  add(hair, head, () => b.beam([-.12, 1.127, .119], [.096, 1.185, .1], .049, W), 0, 1);
+  add(hair, head, () => b.blob(.107, .107, .108, W, 0, 1.305, -.1, { rough: .09 }), 0, 2);
+  add(fixed, head, () => b.cyl(.1, .095, .034, 9, "#ffcb4f", 0, 1.25, -.1), 0, 2);
+  add(shirt, head, () => {
+    b.cyl(.219, .16, .134, 12, W, 0, 1.173, -.013);
+    b.box(.314, .026, .175, W, 0, 1.168, .182);
+  }, 0, 3);
+  add(fixed, head, () => {
+    b.box(.066, .059, .03, cream, 0, 1.205, .177);
+    b.box(.028, .026, .01, "#e5643b", 0, 1.221, .196);
+    b.cyl(.025, .022, .021, 6, cream, 0, 1.307, -.013);
+  }, 0, 3);
+  add(hair, head, () => {
+    b.box(.392, .263, .182, W, 0, .879, -.111, { tx: .94 });
+    for (const s of [-1, 1]) b.box(.061, .26, .146, W, s * .175, .9, .049, { tx: .89 });
+  }, 0, 9);
+  if (guest) (costume ? dressGuest : dressResident)(b, guest, (joint, fn, swing) => add(fixed, joint, fn, swing), { head, torso, leg, shin, arm, wrist });
+  const g = new THREE.InstancedBufferGeometry().copy(b.geometry());
+  g.deleteAttribute("lit");
+  g.setAttribute("part", new THREE.BufferAttribute(Float32Array.from(part), 4));
+  const inst = {};
+  for (const k of ["iSkin", "iShirt", "iPants", "iHair", "iLamp", "iWalk"]) {
+    // Put pose and wardrobe in the colour attributes' spare channels to fit WebGL's vertex attribute limit.
+    const size = k === "iWalk" ? 3 : 4;
+    inst[k] = new THREE.InstancedBufferAttribute(new Float32Array(capacity * size), size);
+    g.setAttribute(k, inst[k]);
+  }
+  const m = guest ? people.mesh.material : new THREE.MeshLambertMaterial({ flatShading: true });
+  if (!guest) m.onBeforeCompile = s => {
+    s.uniforms.uNight = U.uNight;
+    s.vertexShader = `attribute vec4 col, part;
+      attribute vec4 iSkin, iShirt, iPants, iHair;
+      attribute vec4 iLamp;
+      attribute vec3 iWalk;
+      varying vec3 vP, vLa;
+      mat2 hinge(float a) { float c = cos(a), q = sin(a); return mat2(c, q, -q, c); }
+    ` + s.vertexShader.replace("#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0., 1., 0.);")
+      .replace("#include <begin_vertex>", `
+        vec3 transformed = position;
+        vec3 iPose = vec3(iSkin.w, iShirt.w, iPants.w);
+        vec3 iStyle = vec3(mod(iHair.w, 4.), mod(floor(iHair.w / 4.), 4.), floor(iHair.w / 16.));
+        vP = pow(col.rgb, vec3(2.2)) * (part.x < .5 ? iSkin.rgb : part.x < 1.5 ? iShirt.rgb : part.x < 2.5 ? iPants.rgb : part.x < 3.5 ? iHair.rgb : vec3(1.));
+        vLa = iLamp.rgb;
+        float joint = part.z, piece = part.w;
+        // Collapse unused accessories to a single point in the body.
+        bool showPiece = piece == 0. || piece == 4. + iStyle.y ||
+          (piece == 8. && iStyle.z > .5) || piece == (iStyle.x == 3. ? 9. : iStyle.x + 1.);
+        float swing = sin(iWalk.x) * part.y * iWalk.y;
+        float lift = cos(iWalk.x) * part.y * iWalk.y;
+        if (!showPiece) {
+          transformed = vec3(0., .6, 0.);
+        } else if (joint >= 5.) {
+          if (joint == 6.) transformed.y = 1.05 + (transformed.y - 1.05) * iPose.y;
+          transformed.xz = hinge(-iPose.x) * transformed.xz;
+        } else if (joint >= 3.) {
+          float wave = part.y < 0. ? iWalk.z : iLamp.w;
+          if (joint == 4.) transformed.yz = vec2(.63, 0.) + hinge(-.15 - .26 * abs(swing) - wave * .5) * (transformed.yz - vec2(.63, 0.));
+          float a = mix(.56 * swing, -2.25, wave);
+          transformed.yz = vec2(.775, 0.) + hinge(a) * (transformed.yz - vec2(.775, 0.));
+          vec2 shoulder = vec2(-part.y * .195, .775);
+          transformed.xy = shoulder + hinge(part.y * (.35 - .17 * sin(iWalk.x * 1.6)) * wave) * (transformed.xy - shoulder);
+        } else if (joint > 0.) {
+          if (joint == 2.) transformed.yz = vec2(.26, 0.) + hinge(.54 * max(0., -lift)) * (transformed.yz - vec2(.26, 0.));
+          transformed.yz = vec2(.46, 0.) + hinge(.6 * swing) * (transformed.yz - vec2(.46, 0.));
+        }
+        transformed.y += iPose.z * smoothstep(.45, .82, position.y) + abs(cos(iWalk.x)) * .02 * iWalk.y;
+      `);
     s.fragmentShader = "uniform float uNight; varying vec3 vP, vLa;\n" + s.fragmentShader.replace("#include <color_fragment>", "diffuseColor.rgb *= vP;").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * vLa * uNight * 1.8;");
   };
-  const mesh = new THREE.InstancedMesh(g, m, MAXP); mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh); return { mesh, inst };
-})();
-people.who = []; ON.put.push(() => { for (const w of WALKERS) w.nap = 0; });
+  const mesh = new THREE.InstancedMesh(g, m, capacity);
+  // Each close-up mesh has one instance. Three r149 tests the geometry's
+  // sphere, so track that one instance for both the main and mirror cameras.
+  mesh.frustumCulled = !!guest;
+  if (guest) g.boundingSphere = new THREE.Sphere();
+  mesh.count = 0;
+  scene.add(mesh);
+  return { mesh, inst, who: [] };
+}
+const people = makePeople();
+// Hair (fringe, bun, cap, bob), outfit (pocket, apron, jersey, bag), glasses.
+people.styles = {
+  tome: [0, 1, 1], nico: [2, 3, 0], ivo: [0, 3, 0],
+  dudu: [2, 2, 0], zeca: [0, 2, 0], pina: [1, 0, 1], mino: [2, 2, 1],
+  rosa: [1, 1, 0], ada: [3, 0, 1], theo: [0, 0, 1], kenji: [2, 2, 0],
+  hana: [3, 2, 0], mika: [3, 3, 0],
+};
+ON.put.push(() => { for (const w of WALKERS) w.nap = 0; });
 const lin = h => rgbOf(h).map(v => SRGB_LUT[Math.round(v)]), any = (a, r) => lin(a[Math.floor(r() * a.length)]);
 const route = pts => { const L = [0]; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; L.push(L[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); } return L; };
 function along(o, s) { const T = o.len[o.len.length - 1]; s = ((s % T) + T) % T; let i = 0; while (o.len[i + 1] < s) i++; const a = o.pts[i], b = o.pts[(i + 1) % o.pts.length], u = (s - o.len[i]) / (o.len[i + 1] - o.len[i] || 1); return [lerp(a[0], b[0], u), lerp(a[1], b[1], u), Math.atan2(b[0] - a[0], b[1] - a[1])]; }
 function castPeople() {
-  const r = mulberry32(77); WALKERS.forEach((w, i) => { const look = [any(["#f0c8a0", "#c98d5e", "#8a5a3a", "#e8b48a", "#5f3d28"], r), any(["#e0604f", "#3f8fc4", "#f0b83a", "#5fae6a", "#c96fa8", "#f4efe0", "#7a6fd0", "#2f4f7a"], r), any(["#33415e", "#5a4a3f", "#7a8aa0", "#2f2f38", "#a8835a"], r), any(["#2a1a14", "#5a3520", "#c99a4a", "#1c1c22", "#8a3f24", "#b8b4b0"], r)], size = r(), F = Object.values(FRIENDS).find(F => F.w === w); w.look = F ? [F.skin, F.shirt, F.pants, F.hair].map(lin) : w.look || look; w.v = .75 + r() * .4; w.p = r() * 6; w.go = 0; w.wave = 0; w.side = (r() - .5) * 1.1; w.s = w.s || (size < .18 && !F && !w.keeper && !w.dance ? .72 + size * .5 : .92 + size * .22); if (w.pts) { w.len = route(w.pts); w.d = w.from * w.len[w.len.length - 1]; } w.w = i; });
+  maltaStreets.populate();
+  const r = mulberry32(77); WALKERS.forEach((w, i) => { const look = [any(["#f0c8a0", "#c98d5e", "#8a5a3a", "#e8b48a", "#5f3d28"], r), any(["#e0604f", "#3f8fc4", "#f0b83a", "#5fae6a", "#c96fa8", "#f4efe0", "#7a6fd0", "#2f4f7a"], r), any(["#33415e", "#5a4a3f", "#7a8aa0", "#2f2f38", "#a8835a"], r), any(["#2a1a14", "#5a3520", "#c99a4a", "#1c1c22", "#8a3f24", "#b8b4b0"], r)], size = r(), F = Object.values(FRIENDS).find(F => F.w === w); w.look = F ? [F.skin, F.shirt, F.pants, F.hair].map(lin) : w.look || look; w.v = .75 + r() * .4; w.p = r() * 6; w.go = 0; w.wave = 0; w.side = (r() - .5) * 1.1; w.s = w.s || (size < .18 && !F && !w.keeper && !w.dance ? .72 + size * .5 : .92 + size * .22); if (w.pts) { w.len = route(w.pts); w.d = w.from * w.len[w.len.length - 1]; } w.w = i;
+    // Keep the original random stream for routes, skin tones and pace.
+    w.style = people.styles[F?.id] || w.style || [Math.floor(hash2(i, 31) * 4), w.keeper ? 2 : [0, 2, 3][Math.floor(hash2(i, 43) * 3)], +(hash2(i, 57) < .22)];
+    if (F) {
+      w.friend = F.id;
+      const costume = GUEST_LOOK[F.id];
+      w.s = F.scale || w.s;
+      w.width = costume?.width || 1;
+      w.style = costume?.style || w.style;
+      w.detailRange = costume ? 22 : LOW ? 7 : 13;
+      w.detail = makePeople(F);
+      w.gestureTime = w.right = w.left = 0;
+    }
+    w.phase = hash2(i, 72) * TAU;
+    w.glance = 0;
+  });
+  // Reserve space for friends and performers even on a crowded night at the festa.
+  const priority = w => w.friend ? 2 : w.dance ? 1 : 0;
+  people.order = [...WALKERS].sort((a, b) => priority(b) - priority(a));
+}
+function uploadPeople(batch, count) {
+  batch.mesh.count = count;
+  batch.mesh.instanceMatrix.needsUpdate = true;
+  for (const k in batch.inst) batch.inst[k].needsUpdate = true;
 }
 const mtx = new THREE.Matrix4(), quat = new THREE.Quaternion(), UP = V3(0, 1, 0), tmp = V3(0, 0, 0), siz = V3(1, 1, 1), lampC = [0, 0, 0];
 let talker = null, talkT = 0;
 function movePeople(dt, t) {
-  const p = RIG.position, waving = action && action.label === "Wave", I = people.inst, walk = I.iWalk.array; let n = 0, near = null, best = 3.2, fresh = false;
+  const p = RIG.position, waving = action && action.label === "Wave";
+  let count = 0, near = null, best = 3.2;
+  footShadows.count = 0;
   const show = dance.on || melody.on || song.on || fete.on, cx = cam.position.x - p.x, cz = cam.position.z - p.z;   // nobody walks through the picture during a dance, a song or the festa
-  for (const w of WALKERS) {
+  for (const w of people.order) {
+    if (w.detail) w.detail.mesh.count = 0;
     if (w.nap > 0) { w.nap -= dt; if (w.pts) w.d += w.v * w.dir * dt; continue; }
     let x, z, ry; if (w.still) [x, z, ry] = w.still; else { [x, z, ry] = along(w, w.d); if (w.dir < 0) ry += Math.PI; x += Math.cos(ry) * w.side; z -= Math.sin(ry) * w.side; }
-    const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d > RF * .55) { w.nap = Math.min(1, (d - RF * .55) / 30); if (w.pts) w.d += w.v * w.dir * dt; continue; } if (show && !w.friend && d < 9 && dx * cx + dz * cz < 0) { w.nap = .3; continue; } if (n >= MAXP) break;
+    const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d > RF * .55) { w.nap = Math.min(1, (d - RF * .55) / 30); if (w.pts) w.d += w.v * w.dir * dt; continue; } if (show && !w.friend && d < 9 && dx * cx + dz * cz < 0) { w.nap = .3; continue; } if (count >= MAXP) break;
     const ahead = d < 1.5 && Math.abs(turnTo(ry, Math.atan2(dx, dz))) < 1.1, go = !w.still && !ahead && !(talker === w && talkT > 0 && d < 2.2) ? 1 : 0; w.go += (go - w.go) * ease(6, dt); if (w.pts) w.d += w.v * w.dir * w.go * dt; w.p += dt * (w.go * w.v * 8 + (w.wave > .1 ? 5 : 0));
     if (d < 2.6 && w.go < .5 && !w.keeper) ry = Math.atan2(dx, dz); w.ry = w.ry === undefined ? ry : w.ry + turnTo(w.ry, ry) * ease(7, dt); w.wave += ((waving && d < 7 || fete.on && fete.step !== "speech" ? 1 : 0) - w.wave) * ease(6, dt);
-    const y = floorAt(x, z, (w.y ?? groundH(x, z)) + .3); w.y = y; w.x = x; w.z = z; mtx.compose(tmp.set(x, y + (w.up || 0) + (fete.on && fete.step !== "speech" && !calm ? Math.abs(Math.sin(t * 6.4 + w.p * .1)) * .09 : 0), z), quat.setFromAxisAngle(UP, w.ry), siz.setScalar(w.s)); people.mesh.setMatrixAt(n, mtx);
-    if (people.who[n] !== w) { people.who[n] = w; fresh = true; I.iSkin.array.set(w.look[0], n * 3); I.iShirt.array.set(w.look[1], n * 3); I.iPants.array.set(w.look[2], n * 3); I.iHair.array.set(w.look[3], n * 3); } I.iLamp.array.set(lampAt(x, y + .8, z, lampC), n * 3); walk[n * 3] = w.p; walk[n * 3 + 1] = w.go * .75; walk[n * 3 + 2] = w.wave; n++;
+    const y = floorAt(x, z, (w.y ?? groundH(x, z)) + .3); w.y = y; w.x = x; w.z = z; mtx.compose(tmp.set(x, y + (w.up || 0) + (fete.on && fete.step !== "speech" && !calm ? Math.abs(Math.sin(t * 6.4 + w.p * .1)) * .09 : 0), z), quat.setFromAxisAngle(UP, w.ry), siz.set(w.s * (w.width || 1), w.s, w.s * (w.width || 1)));
+    const batch = w.detail && d < w.detailRange ? w.detail : people, I = batch.inst, n = batch === people ? count++ : 0;
+    batch.mesh.setMatrixAt(n, mtx);
+    if (batch !== people) {
+      const sphere = batch.mesh.geometry.boundingSphere;
+      sphere.center.set(0, .72, 0).applyMatrix4(mtx);
+      sphere.radius = 1.05 * Math.max(siz.x, siz.y); // allow for hats, waves and swinging feet
+    }
+    batch.who[n] = w;
+    if (d < 22 && !w.up && footShadows.count < MAXP) {
+      mtx.setPosition(x, y + .028, z);
+      footShadows.setMatrixAt(footShadows.count++, mtx);
+    }
+    const style = w.style;
+    I.iHair.setXYZW(n, ...w.look[3], style[0] + 4 * style[1] + 16 * style[2]);
+    let openness = 1, breath = 0;
+    // Only nearby walkers glance at Emma. Blink and breathe on individual clocks.
+    if (calm || d > 14) {
+      w.glance = 0;
+    } else {
+      const angle = turnTo(w.ry, Math.atan2(dx, dz));
+      const attention = (1 - smooth(2.8, 5.5, d)) * (1 - smooth(1.25, 2.05, Math.abs(angle)));
+      const gaze = lerp(.12 * Math.sin(t * .88 + w.phase), clamp(angle, -.52, .52), attention);
+      w.glance += (gaze - w.glance) * ease(8, dt);
+      const blink = (t + w.phase) % (3.4 + w.phase * .19);
+      openness = .14 + .86 * smooth(0, .095, Math.abs(blink - .1));
+      breath = .009 * Math.sin(t * 2.4 + w.phase);
+    }
+    I.iSkin.setXYZW(n, ...w.look[0], w.glance);
+    I.iShirt.setXYZW(n, ...w.look[1], openness);
+    I.iPants.setXYZW(n, ...w.look[2], breath);
+    if (w.detail) {
+      const speaking = !calm && d < 9 && TALK.on && talk.who.name === FRIENDS[w.friend].name;
+      gestureGuest(w, speaking, dt);
+    }
+    const light = lampAt(x, y + .8, z, lampC);
+    I.iLamp.setXYZW(n, light[0], light[1], light[2], w.left || 0);
+    I.iWalk.setXYZ(n, w.p, w.go * .75, Math.max(w.wave, w.right || 0));
+    if (batch !== people) uploadPeople(batch, 1);
     if ((w.words || w.friend) && d < best && Math.abs(y - p.y) < 1.6) { best = d; near = w; }
   }
-  people.mesh.count = n; people.mesh.instanceMatrix.needsUpdate = I.iLamp.needsUpdate = I.iWalk.needsUpdate = true; if (fresh) I.iSkin.needsUpdate = I.iShirt.needsUpdate = I.iPants.needsUpdate = I.iHair.needsUpdate = true;
+  uploadPeople(people, count);
+  footShadows.instanceMatrix.needsUpdate = true;
   talkT -= dt; if (near && near !== talker && talkT < 1.2 && walked > 4 && !race.on && !TALK.on && !fete.on) { talker = near; talkT = 3.4; $("say").textContent = near.friend ? `${FRIENDS[near.friend].name}: ${QUESTS.callers.has(near.friend) ? "Emma! Got a minute?" : "Oi, Emma!"}` : near.words[(near.said = ((near.said ?? near.w) + 1) % near.words.length)]; } else if (!near && talkT < -.5) talker = null;
   const say = $("say"), on = talker && talkT > 0 && Math.hypot(talker.x - p.x, talker.z - p.z) < 4; if (on) { tmp.set(talker.x, talker.y + 1.5, talker.z).project(cam); const half = say.offsetWidth / 2 + 12; say.style.transform = `translate(${clamp((tmp.x + 1) / 2 * VW, half, VW - half)}px, ${clamp((1 - tmp.y) / 2 * VH, 110, VH * .56)}px) translate(-50%, -100%)`; } say.classList.toggle("on", !!on && tmp.z < 1);
 }
@@ -142,7 +400,7 @@ function castThings() {
   for (const d of DUCKS) mover(() => once("duck", b => b.model(model("duck"), 0, 0, 0)), d.x, d.z, 45, (m, dt, t) => { const a = d.p + t * d.w; m.position.set(d.x + Math.cos(a) * d.r, d.y + Math.sin(t * 2 + d.p) * .012, d.z + Math.sin(a) * d.r); m.rotation.y = -a + (d.w > 0 ? 0 : Math.PI); });
   for (const [x, z, ry, s] of CAPYS) mover(() => once("capy", b => drawCapy(b)), x, z, 45, (m, dt, t) => { m.visible = !(SAVE.friend && x === CAPYS[0][0]) && !(action && action.props && action.props.includes("capy") && Math.hypot(x - RIG.position.x, z - RIG.position.z) < 2.4); m.position.set(x, groundH(x, z), z); m.rotation.y = ry + Math.sin(t * .3 + x) * .12; m.scale.set(s, s * (1 + .025 * Math.sin(t * 2.2 + x)), s); });
   for (let i = 0; i < 6; i++) { const cx = [-58, -40, 20, 70, 76, -100][i], cz = [66, 72, 74, -56, -44, 60][i]; mover(() => once("gull", b => b.model(model("seagull_flying"), 0, 0, 0)), cx, cz, 80, (m, dt, t) => { const a = t * .28 + i * 1.7; m.position.set(cx + Math.cos(a) * 9, 8 + i % 3 * 1.6 + Math.sin(t * .8 + i) * .5, cz + Math.sin(a) * 9); m.rotation.set(0, -a, .22 + Math.sin(t * 3 + i) * .08); }); }
-  mover(() => once("ball", b => b.blob(.16, .16, .16, "#ffffff", 0, 0, 0, { rough: 0 })), -112, -8, 60, (m, dt) => { roll(dt); m.position.set(ball.x, ball.y + .16, ball.z); m.rotation.x += ball.vz * dt * 6; m.rotation.z -= ball.vx * dt * 6; });
+  mover(() => once("ball", islandFootball), -112, -8, 60, (m, dt) => { roll(dt); m.position.set(ball.x, ball.y + .16, ball.z); m.rotation.x += ball.vz * dt * 6; m.rotation.z -= ball.vx * dt * 6; });
 }
 const ball = { x: -112, z: -8, y: 1.6, vx: 0, vz: 0, vy: 0 };
 function roll(dt) {
@@ -153,7 +411,7 @@ function roll(dt) {
 }
 const home = () => Object.assign(ball, { x: -112, z: -8, y: 3, vx: 0, vz: 0, vy: 0 });
 function moveThings(dt, t) {
-  const p = RIG.position; for (const o of movers) { const far = o.r === 95 ? rectDist(p.x, p.z, PLACES[1]) > 40 : Math.hypot(o.x - p.x, o.z - p.z) > o.r + 15; if (far) { if (o.mesh) { scene.remove(o.mesh); o.mesh = null; } continue; } if (!o.mesh) { const g = o.geo(); o.mesh = new THREE.Mesh(g, MAT); o.mesh.castShadow = true; scene.add(o.mesh); } o.tick(o.mesh, dt, t); }
+  const p = RIG.position; for (const o of movers) { const far = o.r === 95 ? rectDist(p.x, p.z, PLACES[1]) > 40 : Math.hypot(o.x - p.x, o.z - p.z) > o.r + 15; if (far) { if (o.mesh) { scene.remove(o.mesh); o.mesh = null; } continue; } if (!o.mesh) { const g = o.geo(); o.mesh = new THREE.Mesh(g, MAT); o.mesh.castShadow = o.mesh.receiveShadow = true; scene.add(o.mesh); } o.tick(o.mesh, dt, t); }
   if (!movers.some(o => o.mesh)) for (const k in solidGeo) { solidGeo[k].dispose(); delete solidGeo[k]; }
 }
 const bits = (() => {                                 // pollen, petals, sparks: a small box of drifting dots that travels with Emma
@@ -161,6 +419,10 @@ const bits = (() => {                                 // pollen, petals, sparks:
   const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: U.uTime, at: { value: V3(0, 0, 0) }, tint: { value: new THREE.Color() }, px: { value: 1 } }, vertexShader: `uniform float uTime, px; uniform vec3 at; varying float vA; void main(){ vec3 b = vec3(22., 7., 22.), q = position * b + vec3(uTime * .35, -uTime * .28, sin(uTime * .3 + position.x * 40.) * .8); q = mod(q - at, b) - b * .5; vA = 1. - smoothstep(7., 11., length(q.xz)); q += at + vec3(0., 2.6, 0.); vec4 p = viewMatrix * vec4(q, 1.); gl_PointSize = min(9. * px, 26. * px / -p.z) * (.6 + .4 * position.y); gl_Position = projectionMatrix * p; }`, fragmentShader: `uniform vec3 tint; varying float vA; void main(){ vec2 c = gl_PointCoord - .5; float d = length(c * vec2(1., 1.5)); if (d > .5) discard; gl_FragColor = vec4(tint, .8 * vA); }` })); m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return m;
 })();
 const shade = new THREE.Mesh(new THREE.CircleGeometry(.34, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a0a18, map: softDot("rgba(255,255,255,.8)"), transparent: true, opacity: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: false })); scene.add(shade);
+const footShadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(.72, .54).rotateX(-Math.PI / 2), shade.material, MAXP);
+footShadows.frustumCulled = false;
+footShadows.count = 0;
+scene.add(footShadows);
 
 // ---------- the words on top ----------
 let here = null, toldT = 0, shownT = 0;
@@ -168,13 +430,13 @@ function tell(s) { $("toast").textContent = s; $("toast").classList.add("on"); t
 function arrive(P) {
   here = P; $("name").textContent = P.name; $("line").textContent = P.line; const f = P.fact, box = $("fact"); box.replaceChildren(); const h = document.createElement("h2"); h.textContent = f.title; box.append(h);
   if (f.chips) { const ul = document.createElement("ul"); ul.className = "chips"; f.chips.forEach(c => { const li = document.createElement("li"); li.textContent = c; ul.append(li); }); box.append(ul); } if (f.bars) { const dl = document.createElement("dl"); f.bars.forEach(([n, v]) => { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = n; dd.innerHTML = `<i style="width:${v}%"></i><span>${v}%</span>`; dl.append(dt, dd); }); box.append(dl); }
-  $("place").hidden = false; fold(VH < 480 || VW < 700); clearTimeout(arrive.t); arrive.t = setTimeout(() => fold(true), VW < 700 ? 5500 : 9000); try { history.replaceState(null, "", "#" + P.id); } catch (e) { /* the address just stays as it was */ }
+  $("place").hidden = false; fold(VH < 480 || VW < 700); clearTimeout(arrive.t); arrive.t = setTimeout(() => fold(true), VW < 700 ? 5500 : 9000); try { history.replaceState({worldStop:P.id}, "", "#" + P.id); } catch (e) { /* the address just stays as it was */ }
 }
 const fold = f => { $("place").classList.toggle("folded", f); $("more").setAttribute("aria-expanded", !f); }; $("more").onclick = () => { clearTimeout(arrive.t); fold(!$("place").classList.contains("folded")); };
 function words(dt) { const p = RIG.position, P = PLACES.find(q => rectDist(p.x, p.z, q) < -3); if (P && P !== here) arrive(P); toldT -= dt; if (toldT < 0) $("toast").classList.remove("on"); if ((walked > 5 || (shownT += dt) > 14) && !words.gone) { words.gone = true; $("help").classList.add("gone"); } }
 
 // ---------- the map: lies on its side on an upright phone, so it is twice as big there ----------
-const chart = { tall: false, pic: null, el: document.querySelector(".chart"), info: null, stars: [] };
+const chart = { tall: false, pic: null, el: document.querySelector(".chart"), stars: [] };
 const onMap = (x, z) => { const u = (x - BOUND.x0) / BOUND.w * 100, v = (z - BOUND.z0) / BOUND.d * 100; return chart.tall ? [100 - v, u] : [u, v]; };
 const putPin = (e, x, z) => { const [l, t] = onMap(x, z); e.style.left = l + "%"; e.style.top = t + "%"; return e; };
 const tag = (name, cls, text) => { const e = document.createElement(name); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -185,30 +447,32 @@ function paintMap() {                                // the island once, from th
   const X = x => (x - BOUND.x0) / BOUND.w * w, Z = z => (z - BOUND.z0) / BOUND.d * h, seen = new Set(); for (const c of CELLS.values()) for (const s of c.solids) { if (s.r || seen.has(s) || s.w * s.d < 3.5 || !s.cam) continue; seen.add(s); g.save(); g.translate(X(s.x), Z(s.z)); g.rotate(-Math.atan2(s.s, s.c)); g.fillStyle = s.x > 60 ? "#ffcf7a" : s.x < -60 ? "#c4613a" : "#f4f0e6"; g.fillRect(-s.w * w / BOUND.w, -s.d * h / BOUND.d, s.w * 2 * w / BOUND.w, s.d * 2 * h / BOUND.d); g.restore(); }
 }
 function drawMap() {
-  if (!chart.pic) { paintMap(); chart.info = tag("div"); chart.info.id = "mapInfo"; chart.info.setAttribute("aria-live", "polite"); chart.el.after(chart.info); }
+  if (!chart.pic) paintMap();
   const tall = chart.tall = innerHeight > innerWidth && innerWidth < 700, c = $("mapPic"), p = chart.pic, g = c.getContext("2d"), pins = $("pins"); chart.el.classList.toggle("tall", tall); [c.width, c.height] = tall ? [p.height, p.width] : [p.width, p.height]; if (tall) { g.translate(p.height, 0); g.rotate(Math.PI / 2); } g.drawImage(p, 0, 0); pins.replaceChildren();
   for (const [name, x, z] of SPOTS) pins.append(putPin(tag("span", "spot", name), x, z));
-  for (const P of PLACES) { const been = typeof seenPlace !== "function" || seenPlace(P.id), b = putPin(tag(been ? "button" : "span", been ? "pin" : "pin new", P.name), P.x, tall ? -62 : -73); if (been) { b.setAttribute("aria-label", "Travel to " + P.name); b.onclick = () => travel(P); } pins.append(b); }
 }
-function starsOnMap() {                              // stars that would touch become one with a number
-  const R = chart.el.getBoundingClientRect(), groups = []; for (const e of chart.stars) e.remove(); chart.stars = [];
-  for (const g of QUESTS.pins ? QUESTS.pins() : []) { const [l, t] = onMap(g.x, g.z), x = l / 100 * R.width, y = t / 100 * R.height, near = groups.find(q => Math.hypot(q.x - x, q.y - y) < 34); if (near) { near.all.push(g); near.now = near.now || g.now; } else groups.push({ x, y, g, now: g.now, all: [g] }); }
-  for (const q of groups) { const b = putPin(tag("button", "mapstar" + (q.now ? " now" : "")), q.g.x, q.g.z); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l3.2 6.9 7.5.9-5.6 5.1 1.5 7.4L12 18.2l-6.6 3.7 1.5-7.4L1.3 9.4l7.5-.9z"/></svg>'; if (q.all.length > 1) b.append(tag("b", "", String(q.all.length))); b.setAttribute("aria-label", q.all.map(g => g.name).join(", ")); b.onclick = () => { for (const e of chart.stars) e.classList.toggle("on", e === b); tellStar(q.all); }; chart.stars.push(b); chart.el.append(b); }
+function openMap(layer) {
+  if (open() || !ready || quest.on || fete.on) return;
+  held.clear();
+  $("map").showModal();
+  journeys.show(layer);
 }
-function tellStar(list) {                            // one star: what to do and the way there; several: choose one
-  const box = chart.info, key = (cls, text) => { const p = tag("p", "", text); p.prepend(tag("i", cls)); return p; }; box.replaceChildren(); $("map").classList.toggle("told", !!list);
-  if (!list) { box.append(key("k-star", "A light to win. Tap it."), key("k-place", "Travel there."), key("k-me", "You.")); return; }
-  if (list.length > 1) { box.append(tag("h3", "", list.length + " lights here")); for (const g of list) { const b = tag("button", "key", g.name); b.onclick = () => tellStar([g]); box.append(b); } return; }
-  const g = list[0], G = GOALS.find(o => o.id === g.id), b = tag("button", "key", "Show the way"); b.onclick = () => { SAVE.track = g.id; store.save(); hud(); $("map").close(); }; box.append(tag("h3", "", g.name), tag("p", "", g.text || G && G.about || ""), b);
-}
-function openMap() {
-  if (open() || !ready) return; const p = RIG.position, a = facing(); drawMap(); putPin($("me"), p.x, p.z).style.setProperty("--turn", (chart.tall ? Math.atan2(-Math.cos(a), -Math.sin(a)) : Math.atan2(Math.sin(a), -Math.cos(a))) + "rad"); held.clear(); tellStar(null); $("map").showModal(); starsOnMap();
-}
-addEventListener("resize", () => { if ($("map").open) { drawMap(); starsOnMap(); } });
-$("mapBtn").onclick = openMap; $("mapClose").onclick = () => $("map").close(); $("map").onclick = e => { if (e.target === $("map")) $("map").close(); };
+addEventListener("resize", () => { if ($("map").open) journeys.resize(); });
+$("mapBtn").onclick = () => openMap(); $("mapClose").onclick = () => $("map").close(); $("map").onclick = e => { if (e.target === $("map")) $("map").close(); };
 const frameDone = () => new Promise(r => requestAnimationFrame(r));
 async function settle(x, z, tick) { let first = 0; for (let i = 0; i < 900; i++) { const left = stream(x, z, 26); first = Math.max(first, left); if (tick) tick(first ? 1 - left / first : 1); if (!left && i > 1) break; await frameDone(); } }
 async function travel(P) {
-  $("map").close(); if (busy) return; busy = true; held.clear(); $("fade").classList.add("on"); await new Promise(r => setTimeout(r, calm ? 0 : 320)); put0(P); await settle(P.at[0], P.at[1]); busy = false; $("fade").classList.remove("on"); arrive(P);
+  $("map").close();
+  if (busy) return;
+  busy = true; held.clear(); $("fade").classList.add("on");
+  try {
+    await new Promise(r => setTimeout(r, calm ? 0 : 320));
+    put0(P);
+    await settle(P.at[0], P.at[1]);
+    arrive(P);
+  } finally {
+    busy = false;
+    $("fade").classList.remove("on");
+  }
 }
-function put0(P) { stopRace(); const [x, z, a] = P.at; RIG.position.set(x, groundH(x, z), z); rotY = heading = a; view.az = a + Math.PI; view.el = .24; speed = 0; flying = false; act(null); light(x, z); trail.length = 0; swimming = false; if (DRIVE.now) DRIVE.leave(); gather(); for (const f of ON.put) f(P); camera(0, true); talker = null; }
+function put0(P) { stopRace(); journeys.activate(P); const [x, z, a] = P.at; RIG.position.set(x, groundH(x, z), z); rotY = heading = a; view.az = a + Math.PI; view.el = P.el ?? (P.id === "vesuvio" ? .44 : P.id === "beggars" ? -.012 : x > 700 ? .12 : .24); vy = 0; speed = 0; flying = false; act(null); light(x, z); trail.length = 0; swimming = false; if (DRIVE.now) DRIVE.leave(); gather(); for (const f of ON.put) f(P); camera(0, true); talker = null; }

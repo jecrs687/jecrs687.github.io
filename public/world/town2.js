@@ -43,8 +43,41 @@ const twBush = (M, r, h, col, x, y, z, seg = 6) => { M.cyl(r * .72, r, h * .5, s
 const twTree = (M, x, y, z, s = 1, cols = ["#5fae4a", "#7cc257"]) => { M.cyl(.1 * s, .06 * s, 1.1 * s, 5, "#6b4a34", x, y, z, { cap: false }); M.beam([x, y + .7 * s, z], [x + .4 * s, y + 1.15 * s, z + .15 * s], .035 * s, "#6b4a34"); M.blob(.62 * s, .38 * s, .56 * s, cols[0], x - .08 * s, y + 1.25 * s, z, { rough: .22, sway: 40 }); M.blob(.42 * s, .3 * s, .4 * s, cols[1], x + .3 * s, y + 1.5 * s, z + .12 * s, { rough: .22, sway: 60 }); if (s > 1.3) M.blob(.4 * s, .28 * s, .38 * s, cols[1], x - .34 * s, y + 1.62 * s, z - .1 * s, { rough: .22, sway: 60 }); };
 const twFlower = (M, x, y, z, col, h = .3) => { M.box(.03, h, .03, "#4f8f42", x, y, z, { shade: 1 }); M.cyl(.09, .03, .09, 5, col, x, y + h, z, { shade: 1 }); };
 const twWheel = (M, x, y, z, r = .26) => { for (const s of [-1, 1]) M.pane(r * 1.5, r * 1.5, "#2a2d36", x, y - r * .75, z + s * .1, { ry: s > 0 ? 0 : Math.PI }); M.box(r * 1.5, r * 1.5, .2, "#2a2d36", x, y - r * .75, z); M.box(r * 2, r * .8, .19, "#2a2d36", x, y - r * .4, z); M.box(r * .8, r * 2, .19, "#2a2d36", x, y - r, z); M.box(r * .7, r * .7, .22, "#d9dde4", x, y - r * .35, z, { shade: 1 }); };
-const twParasol = (M, x, y, z, a, b, r = 1.1) => { M.cyl(.035, .035, 2.1, 5, "#e9e4d6", x, y, z, { cap: false }); const n = 8, A = rgbOf(a), B = rgbOf(b); M.room(n * 3, n * 6); for (let i = 0; i < n; i++) { const p = i / n * TAU, q = (i + 1) / n * TAU, c = i % 2 ? A : B, f = M.n; M.v(x, y + 2.35, z, ...c); M.v(x + Math.cos(p) * r, y + 1.9, z + Math.sin(p) * r, ...c); M.v(x + Math.cos(q) * r, y + 1.9, z + Math.sin(q) * r, ...c); M.t(f, f + 2, f + 1); M.t(f, f + 1, f + 2); } };
-const twTable = (M, x, y, z, top = "#efe6d0", seat = "#d9763f") => { M.cyl(.05, .05, .68, 5, "#5a5d66", x, y, z, { cap: false }); M.cyl(.44, .44, .06, 9, top, x, y + .68, z, { shade: 1 }); for (const s of [-1, 1]) { M.cyl(.2, .2, .07, 7, seat, x + s * .78, y + .42, z, { shade: 1 }); M.cyl(.13, .05, .42, 5, "#5a5d66", x + s * .78, y, z, { cap: false }); } };
+function twParasol(M, x, y, z, a, b, r = 1.1) {
+  const pole = "#e9e4d6", n = 8, A = rgbOf(a), B = rgbOf(b);
+  M.cyl(.035, .035, 2.35, 5, pole, x, y, z, { cap: false });
+  M.cyl(.088, .05, .12, 6, "#d59945", x, y + 2.32, z);
+  // Double-sided canvas with a dropped valance on each alternating panel.
+  M.room(n * 6, n * 24);
+  for (let i = 0; i < n; i++) {
+    const p = i / n * TAU, q = (i + 1) / n * TAU, c = i % 2 ? A : B, f = M.n;
+    const ax = x + Math.cos(p) * r, az = z + Math.sin(p) * r, bx = x + Math.cos(q) * r, bz = z + Math.sin(q) * r;
+    M.v(x, y + 2.35, z, ...c);
+    M.v(ax, y + 1.9, az, ...c); M.v(bx, y + 1.9, bz, ...c);
+    M.v(ax, y + 1.81, az, ...c); M.v(bx, y + 1.81, bz, ...c);
+    M.v((ax + bx) / 2, y + 1.75, (az + bz) / 2, ...c);
+    for (const [i, j, k] of [[0, 1, 2], [1, 2, 3], [2, 3, 4], [3, 4, 5]]) {
+      M.t(f + i, f + j, f + k); M.t(f + i, f + k, f + j);
+    }
+  }
+  for (const side of [-1, 1]) M.beam([x, y + 1.72, z], [x + side * r * .84, y + 1.97, z], .016, pole);
+}
+function twTable(M, x, y, z, top = "#efe6d0", seat = "#d9763f") {
+  const iron = "#5a5d66";
+  M.cyl(.19, .08, .08, 6, iron, x, y, z);
+  M.cyl(.05, .05, .68, 5, iron, x, y, z, { cap: false });
+  M.cyl(.44, .44, .06, 9, top, x, y + .68, z, { shade: 1 });
+  for (const s of [-1, 1]) {
+    M.cyl(.2, .2, .07, 7, seat, x + s * .78, y + .42, z, { shade: 1 });
+    M.cyl(.13, .05, .42, 5, iron, x + s * .78, y, z, { cap: false });
+    M.floor(.26, .3, s > 0 ? "#72b9b2" : "#f39979", x + s * .215, y + .744, z, { ry: s * .12 });
+  }
+  M.cyl(.092, .12, .026, 7, "#fffdf4", x - .22, y + .746, z);
+  M.cyl(.078, .05, .06, 6, "#d88a37", x - .22, y + .772, z);
+  M.cyl(.06, .076, .17, 7, "#fffdf4", x + .22, y + .746, z);
+  M.cyl(.065, .065, .012, 7, "#ff913e", x + .22, y + .916, z);
+  M.beam([x + .22, y + .92, z], [x + .25, y + 1.04, z + .04], .009, "#bd3555");
+}
 const twPlace = (x, z, y, ry, near, far) => W3D.put(x, z, near, far, { y, ry });
 
 // ---------- things for a roof: each draws itself and makes itself solid ----------
@@ -151,7 +184,21 @@ BUILDERS.city2 = () => {
   // the market street
   { const STALLS = [[38.6, -20.4, H, "#c4513a", 0], [38.6, -15, H, "#2f8f56", 1], [38.6, -9.6, H, "#e0a02f", 2], [44.6, -17.7, -H, "#2f74c0", 3], [44.6, -12.3, -H, "#c93a74", 4]], FOOD = [["#e0403a", "#ff7a3f"], ["#5fae4a", "#a5d86a"], ["#ffc93c", "#ffe08a"], ["#7fc8ff", "#e4eef5"], ["#c93a74", "#ff9ab8"]];
     STALLS.forEach(([x, z, ry, c, n]) => { twBox(x, z, 2.6, 1.1, 0, 1.92, ry); const [ax, az] = twAt(x, z, ry, 0, .35); twLedge(ax, az, 2.9, 2, 3.3, ry); for (const s of [-.8, .8]) { const [bx, bz] = twAt(x, z, ry, s, .35); twBounce(bx, bz, 8, 3.3); } const [cx, cz] = twAt(x, z, ry, 1.85, .3); twBox(cx, cz, .75, .75, 1, 1.7, ry);
-      twPlace(x, z, 1, ry, M => { M.box(2.6, .85, 1.1, "#a8743f"); M.box(2.7, .07, 1.2, "#8a5a34", 0, .85, 0); for (const i of [-1, 1]) for (const j of [-1, 1]) M.box(.07, 2.2, .07, "#fffdf4", i * 1.3, 0, .35 + j * .9); for (let i = 0; i < 4; i++) { const u = -.96 + i * .64; M.box(.58, .16, .9, "#c99a5f", u, .92, .04); for (let j = 0; j < 6; j++) M.cyl(.12, .07, .15, 5, FOOD[(n + i) % 5][j % 2], u - .14 + (j % 2) * .28, 1.05, -.24 + Math.floor(j / 2) * .28, { shade: .9 }); } twSlab(M, 2.9, 1, 2.2, 2.34, c, { z: -.15, t: .08 }); twSlab(M, 2.9, 1, 2.34, 2.2, c, { z: .85, t: .08 }); for (const u of [-.97, 0, .97]) { twSlab(M, .48, 1, 2.215, 2.355, "#fffdf4", { x: u, z: -.15, t: .02 }); twSlab(M, .48, 1, 2.355, 2.215, "#fffdf4", { x: u, z: .85, t: .02 }); } for (let i = 0; i < 9; i++) M.box(.3, .2, .03, i % 2 ? "#fffdf4" : c, -1.28 + i * .32, 1.96, 1.36, { shade: 1 }); M.box(.75, .7, .75, "#b98450", 1.85, 0, .3); M.box(.79, .08, .79, "#8a5a34", 1.85, .58, .3); }, M => { M.box(2.6, .9, 1.1, "#a8743f"); M.box(2.9, .15, 2, c, 0, 2.15, .35); }); });
+      twPlace(x, z, 1, ry, M => { M.box(2.6, .85, 1.1, "#a8743f", 0, 0, 0, { trim: 2 }); M.box(2.7, .07, 1.2, "#8a5a34", 0, .85, 0); for (const i of [-1, 1]) for (const j of [-1, 1]) M.box(.07, 2.2, .07, "#fffdf4", i * 1.3, 0, .35 + j * .9); for (let i = 0; i < 4; i++) { const u = -.96 + i * .64; M.box(.58, .16, .9, "#c99a5f", u, .92, .04);
+        M.box(.6, .055, .055, "#885637", u, 1.04, .5);
+        M.pane(.32, .19, "#fff1c6", u, .79, .615);
+        M.pane(.2, .035, "#59422e", u, .9, .62);
+        M.pane(.12, .024, c, u, .845, .62);
+         for (let j = 0; j < 6; j++) M.cyl(.12, .07, .15, 5, FOOD[(n + i) % 5][j % 2], u - .14 + (j % 2) * .28, 1.05, -.24 + Math.floor(j / 2) * .28, { shade: .9 }); } twSlab(M, 2.9, 1, 2.2, 2.34, c, { z: -.15, t: .08 }); twSlab(M, 2.9, 1, 2.34, 2.2, c, { z: .85, t: .08 }); for (const u of [-.97, 0, .97]) { twSlab(M, .48, 1, 2.215, 2.355, "#fffdf4", { x: u, z: -.15, t: .02 }); twSlab(M, .48, 1, 2.355, 2.215, "#fffdf4", { x: u, z: .85, t: .02 }); } for (let i = 0; i < 9; i++) M.box(.3, .2, .03, i % 2 ? "#fffdf4" : c, -1.28 + i * .32, 1.96, 1.36, { shade: 1 }); M.box(.75, .7, .75, "#b98450", 1.85, 0, .3, { trim: 2 }); M.box(.79, .08, .79, "#8a5a34", 1.85, .58, .3);
+      for (const side of [-1, 1]) {
+        M.beam([side * 1.3, 1.65, 1.25], [side * 1.3, 2.2, .7], .035, "#915433");
+        M.box(.1, .82, .05, "#704226", side * 1.22, .03, .56);
+      }
+      M.box(2.54, .08, .055, "#704226", 0, .085, .56);
+      M.beam([1.52, .1, .69], [2.18, .59, .69], .046, "#865430");
+      M.pane(.79, .08, "#8a5a34", 1.85, .07, .692);
+      M.pane(.21, .08, "#4e382d", 1.85, .46, .681);
+      }, M => { M.box(2.6, .9, 1.1, "#a8743f"); M.box(2.9, .15, 2, c, 0, 2.15, .35); }); });
     twPlace(41.6, -5.4, 1, 0, M => { for (const s of [-1, 1]) M.cyl(.1, .08, 3.6, 6, "#2f6b4a", s * 2.4, 0, 0); M.box(4.9, .8, .12, "#c4513a", 0, 2.8, 0); M.sign(MARKET, 4.4, .74, 0, 2.83, .07); M.sign(MARKET, 4.4, .74, 0, 2.83, -.07, { ry: P }); }, M => M.box(4.9, .8, .12, "#c4513a", 0, 2.8, 0)); for (const s of [-1, 1]) W3D.round(41.6 + s * 2.4, -5.4, .12, 3.5); for (let i = 0; i < 4; i++) string([38.8, 4.7, -20 + i * 4.6], [44.4, 4.7, -18.6 + i * 4.6], .3, 12, ["#ff6f91", "#ffc93c", "#4fb3ff", "#5dcf7a", "#fffdf4"], 0);
     twPerson(37.6, -15, H, 1, ["Taste this mango, it's on me.", "The awnings bounce. I pretend not to notice."]); twPerson(45.5, -12.3, -H, 1, ["Fresh flowers for the roof?", "Someone has been running on my awning again."]); loopOf([[41.6, -21.5], [41.6, -7]], 2, ["Which one is the sweetest?", "I only came for one lemon."]); }
   // food trucks and tables
@@ -202,7 +249,23 @@ function twPool(x, z, y) {                             // paddling pool with a f
 function twLoft(x, z, y) { twBox(x, z, 1.7, 1.4, y, y + 1.65); TOWN.birds.push([x - 1.6, y, z - 1.4, 8]); twPlace(x, z, y, Math.PI, M => { M.box(1.6, 1.1, 1.3, "#8fb7ae", 0, .3, 0); M.roof(1.9, .5, 1.7, "#c4513a", 0, 1.4, 0); for (const i of [-.6, .6]) for (const j of [-.45, .45]) M.box(.1, .3, .1, "#8a5a34", i, 0, j); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) M.box(.28, .3, .04, "#2a2d36", -.48 + i * .48, .42 + j * .46, .65); M.box(1.6, .05, .3, "#8a5a34", 0, .36, .75); M.box(1.6, .05, .3, "#8a5a34", 0, .82, .75); }, M => { M.box(1.6, 1.4, 1.3, "#8fb7ae"); M.roof(1.9, .5, 1.7, "#c4513a", 0, 1.4, 0); }); }
 function twMetro(x, z, ry, S, to, col, label) {        // a metro entrance that takes Emma to another place
   W3D.block(x, z, 3, 3.4, ry, 0, 3.9, false); twLedge(x, z, 3.3, 3.9, 4, ry); const [hx, hz] = twAt(x, z, ry, 0, 2.3); HOT.push({ x: hx, z: hz, r: 1.7, label, run: () => { if (carry) return tell("Deliver your bag first"); travel(PLACES[to]); } });
-  twPlace(x, z, 1, ry, M => { const G = "#dfeaf0"; M.box(3, .08, 3.4, "#8d95a3"); for (const s of [-1, 1]) { M.box(.16, 2.72, 3.4, G, s * 1.42, .08, 0); M.box(.2, .5, 3.42, col, s * 1.42, 1.9, 0, { shade: 1 }); } M.box(3, 2.72, .16, G, 0, .08, -1.62); M.box(3.3, .2, 3.9, "#fffdf4", 0, 2.8, 0, { shade: 1 }); M.box(3.36, .1, 3.96, col, 0, 2.86, 0, { shade: 1 }); M.box(2.68, 2.7, .05, "#1a2130", 0, .08, -1.5); for (let i = 0; i < 8; i++) M.floor(2.66 - i * .06, .3, ["#dfe5ec", "#c3ccd6", "#a5b0be", "#8793a4", "#69778a", "#4f5c70", "#384458", "#262f40"][i], 0, .1, 1.45 - i * .36); M.box(2.2, .5, .05, "#ffe2a0", 0, 1.5, -1.45, { glow: ALWAYS }); for (const s of [-1, 0, 1]) M.box(.05, .5, .06, "#1a2130", s * .55, 1.5, -1.43, { shade: 1 }); M.box(1.8, .06, .3, "#fff6d8", 0, 2.72, 0, { glow: ALWAYS }); M.box(2.6, .56, .14, "#14202a", 0, 2.24, 1.66); M.sign(S, 2.5, .5, 0, 2.27, 1.74); for (const s of [-1, 1]) M.box(.07, .07, 1.6, "#ffc93c", s * 1.24, 1.25, .8, { shade: 1 }); M.cyl(.06, .06, 1.2, 6, "#3a4150", 1.3, 3, 1.6); M.blob(.24, .24, .1, col, 1.3, 4.3, 1.6, { rough: 0, glow: NIGHT }); }, M => { M.box(3, 2.9, 3.4, "#dfeaf0"); M.box(3.36, .16, 3.96, col, 0, 2.86, 0); });
+  twPlace(x, z, 1, ry, M => { const G = "#dfeaf0"; M.box(3, .08, 3.4, "#8d95a3"); for (const s of [-1, 1]) { M.box(.16, 2.72, 3.4, G, s * 1.42, .08, 0, { trim: 1 }); M.box(.2, .5, 3.42, col, s * 1.42, 1.9, 0, { shade: 1 }); } M.box(3, 2.72, .16, G, 0, .08, -1.62); M.box(3.3, .2, 3.9, "#fffdf4", 0, 2.8, 0, { shade: 1 }); M.box(3.36, .1, 3.96, col, 0, 2.86, 0, { shade: 1 }); M.box(2.68, 2.7, .05, "#1a2130", 0, .08, -1.5); for (let i = 0; i < 8; i++) M.floor(2.66 - i * .06, .3, ["#dfe5ec", "#c3ccd6", "#a5b0be", "#8793a4", "#69778a", "#4f5c70", "#384458", "#262f40"][i], 0, .1, 1.45 - i * .36); M.box(2.2, .5, .05, "#ffe2a0", 0, 1.5, -1.45, { glow: ALWAYS }); for (const s of [-1, 0, 1]) M.box(.05, .5, .06, "#1a2130", s * .55, 1.5, -1.43, { shade: 1 }); M.box(1.8, .06, .3, "#fff6d8", 0, 2.72, 0, { glow: ALWAYS }); M.box(2.6, .56, .14, "#14202a", 0, 2.24, 1.66); M.sign(S, 2.5, .5, 0, 2.27, 1.74);
+    // The two entrances share the route panel and yellow platform markings.
+    M.floor(2.64, .19, "#ffbd3e", 0, .115, 1.47);
+    for (const s of [-1, 1]) {
+      M.box(.07, .07, 1.6, "#ffc93c", s * 1.24, 1.25, .8, { shade: 1 });
+      for (const t of [.16, 1.5]) M.box(.05, 1.17, .05, "#6a7488", s * 1.24, .09, t);
+      M.box(.2, .91, .18, "#38465c", s * 1.24, .11, 1.56);
+      M.pane(.12, .07, "#8bffd5", s * 1.24, .86, 1.66, { glow: ALWAYS });
+      M.pane(.11, 1.16, "#ffefcb", s * 1.42, .53, 1.715, { glow: NIGHT });
+      const ry = s * Math.PI / 2;
+      M.pane(1.65, 1.05, "#254463", s * 1.51, .61, 0, { ry });
+      M.pane(1.51, .91, "#faf4da", s * 1.52, .68, 0, { ry });
+      M.pane(1.26, .07, col, s * 1.53, 1.16, 0, { ry });
+      M.pane(.07, .62, "#dd6044", s * 1.53, .81, .25, { ry });
+      for (const stop of [-.54, -.15, .25, .54]) M.pane(.11, .13, "#23344e", s * 1.54, 1.13, stop, { ry });
+    }
+    M.cyl(.06, .06, 1.2, 6, "#3a4150", 1.3, 3, 1.6); M.blob(.24, .24, .1, col, 1.3, 4.3, 1.6, { rough: 0, glow: NIGHT }); }, M => { M.box(3, 2.9, 3.4, "#dfeaf0"); M.box(3.36, .16, 3.96, col, 0, 2.86, 0); });
 }
 
 // ---------- Tokyo ----------
@@ -211,7 +274,17 @@ function twArrow(M, x, y, z, s, col, glow) { const [r, g, b] = rgbOf(col); for (
 function twSigns(list) {                               // shop signs that stick out of a wall and work as steps: [x, z, top, width x, width z, colour]
   list.forEach(([x, z, top, w, d, c], i) => { twLedge(x, z, w, d, top); const col = NEONS[c]; W3D.lamp(x, top - .2, z, 3.4, col, .5); twPlace(x, z, top, 0, M => { M.box(w, .62, d, "#1a1528", 0, -.62, 0, { shade: 1 }); M.box(w + .05, .07, d + .05, col, 0, -.09, 0, { glow: ALWAYS }); M.box(w + .05, .05, d + .05, col, 0, -.62, 0, { glow: ALWAYS }); const L = w > d ? 0 : 1; for (const s of [-1, 1]) for (let q = 0; q < 3; q++) { const u = (q - 1) * (L ? d : w) * .3; M.pane((L ? d : w) * .2, .26, NEONS[(c + 2) % 6], L ? s * (w / 2 + .012) : u, -.43, L ? u : s * (d / 2 + .012), { ry: L ? s * Math.PI / 2 : s > 0 ? 0 : Math.PI, glow: BLINK(q / 3 + i * .2) }); } M.halo(0, -.3, 0, 1.4, col, .4); }, M => M.box(w, .62, d, col, 0, -.62, 0, { glow: NIGHT })); });
 }
-function twTorii(x, z, y, ry, s = 1) { for (const e of [-1, 1]) { const [px, pz] = twAt(x, z, ry, e * 1.1 * s, 0); W3D.round(px, pz, .12, 2 * s, y); } const [bx, bz] = [x, z]; twLedge(bx, bz, 3.2 * s, .5, y + 2.62 * s, ry); twPlace(x, z, y, ry, M => { const R = "#d8322f"; for (const e of [-1, 1]) { M.cyl(.15 * s, .11 * s, 2.3 * s, 7, R, e * 1.1 * s, 0, 0, { cap: false }); M.cyl(.18 * s, .18 * s, .25 * s, 7, "#1f1a2a", e * 1.1 * s, 0, 0, { cap: false }); } M.box(2.7 * s, .16 * s, .16 * s, R, 0, 1.7 * s, 0, { shade: 1 }); M.box(3 * s, .2 * s, .26 * s, R, 0, 2.2 * s, 0, { shade: 1 }); M.box(3.4 * s, .14 * s, .36 * s, "#1f1a2a", 0, 2.42 * s, 0, { shade: 1 }); M.halo(0, 1.6 * s, 0, 2 * s, "#ff6a4a", .3); }, M => { for (const e of [-1, 1]) M.box(.24 * s, 2.3 * s, .24 * s, "#d8322f", e * 1.1 * s, 0, 0); M.box(3.2 * s, .3 * s, .3 * s, "#d8322f", 0, 2.2 * s, 0); }); W3D.lamp(x, y + 1.4, z, 4, "#ff8a5a", .6); }
+function twTorii(x, z, y, ry, s = 1) { for (const e of [-1, 1]) { const [px, pz] = twAt(x, z, ry, e * 1.1 * s, 0); W3D.round(px, pz, .12, 2 * s, y); } const [bx, bz] = [x, z]; twLedge(bx, bz, 3.2 * s, .5, y + 2.62 * s, ry); twPlace(x, z, y, ry, M => { const R = "#d8322f"; for (const e of [-1, 1]) { M.cyl(.15 * s, .11 * s, 2.3 * s, 7, R, e * 1.1 * s, 0, 0, { cap: false }); M.cyl(.18 * s, .18 * s, .25 * s, 7, "#1f1a2a", e * 1.1 * s, 0, 0, { cap: false }); } M.box(2.7 * s, .16 * s, .16 * s, R, 0, 1.7 * s, 0, { shade: 1 }); M.box(3 * s, .2 * s, .26 * s, R, 0, 2.2 * s, 0, { shade: 1 }); M.box(3.4 * s, .14 * s, .36 * s, "#1f1a2a", 0, 2.42 * s, 0, { shade: 1 });
+    const brass = "#edb557", ink = "#242337";
+    M.box(.36 * s, .45 * s, .19 * s, brass, 0, 1.81 * s, 0);
+    M.box(.29 * s, .38 * s, .21 * s, ink, 0, 1.85 * s, 0);
+    for (const e of [-1, 1]) {
+      M.cyl(.16 * s, .16 * s, .06 * s, 7, brass, e * 1.1 * s, .25 * s, 0);
+      M.box(.4 * s, .11 * s, .34 * s, ink, e * 1.1 * s, 2.1 * s, 0);
+      M.beam([e * 1.38 * s, 2.5 * s, 0], [e * 1.74 * s, 2.6 * s, 0], .078 * s, ink);
+      M.pane(.135 * s, .135 * s, brass, 0, 1.97 * s, e * .11 * s, { ry: e > 0 ? 0 : Math.PI });
+    }
+    M.halo(0, 1.6 * s, 0, 2 * s, "#ff6a4a", .3); }, M => { for (const e of [-1, 1]) M.box(.24 * s, 2.3 * s, .24 * s, "#d8322f", e * 1.1 * s, 0, 0); M.box(3.2 * s, .3 * s, .3 * s, "#d8322f", 0, 2.2 * s, 0); }); W3D.lamp(x, y + 1.4, z, 4, "#ff8a5a", .6); }
 function twScreen(x, y, z, ry, w, h, nx, ny, wave) {   // a wall screen made of small lights that take turns
   twPlace(x, z, y, ry, M => { M.box(w + .24, h + .24, .16, "#120c24", 0, -.12, .06, { shade: 1 }); const a = w / nx, b = h / ny; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) M.pane(a - .07, b - .07, NEONS[(wave ? j : i + j) % 5], (i + .5) * a - w / 2, j * b + .035, .15, { glow: BLINK(wave ? i / nx * 2 + j * .09 : Math.hypot(i - nx / 2 + .5, j - ny / 2 + .5) * .16) }); M.halo(0, h / 2, .6, Math.max(w, h) * .8, "#8f6bff", .4); }, M => M.box(w, h, .16, "#5a3fa0", 0, 0, .06, { glow: NIGHT }));
 }
@@ -226,7 +299,20 @@ BUILDERS.tokyo2 = () => {
   let y = JROOF(5); twPot(85.8, -1.6, y, 1.1, CHERRY); twWash([85.6, -5.8], [87.4, -5.8], y); twStair(88.4, -5.9, y, 0, 3, 1.2); twPot(89, -1.5, y, .9, ["#4f8f5a", "#6fae6a"]);
   y = JROOF(4); twPlace(91.6, -1.7, y, 0, M => { M.box(1.5, .1, 1, "#a8743f", 0, .32, 0); for (const i of [-.6, .6]) M.box(.1, .32, .8, "#8a5a34", i, 0, 0); M.cyl(.12, .16, .16, 7, "#2f6b4a", .2, .42, 0); M.cyl(.07, .08, .08, 6, "#fff3d6", -.2, .42, .1); for (const s of [-1, 1]) M.box(.6, .1, .6, "#c93a74", 0, 0, s * .95, { shade: 1 }); }); twBox(91.6, -1.7, 1.5, 1, y, y + .42);
   // the ramen yard on the roof: a giant bowl whose steam lifts you
-  y = 7.24; { const X = 98.9, Z = -4.6; twBox(X, Z, 2.5, 2.5, y, y + .95); WINDS.push({ x: X, z: Z, y, r: 1.5, top: 17, up: 9 }); twSteam(X - .4, y + 1.2, Z); twSteam(X + .5, y + 1.2, Z + .3); W3D.lamp(X, y + 1.6, Z, 5, "#ffb06a", .9); twPlace(X, Z, y, 0, M => { M.cyl(.8, .9, .2, 12, "#8a2420"); M.cyl(.9, 1.6, .85, 12, "#d8322f", 0, .15, 0, { cap: false }); M.cyl(1.6, 1.62, .1, 12, "#fff3d6", 0, .95, 0, { cap: false, shade: 1 }); M.cyl(1.5, 1.5, .03, 12, "#e8b05a", 0, .9, 0, { shade: 1 }); for (let i = 0; i < 6; i++) M.beam([-1.1 + i * .2, .95, -.9], [-.7 + i * .22, .97, .5], .05, "#fff0b8"); M.cyl(.36, .36, .06, 10, "#ffffff", .7, .93, -.3, { shade: 1 }); M.cyl(.18, .18, .02, 8, "#ff8fb4", .7, .99, -.3, { shade: 1 }); M.cyl(.3, .3, .06, 9, "#fff6e4", .5, .93, .7, { shade: 1 }); M.cyl(.15, .15, .03, 8, "#ffb52e", .5, .98, .7, { shade: 1 }); M.box(.7, .7, .05, "#2f5a42", -.3, .8, -1.1, { ry: .2 }); for (const s of [0, .22]) M.beam([1.1 + s, 1, 1.4], [.1 + s, 2.6, -1.2], .05, "#6b3f22"); M.halo(0, 1.8, 0, 3, "#ffb06a", .4); }, M => M.cyl(.9, 1.6, 1, 8, "#d8322f")); }
+  y = 7.24; { const X = 98.9, Z = -4.6; twBox(X, Z, 2.5, 2.5, y, y + .95); WINDS.push({ x: X, z: Z, y, r: 1.5, top: 17, up: 9 }); twSteam(X - .4, y + 1.2, Z); twSteam(X + .5, y + 1.2, Z + .3); W3D.lamp(X, y + 1.6, Z, 5, "#ffb06a", .9); twPlace(X, Z, y, 0, M => { M.cyl(.8, .9, .2, 12, "#8a2420"); M.cyl(.9, 1.6, .85, 12, "#d8322f", 0, .15, 0, { cap: false }); M.cyl(1.6, 1.62, .1, 12, "#fff3d6", 0, .95, 0, { cap: false, shade: 1 }); M.cyl(1.5, 1.5, .03, 12, "#e8b05a", 0, .9, 0, { shade: 1 }); for (let i = 0; i < 6; i++) M.beam([-1.1 + i * .2, .95, -.9], [-.7 + i * .22, .97, .5], .05, "#fff0b8"); M.cyl(.36, .36, .06, 10, "#ffffff", .7, .93, -.3, { shade: 1 }); M.cyl(.18, .18, .02, 8, "#ff8fb4", .7, .99, -.3, { shade: 1 }); M.cyl(.3, .3, .06, 9, "#fff6e4", .5, .93, .7, { shade: 1 }); M.cyl(.15, .15, .03, 8, "#ffb52e", .5, .98, .7, { shade: 1 }); M.box(.7, .7, .05, "#2f5a42", -.3, .8, -1.1, { ry: .2 }); for (const s of [0, .22]) M.beam([1.1 + s, 1, 1.4], [.1 + s, 2.6, -1.2], .05, "#6b3f22");
+    // Lacquer stripe, scallions, pork rounds and the gilded ends of the chopsticks.
+    M.cyl(1.416, 1.47, .065, 12, "#ffd279", 0, .76, 0, { cap: false });
+    for (const [u, v] of [[-.84, .54], [-.48, .92]]) {
+      M.cyl(.32, .32, .07, 9, "#c26b45", u, .93, v);
+      M.cyl(.25, .25, .018, 9, "#ffbf93", u, 1, v);
+      M.cyl(.16, .16, .018, 8, "#e38b67", u + .03, 1.02, v);
+    }
+    for (const [u, v] of [[.85, .19], [1, .34], [.12, .3], [-.26, -.4], [.38, -.92], [-1.13, -.1]]) {
+      M.cyl(.094, .094, .09, 6, "#72ae47", u, .925, v);
+      M.floor(.09, .09, "#dcf398", u, 1.02, v, { ry: u });
+    }
+    for (const e of [0, .22]) M.beam([.1 + e, 2.6, -1.2], [.19 + e, 2.456, -.966], .059, "#ffd279");
+    M.halo(0, 1.8, 0, 3, "#ffb06a", .4); }, M => M.cyl(.9, 1.6, 1, 8, "#d8322f")); }
   twTorii(103, -3.8, y, H, .85); for (const [x, z] of [[101.4, -6.3], [102.2, -6.3], [101.8, -5.6]]) { twBox(x, z, .6, .6, y, y + .75); twPlace(x, z, y, 0, M => { M.cyl(.28, .32, .75, 7, "#8a5f36"); M.cyl(.33, .33, .07, 7, "#5a5d66", 0, .22, 0, { cap: false }); M.cyl(.33, .33, .07, 7, "#5a5d66", 0, .5, 0, { cap: false }); }); }
   // a red bridge over the street
   { const X = 97.7, z0 = -.7, z1 = 8.8, at = u => 7.2 + .7 * Math.sin(u * P); for (let i = 0; i < 6; i++) { const a = lerp(z0, z1, i / 6), b = lerp(z0, z1, (i + 1) / 6); twSlope(X, (a + b) / 2, 0, 1.6, b - a, at(i / 6), at((i + 1) / 6)); } twPlace(X, 4.05, 7.2, 0, M => { const L = (z1 - z0) / 6; for (let i = 0; i < 6; i++) { const m = (i + .5) * L - 4.75, a = at(i / 6) - 7.2, b = at((i + 1) / 6) - 7.2; twSlab(M, 1.6, L, a, b, i % 2 ? "#a83a34" : "#c8463a", { z: m, t: .16 }); for (const s of [-1, 1]) { M.beam([s * .78, a + .62, m - L / 2], [s * .78, b + .62, m + L / 2], .05, "#d8322f"); M.box(.1, .7, .1, "#d8322f", s * .78, a, m - L / 2, { shade: 1 }); if (i % 2) M.blob(.12, .14, .12, "#ffb06a", s * .78, a + .4, m, { glow: ALWAYS, rough: 0 }); } } M.halo(0, 0, 0, 3, "#ff7a4a", .25); }, M => M.box(1.6, .2, 9.4, "#c8463a", 0, .3, 0)); twTorii(X, -1.2, 7.24, 0, .8); twTorii(X, 9.3, 7.15, 0, .8); }
@@ -258,13 +344,27 @@ BUILDERS.tokyo2 = () => {
   twSlope(118.4, -16.6, -H, 1.7, 8.8, 1, 6.5, true); twBox(113.2, -16.6, 1.6, 1.7, 0, 6.5); twPlace(118.4, -16.6, 1, -H, M => { for (let i = 0; i < 18; i++) M.box(1.7, 5.5 * (i + 1) / 18, .49, i % 2 ? "#8a849c" : "#7a7690", 0, 0, -4.4 + (i + .5) * .489, { shade: .8 }); M.box(1.7, 5.5, 1.6, "#7a7690", 0, 0, 5.2); for (const s of [-1, 1]) { M.beam([s * .82, .75, -4.4], [s * .82, 6.25, 4.4], .04, "#4fe3ff", { glow: NIGHT }); for (let i = 0; i < 5; i++) M.box(.06, .75, .06, "#c9c4d6", s * .82, 1.1 * i + .1, -4.3 + i * 2.1, { shade: 1 }); } M.halo(0, 1, -5, 2.4, "#4fe3ff", .4); }, M => twSlab(M, 1.7, 8.8, 0, 5.5, "#7a7690", { foot: 0 }));
   RAILS.push({ kind: "rail", pts: [[72, 6.56, -17.6], [167.6, 6.56, -17.6]] }, { kind: "rail", pts: [[167.6, 6.56, -21.6], [72, 6.56, -21.6]] });
   for (const [x, s] of [[67.4, 1], [172.4, -1]]) { for (const e of [-1, 1]) W3D.block(x, -19.6 + e * 2.5, 9.4, .3, 0, 5.2, 9.6, false); W3D.block(x - s * 4.5, -19.6, .4, 5.2, 0, 5.2, 9.6, false); W3D.block(x, -19.6, 9.4, 5.3, 0, 9.1, 9.7, false); W3D.plat(x, -19.6, 9.8, 5.8, 0, 9.8); W3D.plat(x, -19.6, 9.4, 5, 0, 5.9); for (const u of [-3.4, 3.4]) W3D.block(x + u, -19.6, .9, 2.6, 0, -1, 5.2, false);
-    twPlace(x, -19.6, 1, s > 0 ? 0 : P, M => { const W = "#6a5f8f", D = "#4a4266"; for (const u of [-3.4, 3.4]) M.box(.9, 5.4, 2.6, D, u, -1, 0); M.box(9.4, .7, 5.2, D, 0, 4.2, 0); for (const e of [-1, 1]) { M.box(9.4, 3.3, .3, W, 0, 4.9, e * 2.5); for (let i = 0; i < 5; i++) M.pane(1.1, 1.3, "#ffdf9a", -3.6 + i * 1.7, 6, e * 2.67, { ry: e > 0 ? 0 : P, glow: NIGHT }); } M.box(.3, 3.3, 5, W, -4.5, 4.9, 0); M.box(9.8, .5, 5.8, "#3a3358", 0, 8.2, 0); M.box(9.84, .1, 5.84, "#ff4f9a", 0, 8.28, 0, { glow: NIGHT }); M.box(.2, .7, 5.2, D, 4.7, 7.6, 0); M.sign(STATION, 1.1, .56, 4.83, 7.66, 0, { ry: H }); M.halo(4.9, 7, 0, 3.4, "#ffb06a", .4); }, M => { M.box(9.4, 4.2, 5.2, "#6a5f8f", 0, 4.2, 0); M.box(9.8, .5, 5.8, "#3a3358", 0, 8.2, 0); }); }
+    twPlace(x, -19.6, 1, s > 0 ? 0 : P, M => { const W = "#6a5f8f", D = "#4a4266"; for (const u of [-3.4, 3.4]) M.box(.9, 5.4, 2.6, D, u, -1, 0); M.box(9.4, .7, 5.2, D, 0, 4.2, 0); for (const e of [-1, 1]) {
+        M.box(9.4, 3.3, .3, W, 0, 4.9, e * 2.5, { trim: 1 });
+        M.box(9.46, .09, .48, D, 0, 5.89, e * 2.5);
+        M.box(9.46, .18, .48, D, 0, 7.32, e * 2.5);
+        M.box(9.42, .1, .36, "#52c88a", 0, 5.47, e * 2.5);
+        M.floor(9.2, .17, "#ffce51", 0, 4.912, e * 1.43);
+        M.box(8.5, .08, .2, "#fff0be", 0, 8.11, e * 1.6, { glow: ALWAYS });
+        M.pane(.17, 2.45, "#55cc90", 4.72, 5, e * 2.5, { ry: H });
+        for (let i = 0; i < 5; i++) {
+          const u = -3.6 + i * 1.7, ry = e > 0 ? 0 : P;
+          M.pane(1.1, 1.3, "#ffdf9a", u, 6, e * 2.67, { ry, glow: NIGHT });
+          M.pane(.06, 1.3, D, u, 6, e * 2.69, { ry });
+        }
+      }
+      M.box(.3, 3.3, 5, W, -4.5, 4.9, 0); M.box(9.8, .5, 5.8, "#3a3358", 0, 8.2, 0); M.box(9.84, .1, 5.84, "#ff4f9a", 0, 8.28, 0, { glow: NIGHT }); M.box(.2, .7, 5.2, D, 4.7, 7.6, 0); M.sign(STATION, 1.1, .56, 4.83, 7.66, 0, { ry: H }); M.halo(4.9, 7, 0, 3.4, "#ffb06a", .4); }, M => { M.box(9.4, 4.2, 5.2, "#6a5f8f", 0, 4.2, 0); M.box(9.8, .5, 5.8, "#3a3358", 0, 8.2, 0); }); }
 
   twTower(147, -11);
 
   // ---------- the garden: pond, bridge, bamboo, tea house ----------
   { const X = 116, Z = 33.4, rx = 4, rz = 2.7; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; TOWN.koi.length < 7 && TOWN.koi.push({ x: X, z: Z, r: .45 + (i % 4) * .14, p: i * 1.7, w: i % 2 ? .35 : -.28 }); if (Math.abs(Math.sin(a)) > .25) W3D.round(X + Math.cos(a) * rx, Z + Math.sin(a) * rz, .4, .45, .9); }
-    twPlace(X, Z, 1, 0, M => { const n = 16, f = M.n, [r, g, b] = rgbOf("#1f4a6a"); M.room(n + 1, n * 3); M.v(0, .2, 0, 58, 128, 150); for (let i = 0; i < n; i++) { const a = i / n * TAU; M.v(Math.cos(a) * rx, .2, Math.sin(a) * rz, r, g, b); } for (let i = 0; i < n; i++) M.t(f, f + 1 + (i + 1) % n, f + 1 + i); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, q = hash2(i, 9); M.cyl(.38 + q * .16, .26 + q * .1, .3 + q * .16, 6, i % 3 ? "#7a768a" : "#9a96a8", Math.cos(a) * (rx + .1), -.06, Math.sin(a) * (rz + .1)); } for (const [u, v] of [[-2.4, .9], [-1.9, 1.3], [2.5, -1], [2, -1.5]]) { M.cyl(.3, .3, .02, 8, "#4f8f5a", u, .22, v, { shade: 1 }); M.cyl(.06, .12, .1, 5, "#ffb3d0", u + .05, .24, v, { shade: 1 }); } M.halo(0, .3, 0, 3, "#7fb0ff", .25, true); }, M => M.cyl(3.4, 3.4, .1, 10, "#1f4a6a", 0, 0, 0));
+    twPlace(X, Z, 1, 0, M => { const n = 16, f = M.n, [r, g, b] = rgbOf("#1f4a6a"); M.room(n + 1, n * 3); M.v(0, .2, 0, 58, 128, 150, 4); for (let i = 0; i < n; i++) { const a = i / n * TAU; M.v(Math.cos(a) * rx, .2, Math.sin(a) * rz, r, g, b, 4); } for (let i = 0; i < n; i++) M.t(f, f + 1 + (i + 1) % n, f + 1 + i); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, q = hash2(i, 9); M.cyl(.38 + q * .16, .26 + q * .1, .3 + q * .16, 6, i % 3 ? "#7a768a" : "#9a96a8", Math.cos(a) * (rx + .1), -.06, Math.sin(a) * (rz + .1)); } for (const [u, v] of [[-2.4, .9], [-1.9, 1.3], [2.5, -1], [2, -1.5]]) { M.cyl(.3, .3, .02, 8, "#4f8f5a", u, .22, v, { shade: 1 }); M.cyl(.06, .12, .1, 5, "#ffb3d0", u + .05, .24, v, { shade: 1 }); } M.halo(0, .3, 0, 3, "#7fb0ff", .25, true); }, M => M.cyl(3.4, 3.4, .1, 10, "#1f4a6a", 0, 0, 0));
     const at = u => 1.05 + 1.15 * Math.sin(u * P); for (let i = 0; i < 8; i++) { const a = -2.9 + i * .725; twSlope(X + .4, Z + (a + a + .725) / 2 - .03, 0, 1.3, .73, at(i / 8), at((i + 1) / 8)); } twPlace(X + .4, Z, 0, 0, M => { for (let i = 0; i < 8; i++) { const m = -2.9 + (i + .5) * .725, a = at(i / 8), b = at((i + 1) / 8); twSlab(M, 1.3, .73, a, b, i % 2 ? "#a83a34" : "#c8463a", { z: m, t: .12 }); for (const s of [-1, 1]) { M.beam([s * .62, a + .5, m - .36], [s * .62, b + .5, m + .36], .045, "#d8322f"); if (i % 2) M.box(.09, .6, .09, "#d8322f", s * .62, a, m - .36, { shade: 1 }); } } }, M => M.box(1.3, .3, 5.8, "#c8463a", 0, 1.6, 0)); }
   for (const [x, z] of [[118.2, 27.4], [113.6, 30.4], [121.4, 31.6], [106, 29.6], [109.6, 33.2]]) twLantern(x, z); for (const [x, z, s] of [[122.4, 27.4, 1.7], [110.6, 27, 1.9], [122.6, 35.4, 1.8], [111.4, 37, 1.6], [128.6, 29, 1.7], [104, 27, 1.5]]) { W3D.round(x, z, .22, 2); twPlace(x, z, groundH(x, z), x, M => { twTree(M, 0, 0, 0, s, CHERRY); for (let i = 0; i < 9; i++) M.floor(.13, .1, "#ffc4dc", Math.cos(i * 2.4) * (.5 + i * .16), .05, Math.sin(i * 2.4) * (.5 + i * .16), { ry: i }); }, M => twBush(M, .7 * s, 1.5 * s, CHERRY[0], 0, .8 * s, 0, 5)); }
   { const X = 107.8, Z = 35.4; twBox(X, Z, 4.2, 3.2, 0, 1.35); W3D.block(X, Z - 1.35, 4, .2, 0, 1, 3.6, false); W3D.block(X - 1.9, Z, .2, 2.8, 0, 1, 3.6, false); for (const s of [-1, 1]) W3D.round(X + 1.85, Z + s * 1.3, .1, 2.6); twLedge(X, Z, 5, 4, 4.1); twLedge(X, Z, 3, 1.6, 4.8); W3D.lamp(X, 2.6, Z, 4.5, "#ffc88a", 1); twPlace(X, Z, 1, 0, M => { const W = "#6b4a34"; M.box(4.2, .35, 3.2, W); M.box(4, .04, 3, "#c9b87a", 0, .34, 0, { shade: 1 }); M.box(4, 2.2, .12, "#f0e4cc", 0, .35, -1.4, { glow: 0 }); M.box(.12, 2.2, 2.9, "#f0e4cc", -1.95, .35, 0); for (let i = 0; i < 4; i++) M.pane(.8, 1.4, "#ffe9b8", -1.5 + i, .7, -1.33, { glow: NIGHT }); for (const s of [-1, 1]) M.box(.14, 2.3, .14, W, 1.9, .35, s * 1.4); M.roof(5.2, 1.3, 4.3, "#2f3f4a", 0, 2.6, 0, { ridge: .6, under: "#6b4a34" }); M.box(1.2, .1, .8, W, 0, .62, 0); M.box(.8, .26, .5, W, 0, .36, 0); M.cyl(.12, .15, .16, 7, "#2f6b4a", .2, .72, 0); for (const s of [-1, 1]) M.box(.55, .08, .55, "#c93a74", s * .95, .38, 0, { shade: 1 }); M.halo(0, 1.8, 0, 2.4, "#ffc88a", .4); }, M => { M.box(4.2, 2.6, 3.2, "#f0e4cc"); M.roof(5.2, 1.3, 4.3, "#2f3f4a", 0, 2.6, 0, { ridge: .6 }); }); twPerson(X + .6, Z + .9, 0, 1.35, ["Tea? It's the quiet kind.", "ゆっくり。 Take your time."]); }
@@ -321,7 +421,45 @@ ON.setup.push(() => {
   B.koi = twCrowd(7, b => { b.blob(.07, .05, .2, "#ffffff", 0, 0, 0, { rough: .02, glow: 90 }); b.blob(.055, .04, .07, "#ff6a3a", 0, .025, .08, { rough: 0, glow: 90 }); b.blob(.05, .035, .06, "#ff6a3a", 0, .025, -.09, { rough: 0, glow: 90 }); b.box(.12, .012, .09, "#ffb08a", 0, 0, -.22, { shade: 1 }); });
   B.shaker = twCrowd(5, b => b.model(model("vending_machine"), 0, 0, 0), true);
   B.drone = twCrowd(3, b => { b.box(.34, .12, .34, "#e4e8ee", 0, 0, 0); for (const i of [-1, 1]) for (const j of [-1, 1]) { b.beam([0, .06, 0], [i * .34, .1, j * .34], .02, "#5a6278"); b.cyl(.2, .2, .012, 8, "#b9c4d6", i * .34, .13, j * .34, { shade: 1 }); } b.blob(.05, .05, .05, "#ff4f6a", 0, -.02, .18, { glow: BLINK(0), rough: 0 }); b.blob(.05, .05, .05, "#5dff9f", 0, -.02, -.18, { glow: BLINK(.5), rough: 0 }); });
-  B.train = twCrowd(4, b => { b.box(7, 2.1, 2, "#dfe6ee", 0, .3, 0); b.box(7.02, .3, 2.03, "#3fae6a", 0, .75, 0); b.box(6.8, .3, 1.7, "#a9b2c0", 0, 2.4, 0); b.box(6, .3, 1.5, "#2a2d36", 0, 0, 0); for (const s of [-1, 1]) for (let j = 0; j < 6; j++) b.pane(.82, .75, "#ffe9b0", -2.75 + j * 1.1, 1.25, s * 1.02, { ry: s > 0 ? 0 : Math.PI, glow: NIGHT }); b.pane(1.5, .8, "#fff6d8", 3.52, 1.2, 0, { ry: Math.PI / 2, glow: ALWAYS }); }, true);
+  B.train = twCrowd(4, b => {
+    const frame = "#25334a", glass = "#50809c", green = "#3fae6a";
+    b.box(7, 2.1, 2, "#dfe6ee", 0, .3, 0);
+    b.box(7.02, .3, 2.03, green, 0, .75, 0);
+    b.box(6.96, .3, 1.94, "#a9b2c0", 0, 2.4, 0, { tx: .97, tz: .86 });
+    b.box(6, .3, 1.5, "#2a2d36", 0, 0, 0);
+    b.box(7.29, .17, .42, frame, 0, .12, 0);
+    // Flush ventilation grilles leave the roof clear for riding.
+    for (const x of [-1.9, 1.9]) {
+      b.floor(1.24, 1.06, "#596678", x, 2.707, 0);
+      for (let i = -2; i <= 2; i++) b.floor(.1, .94, "#8696a7", x + i * .23, 2.717, 0);
+      b.box(1.1, .3, 1.87, "#343747", x, 0, 0);
+    }
+    // Each car shares this geometry. Use flat panels for seals, highlights and door seams.
+    for (const side of [-1, 1]) {
+      const pane = (w, h, color, x, y, depth, glow = 0) => b.pane(w, h, color, x, y, side * depth, { ry: side > 0 ? 0 : Math.PI, glow });
+      pane(6.94, .06, green, 0, 2.24, 1.01);
+      pane(6.94, .08, "#697987", 0, .31, 1.01);
+      for (const x of [-2.78, -.56, .56, 2.78]) {
+        pane(.97, .91, frame, x, 1.16, 1.014);
+        pane(.83, .76, "#ffe5a8", x, 1.24, 1.024, NIGHT);
+        pane(.83, .12, "#fff4d2", x, 1.88, 1.034, NIGHT);
+      }
+      for (const x of [-1.67, 1.67]) {
+        pane(1.06, 1.8, frame, x, .39, 1.024);
+        pane(.94, 1.69, "#b2c4cd", x, .44, 1.034);
+        pane(.94, .3, green, x, .75, 1.044);
+        for (const e of [-1, 1]) pane(.3, .76, glass, x + e * .23, 1.24, 1.044, NIGHT);
+        pane(.035, 1.69, frame, x, .44, 1.054);
+      }
+      const end = (w, h, color, z, y, depth, glow = 0) => b.pane(w, h, color, side * depth, y, z, { ry: side * Math.PI / 2, glow });
+      end(1.87, 1.19, frame, 0, 1.1, 3.515);
+      for (const e of [-1, 1]) {
+        end(.8, .73, glass, e * .45, 1.2, 3.525, NIGHT);
+        end(.26, .15, side > 0 ? "#fff6d8" : "#ed5149", e * .7, .76, 3.525, ALWAYS);
+      }
+      end(.69, .1, "#ffc84d", 0, 2.06, 3.525, ALWAYS);
+    }
+  }, true);
   TOWN.flock = TOWN.birds.flatMap(([x, y, z, n], f) => Array.from({ length: n }, (_, i) => { const a = i * 2.4 + f, r = .35 + (i % 3) * .5; return { f, x: x + Math.cos(a) * r, y, z: z + Math.sin(a) * r, a: a * 3, t: -1, dir: a, R: 6 + (i % 4) * 1.6, T: 6 + (i % 3) * .8 }; }));
   // one thing each, only there when Emma is near
   mover(() => once("balloon", b => { const C = ["#ff6f61", "#ffd23f", "#fffdf4", "#3a7bd5"], n = 12, R = [[.55, 2.9], [1.6, 3.9], [2.35, 5.2], [2.5, 6.3], [2, 7.5], [1.05, 8.3], [.05, 8.6]]; b.room(n * 28, n * 40); for (let i = 0; i < n; i++) { const p = i / n * TAU, q = (i + 1) / n * TAU, [r, g, c] = rgbOf(C[i % 4]), f = b.n; for (const [d, h] of R) { b.v(Math.cos(p) * d, h, Math.sin(p) * d, r, g, c, 60); b.v(Math.cos(q) * d, h, Math.sin(q) * d, r, g, c, 60); } for (let k = 0; k < R.length - 1; k++) { const a = f + k * 2; b.t(a, a + 2, a + 1); b.t(a + 1, a + 2, a + 3); } } const W = "#a8743f"; b.box(1.6, .1, 1.6, "#8a5a34", 0, -.1, 0); for (const s of [-1, 1]) { b.box(1.7, .5, .1, W, 0, 0, s * .82); b.box(.1, .5, 1.7, W, s * .82, 0, 0); b.box(1.8, .08, .16, "#7a4a2a", 0, .5, s * .82, { shade: 1 }); b.box(.16, .08, 1.8, "#7a4a2a", s * .82, .5, 0, { shade: 1 }); for (const e of [-1, 1]) b.beam([s * .78, .5, e * .78], [s * .42, 2.95, e * .42], .025, "#5a4636"); } b.cyl(.2, .16, .3, 7, "#8d95a3", 0, 2.4, 0); b.cyl(.13, .01, .5, 5, "#ffb52e", 0, 2.7, 0, { glow: ALWAYS }); b.beam([0, -.1, 0], [0, -28, 0], .025, "#5a4636"); }), BALLOON.x, BALLOON.z, 80, (m, dt, t) => m.position.set(BALLOON.x, BALLOON.y, BALLOON.z));

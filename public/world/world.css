@@ -71,16 +71,43 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 0; f
 
 #zone { display: none; }
 @media (pointer: coarse) {
-  /* the right thumb's arc: every button knows its place from the middle of Jump (--x across, --y up) */
-  .pad { --u: 1px; --j: 84px; width: 0; height: 0; right: calc(var(--r) + var(--j) / 2); bottom: calc(var(--b) + var(--j) / 2); display: block; } .pad kbd, #help .keys { display: none !important; } #help .touch { display: inline; }
-  .pad .key, .pad .key.quiet, #do, #ride { position: absolute; display: grid; grid-auto-flow: row; align-content: center; justify-items: center; gap: 1px; left: calc(var(--x, 0) * var(--u)); bottom: calc(var(--y, 0) * var(--u)); width: 62px; height: 62px; min-width: 0; min-height: 0; margin: 0 0 -31px -31px; padding: 0; border-radius: 50%; font-size: 14px; letter-spacing: -.01em; line-height: 1.05; white-space: nowrap; }
-  .pad .key > svg { display: block; width: 25px; height: 25px; fill: currentColor; } .pad #jump { display: grid; width: var(--j); height: var(--j); margin: 0 0 calc(var(--j) / -2) calc(var(--j) / -2); font-size: 14px; } .pad #jump > svg { width: 34px; height: 34px; }
-  .pad .key > .fuel { position: absolute; inset: -5px; width: 72px; height: 72px; order: 0; pointer-events: none; } .fuel circle { stroke-width: 5; stroke: rgba(255,253,244,.55); }
-  #doShort { display: block; } #doText { display: none; } #do.hot #doText { display: block; position: absolute; right: -10px; bottom: calc(100% + 9px); max-width: 220px; padding: 7px 12px; border-radius: 12px; background: var(--yuzu); font-size: 14px; } .pad.tall #do.hot #doText { bottom: calc(100% + 44px); }
-  #zone { display: block; position: fixed; left: 0; top: 30%; bottom: 0; width: 46%; touch-action: none; }
-  #stick { display: block; position: fixed; left: calc(var(--l) + 6px); bottom: calc(var(--b) + 6px); width: 128px; height: 128px; border-radius: 50%; background: rgba(255,253,244,.42); pointer-events: none; } #stick.on { background: rgba(255,253,244,.6); } #stick i { position: absolute; left: 34px; top: 34px; width: 60px; height: 60px; border-radius: 50%; background: var(--paper); box-shadow: 0 4px 0 var(--edge); display: grid; place-items: center; } #stick svg { width: 30px; height: 30px; fill: var(--ink); }
-  #stick::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 4px solid rgba(255,253,244,.75); transition: border-color .12s, transform .12s; } #stick.run::before { border-color: var(--yuzu); transform: scale(1.07); } #stick.run i { background: var(--yuzu); box-shadow: 0 4px 0 var(--yuzu-edge); }
-  .pad .key.lit { background: var(--yuzu); box-shadow: 0 4px 0 var(--yuzu-edge); } #pad-dash { width: 70px; height: 70px; margin: 0 0 -35px -35px; } #pad-dash > svg:first-child { width: 31px; height: 31px; } #pad-dash > .fuel { width: 80px; height: 80px; }
+  /* Slots are measured from Jump. Swapping hands mirrors every slot together. */
+  .pad { --u: 1px; --j: 84px; --key: 62px; --dash: 70px; --side: 1; width: 0; height: 0; right: calc(var(--r) + var(--j) / 2); bottom: calc(var(--b) + var(--j) / 2); display: block; }
+  .pad kbd, #help .keys { display: none !important; } #help .touch { display: inline; }
+  #pad-dash, #pad-drift { --x: -92; --y: -4; }
+  #do, #pad-low, #pad-off { --x: 2; --y: 92; }
+  #ride { --x: -69; --y: 69; }
+  #pad-fly { --x: -142; --y: 62; }
+  .pad .key, .pad .key.quiet, #do, #ride {
+    position: absolute; display: grid; grid-auto-flow: row; align-content: center; justify-items: center; gap: 1px;
+    left: calc(var(--x, 0) * var(--u) * var(--side)); bottom: calc(var(--y, 0) * var(--u));
+    width: var(--key); height: var(--key); min-width: 0; min-height: 0; margin: 0 0 calc(var(--key) / -2) calc(var(--key) / -2);
+    padding: 0; border-radius: 50%; font-size: 14px; letter-spacing: -.01em; line-height: 1.05; white-space: nowrap;
+  }
+  .pad .key > :not(#doText) { pointer-events: none; }
+  .pad .key > svg { display: block; width: 25px; height: 25px; fill: currentColor; }
+  .pad #jump { --key: var(--j); display: grid; font-size: 15px; }
+  .pad #jump > svg { width: 34px; height: 34px; }
+  #pad-dash { --key: var(--dash); }
+  #pad-dash > svg:first-child { width: 31px; height: 31px; }
+  .pad .key > .fuel { position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); order: 0; }
+  .fuel circle { stroke-width: 5; stroke: rgba(255,253,244,.55); }
+  .pad .key.lit { background: var(--yuzu); box-shadow: 0 4px 0 var(--yuzu-edge); }
+  .pad .key.down { box-shadow: 0 1px 0 var(--edge), inset 0 0 0 3px var(--ink); }
+  #doShort { display: block; } #doText, .pad #do.brief #doText { display: none; }
+  #do.hot #doText { display: block; position: absolute; right: -10px; bottom: calc(100% + 10px); width: max-content; max-width: min(220px, 72vw); white-space: normal; padding: 7px 12px; border-radius: 12px; background: var(--yuzu); font-size: 14px; line-height: 1.2; }
+  #zone { display: block; position: fixed; left: 0; top: 20%; bottom: 0; width: 50%; touch-action: none; }
+  #stick { --ring: 128px; --nub: 60px; display: grid; place-items: center; position: fixed; left: calc(var(--l) + 6px); bottom: calc(var(--b) + 6px); width: var(--ring); height: var(--ring); border-radius: 50%; background: rgba(20,53,63,.24); pointer-events: none; }
+  #stick.on { background: rgba(20,53,63,.38); }
+  #stick i { width: var(--nub); height: var(--nub); border-radius: 50%; background: var(--paper); box-shadow: 0 4px 0 var(--edge); display: grid; place-items: center; }
+  #stick svg { width: 30px; height: 30px; fill: var(--ink); }
+  #stick::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 4px solid rgba(255,253,244,.85); box-shadow: 0 1px 3px #14353f40; transition: border-color .12s, transform .12s; }
+  #stick::after { content: ""; position: absolute; z-index: -1; width: 5px; height: 5px; border-radius: 50%; color: var(--paper); box-shadow: 0 calc(var(--ring) * .4), 0 calc(var(--ring) * -.4), calc(var(--ring) * .4) 0, calc(var(--ring) * -.4) 0; }
+  #stick.run::before { border-color: var(--yuzu); transform: scale(1.07); } #stick.run i { background: var(--yuzu); box-shadow: 0 4px 0 var(--yuzu-edge); }
+  .lefty .pad { --side: -1; right: auto; left: calc(var(--l) + var(--j) / 2); }
+  .lefty #do.hot #doText { right: auto; left: -10px; }
+  .lefty #zone { left: auto; right: 0; }
+  .lefty #stick { left: auto; right: calc(var(--r) + 6px); }
   #pad-fly.shut { color: #55707a; background: #dfe8e3; } #pad-fly.shut::after { content: "\2605 " attr(data-need); position: absolute; right: -8px; top: -5px; padding: 3px 7px; border-radius: 9px; background: var(--yuzu); color: var(--ink); font-size: 14px; line-height: 1; }
   #say2 { bottom: calc(var(--b) + 190px); }
 }
@@ -89,17 +116,26 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 0; f
   .quest { left: var(--l); right: var(--r); bottom: auto; top: calc(var(--t) + 56px); transform: none; } #guide { flex: 1; min-width: 0; font-size: 15px; } #guideText { flex: 1; } .place { top: calc(var(--t) + 116px); } #more { font-size: 18px; min-height: 44px; } .body { font-size: 15px; }
   #help { left: 50%; top: 52%; transform: translate(-50%, 0); text-align: center; } #map, #goals { padding: 14px; } .pin { padding: 6px 9px; font-size: 14px; } #photo { width: 210px; bottom: calc(var(--b) + 180px); } #photo figcaption { flex-wrap: wrap; }
   #dance { left: 50%; right: auto; transform: translateX(-50%); top: 48%; }
-  #stick { left: var(--l); width: 112px; height: 112px; } #stick i { left: 27px; top: 27px; width: 58px; height: 58px; }
+  #stick { --ring: 112px; --nub: 58px; }
 }
 /* tablets: the card sits under the top row */
 @media (min-width: 701px) and (max-width: 1000px) and (min-height: 501px) { .place { top: calc(var(--t) + 60px); } }
-@media (max-width: 360px) and (orientation: portrait) { #full { display: none; } .top .key { padding-inline: 9px; } #say2 { bottom: calc(var(--b) + 134px); } .pad { --u: .84px; --j: 76px; } .pad .key, .pad .key.quiet, #do, #ride { width: 56px; height: 56px; margin: 0 0 -28px -28px; } #stick { width: 96px; height: 96px; } #stick i { left: 23px; top: 23px; width: 50px; height: 50px; } }
+@media (max-width: 360px) and (orientation: portrait) { #full { display: none; } .top .key { padding-inline: 9px; } #say2 { bottom: calc(var(--b) + 134px); } }
+/* On narrow phones put Fly above Ride, clear of the steering thumb. */
+@media (pointer: coarse) and (max-width: 466px) {
+  #pad-fly { --x: -69; --y: 144; }
+  .pad:has(#pad-fly:not([hidden])) #do.hot #doText { bottom: calc(100% + 64px); }
+}
+@media (pointer: coarse) and (max-width: 360px) {
+  .pad { --u: .9px; --j: 72px; --key: 56px; --dash: 62px; }
+  #stick { --ring: 96px; --nub: 50px; }
+}
 /* a phone held sideways: one slim row on top, the guide between the thumbs */
 @media (max-height: 500px) and (min-width: 560px) {
   :root { --t: max(8px, env(safe-area-inset-top, 0px)); --b: max(10px, env(safe-area-inset-bottom, 0px)); } .top { gap: 7px; } .top .key { min-height: 40px; padding: 6px 12px; font-size: 14px; } .top .icon { width: 40px; padding: 0; } .long { display: none; } .short { display: inline; }
   #more { min-height: 40px; padding: 5px 13px; font-size: 16px; } .place { width: 290px; max-height: calc(100dvh - 70px); overflow: auto; z-index: 2; } .place.folded { width: auto; max-width: 240px; } .body { font-size: 14px; } .body p { margin-bottom: 9px; }
   #guide { min-height: 40px; font-size: 14px; padding: 4px 13px 4px 8px; max-width: 42vw; line-height: 1.2; } #way svg { width: 24px; height: 24px; } #fruit { padding: 0 11px 0 8px; font-size: 14px; } #say2 { bottom: var(--b); max-width: 46vw; font-size: 14px; } #toast { font-size: 24px; top: 18%; } #help { left: 50%; top: calc(var(--t) + 52px); transform: translateX(-50%); max-width: none; width: max-content; font-size: 14px; }
-  #stick { width: 116px; height: 116px; } #stick i { left: 30px; top: 30px; width: 56px; height: 56px; } #do { min-height: 48px; }
+  #stick { --ring: 116px; --nub: 56px; } #do { min-height: 48px; }
   .pad { --j: 78px; --u: .97px; } .quest { left: calc(var(--l) + 128px); right: calc(var(--r) + 172px); transform: none; justify-content: center; } #guide { max-width: none; min-width: 0; } #say2 { left: calc(50% - 22px); max-width: min(440px, calc(100vw - 430px)); }
   #map { width: min(900px, calc(100vw - 20px)); max-height: calc(100dvh - 12px); padding: 10px 12px; } #map[open] { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; gap: 0 16px; } #map .chart { grid-row: 1 / 5; align-self: start; position: sticky; top: 0; } #mapInfo { grid-column: 2; margin: 0 0 12px; gap: 7px; font-size: 14px; line-height: 1.3; } #map #mapInfo p { width: 100%; font-size: 14px; } #mapInfo h3 { font-size: 18px; } #map .maphead { margin-bottom: 8px; } #map .maphead { grid-column: 2; } #map p { grid-column: 2; margin: 0 0 10px; font-size: 14px; line-height: 1.35; } #map .links { grid-column: 2; gap: 9px 7px; align-content: start; } #map .links .key { min-height: 44px; padding: 5px 11px; font-size: 14px; } .pin { min-height: 40px; padding: 4px 10px; font-size: 14px; }
   #dance { top: 8px; width: 250px; gap: 6px; } #combo { font-size: 15px; } #danceStop { position: fixed; left: var(--l); top: var(--t); } #photo { width: 200px; bottom: auto; top: 58px; }
@@ -107,6 +143,16 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 0; f
 @media (max-height: 500px) and (max-width: 700px) { .place { top: calc(var(--t) + 48px); max-height: calc(100dvh - 200px); } }
 @media (pointer: fine) and (min-width: 701px) { #photo { right: calc(var(--r) + 150px); bottom: var(--b); } }
 @media (min-width: 701px) and (orientation: portrait) { #dance { left: 50%; right: auto; transform: translateX(-50%); top: 46%; } }
-/* left-handed: the stick is on the right, the buttons on the left (move.js) */
+/* Mirror the gap between the controls for left-handed play. */
 @media (pointer: coarse) and (max-height: 500px) and (min-width: 560px) { .lefty .quest { left: calc(var(--l) + 172px); right: calc(var(--r) + 128px); } .lefty #say2 { left: calc(50% + 22px); } }
 @media (prefers-reduced-motion: reduce) { *, #flash.on { transition: none !important; animation: none !important; } }
+
+/* A one-line hint shares the guide's space on phones instead of covering Fly. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #say2 { bottom: auto; top: calc(var(--t) + 56px); max-width: calc(100vw - var(--l) - var(--r)); }
+  .talk .place { visibility: hidden; }
+  .top .icon { width: 44px; }
+}
+@media (pointer: coarse) and (max-width: 360px) {
+  .top > a { display: none; }
+}

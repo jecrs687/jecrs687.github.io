@@ -1,0 +1,424 @@
+// Shared surface textures. Built once, before the first chunks enter the scene.
+"use strict";
+const islandSurfaces = (() => {
+  // Four 2.4 m square samples. The wrapped margin keeps the first four
+  // mip levels independent. R = reflectance, GB = slopes, A = roughness.
+  const side = LOW ? 128 : 256, margin = side / 32, period = side - margin * 2;
+  const trim = new THREE.DataTexture(makeSheet(), side * 2, side * 2, THREE.RGBAFormat);
+  trim.generateMipmaps = true;
+  trim.minFilter = THREE.LinearMipmapLinearFilter;
+  trim.magFilter = THREE.LinearFilter;
+  trim.needsUpdate = true;
+  U.uTrim = { value: trim };
+
+  function makeSheet() {
+    const pixels = new Uint8ClampedArray(side * side * 16);
+    const heights = new Float32Array(period * period * 4);
+    const offset = (x, y, band) => 4 * ((band & 1) * side + x + margin + (y + margin + (band >> 1) * side) * 2 * side);
+    const paint = (x, y, band, tone, height, rough) => {
+      const at = offset(x, y, band);
+      pixels[at] = tone * 170;
+      pixels[at + 3] = rough * 255;
+      heights[(band * period + y) * period + x] = height;
+    };
+    // Smooth noise on a torus. Different scales share the same wrap point.
+    const field = (u, v, w, h) => {
+      const x = u * w, y = v * h, i = Math.floor(x), j = Math.floor(y);
+      const a = smooth(0, 1, x - i), b = smooth(0, 1, y - j), p = (i + 1) % w, q = (j + 1) % h;
+      return lerp(lerp(hash2(i, j), hash2(p, j), a), lerp(hash2(i, q), hash2(p, q), a), b) - .5;
+    };
+    for (let y = 0; y < period; y++) for (let x = 0; x < period; x++) {
+      const u = (x + .5) / period, v = (y + .5) / period, grit = hash2(x, y) - .5;
+      const cloud = field(u, v, 6, 6), fleck = field(u, v, 44, 44);
+      const dust = .17 * cloud + .2 * fleck + .14 * grit;
+      const pits = smooth(.25, .6, fleck + .45 * grit);
+      // Staggered masonry with chipped edges and recessed mortar.
+      const row = Math.floor(v * 10), brick = (u * 5 + (row % 2) * .5) % 5;
+      const edge = Math.min((.5 - Math.abs(brick % 1 - .5)) * 48, (.5 - Math.abs(v * 10 % 1 - .5)) * 24);
+      const rim = smooth(.25, 1.85, edge + .46 * fleck - pits);
+      const tone = hash2(Math.floor(brick), row) - .5;
+      paint(x, y, 0, .56 + rim * (.49 + .23 * tone) + dust - .16 * pits,
+        rim * (.67 + .12 * tone) + dust - .17 * pits, .89 - .15 * rim + .17 * grit);
+      // Long fibres bend around the knots. Each board ends at a different joint.
+      const plank = Math.floor(v * 12), seed = hash2(13, plank);
+      const a = v * 12 % 1, b = (u + seed) % 1;
+      const dx = b - .5, dy = a - .25 - hash2(7, plank) * .5;
+      const knot = Math.max(0, 1 - dx * dx * 105 - dy * dy * 6);
+      const path = a + .06 * field(u, v, 5, 58) + .03 * Math.sin(TAU * (u + seed)) + dy * knot * knot * .55;
+      const fibres = Math.sin(58 * path + 2 * Math.sin(path * 11)) * .08 + Math.sin(99 * path) * .045;
+      const seam = smooth(.06, .95, Math.min(a * 20, (1 - a) * 20, b * 240, (1 - b) * 240));
+      const cut = fibres - .25 * knot ** 4 + .065 * grit;
+      paint(x, y, 1, .61 + seam * .41 + cut + .21 * (seed - .5) + .08 * cloud,
+        seam * .53 + cut * .63, .53 + cut * .52 + .19 * (1 - seam));
+      // Porous render with coarse aggregate, pitting and rain streaks.
+      const run = field(u, v, 63, 3), plaster = dust + .14 * run - .26 * pits;
+      paint(x, y, 2, 1.02 + plaster, plaster * .85, .84 + .17 * grit);
+      // Overlapping roof tiles with rolled edges and dark, uneven lower lips.
+      const roll = u * 12 % 1, lip = v * 8 % 1;
+      const curve = .5 + .5 * Math.cos(roll * TAU);
+      const tile = hash2(Math.floor(u * 12), Math.floor(v * 8)) - .5;
+      const shade = smooth(.018, .13, lip + fleck * .025);
+      paint(x, y, 3, .66 + .34 * shade + .19 * (curve - .25) + .23 * tile + dust * .7,
+        1.15 * curve + .76 * (1 - lip) + dust * .7, .63 + dust - .12 * curve);
+    }
+    // Central differences here save two filtered samples per shaded pixel.
+    for (let band = 0; band < 4; band++) {
+      const height = (x, y) => heights[(band * period + (y + period) % period) * period + (x + period) % period];
+      for (let y = -margin; y < period + margin; y++) for (let x = -margin; x < period + margin; x++) {
+        const at = offset(x, y, band);
+        const src = offset((x + period) % period, (y + period) % period, band);
+        pixels[at] = pixels[src];
+        pixels[at + 1] = 128 + (height(x - 1, y) - height(x + 1, y)) * 110;
+        pixels[at + 2] = 128 + (height(x, y - 1) - height(x, y + 1)) * 110;
+        pixels[at + 3] = pixels[src + 3];
+      }
+    }
+    return new Uint8Array(pixels.buffer);
+  }
+
+  // Sweep each roof's footprint along the local sunlight vector. Store static
+  // street shadows separately from the contact map so midday and night can fade.
+  U.uStreetShade = { value: null };
+  U.uShadowReach = { value: 0 };
+  function bake(w, h) {
+    const sheet = canvasTex(w, h, g => {
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, w, h);
+      g.scale(w / BOUND.w, h / BOUND.d);
+      g.translate(-BOUND.x0, -BOUND.z0);
+      g.fillStyle = "#000";
+      for (const [x, z, angle, , width, depth, height] of SKYLINE) {
+        const [sx, sy, sz] = PLACES[x > 65 ? 2 : 1].env.sun;
+        const dx = -height * sx / sy, dz = -height * sz / sy;
+        const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => {
+          const [a, b] = turn(u * width / 2, v * depth / 2, angle);
+          return [x + a, z + b];
+        });
+        for (let i = 0; i < 4; i++) {
+          const [a, b] = corners[i], [c, d] = corners[(i + 1) % 4];
+          g.beginPath();
+          g.moveTo(a, b); g.lineTo(c, d); g.lineTo(c + dx, d + dz); g.lineTo(a + dx, b + dz);
+          g.closePath(); g.fill();
+        }
+      }
+    }, false);
+    sheet.flipY = false;
+    sheet.generateMipmaps = false;
+    sheet.minFilter = THREE.LinearFilter;
+    sheet.anisotropy = 1;
+    U.uStreetShade.value = sheet;
+  }
+
+  const relief = `
+    uniform sampler2D uTrim;
+    // Three r149 leaves cameraPosition at zero for Lambert materials.
+    vec3 sceneEye() { return -viewMatrix[3].xyz * mat3(viewMatrix); }
+    vec4 trimAt(vec2 uv, float band, float dist) {
+      vec2 tile = vec2(mod(band, 2.), floor(band * .5));
+      vec2 tc = .5 * (tile + .03125 + fract(uv / 2.4) * .9375);
+      // Wrapping atlas coordinates would give the wrong implicit derivatives.
+      #if __VERSION__ >= 300
+        float lod = clamp(log2(max(1., dist * ${LOW ? ".085" : ".17"})), 0., ${LOW ? "2." : "3."});
+        return textureLod(uTrim, tc, lod);
+      #else
+        return texture2D(uTrim, tc, -8.);
+      #endif
+    }
+    void applyFinish(vec4 texel, vec3 u, vec3 v, float amount, inout vec3 n, inout vec3 albedo) {
+      vec2 slope = texel.gb - vec2(128. / 255.);
+      n = normalize(n + mat3(viewMatrix) * (slope.x * u + slope.y * v) * (1.15 * amount));
+      albedo *= mix(1., texel.r * 1.5, amount);
+    }
+    void bumpTrim(vec2 uv, float strip, vec3 u, vec3 v, float amount, inout vec3 n, inout vec3 albedo) {
+      // Paving uses smaller blocks than the walls. The road uses bare aggregate.
+      vec4 texel = trimAt(strip < 2.5 ? uv * 2. : uv, strip < 2.5 ? 0. : 2., length(uv - sceneEye().xz));
+      applyFinish(texel, u, v, amount, n, albedo);
+    }`;
+
+  const finishes = `
+    uniform sampler2D uStone, uStoneN, uRoofs;
+    uniform float uStoneReady, uStoneNReady;
+    uniform vec4 uBox;
+    float salt(vec2 p) {
+      vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
+      a+=dot(a,a.yzx+33.33);
+      return fract((a.x+a.y)*a.z);
+    }
+    // Stable wall projection. Facet normals vary slightly with the depth
+    // derivatives, so a dot product against 40 km coordinates would shimmer.
+    void limestone(vec3 pos, vec3 nw, float fade, inout vec3 n, inout vec3 base) {
+      vec3 tangent=abs(nw.x)>abs(nw.z)?vec3(0.,0.,1.):vec3(1.,0.,0.);
+      vec2 wall=vec2(dot(pos,tangent),pos.y);
+      vec2 uv=wall/vec2(3.7,4.);
+      vec3 scan=texture2D(uStone,uv).rgb;
+      float pores=dot(scan,vec3(.25,.6,.15))/.68;
+      // Unevenly dressed courses and fine recessed joints.
+      vec2 block=wall/vec2(.69,.327);
+      block.x+=.5*mod(floor(block.y),2.);
+      float stone=salt(floor(block));
+      vec2 border=(.5-abs(fract(block)-.5))*vec2(.69,.327);
+      float seam=min(border.x,border.y);
+      float pixel=max(.001,fwidth(wall.y));
+      float joint=(1.-smoothstep(.001,.006+pixel,seam))*.009/(.009+pixel);
+      vec3 stain=texture2D(uStone,uv*vec2(1.6,.19)+.21).rgb;
+      float weather=clamp((.69-stain.g)*2.1,-.16,.34);
+      vec3 albedo=base*mix(vec3(1.),scan*vec3(1.28,1.49,1.92),.34);
+      albedo*=clamp(pores*pores,.38,1.41)*(.84+.28*stone);
+      albedo*=1.-weather*vec3(.85,1.,1.15)-.68*joint;
+      base=mix(base,albedo,fade);
+      vec2 bump=(texture2D(uStoneN,uv).rg*2.-1.)*uStoneNReady;
+      bump+=sign(fract(block)-.5)*step(border,border.yx)*joint*.53;
+      n=normalize(n+mat3(viewMatrix)*(tangent*bump.x+vec3(0.,bump.y,0.))*fade);
+    }
+    // Intersect a reflected ray with local building heights. The silhouettes
+    // come from the same footprints as the meshes. Pane detail is estimated.
+    vec3 streetReflection(vec3 origin,vec3 ray,vec3 sky,float night) {
+      vec3 light=sky;
+      float dist=1.35, previous=.5;
+      // A downward reflection sees the road before it reaches a building.
+      float ground=1.-smoothstep(-.43,-.06,ray.y);
+      vec3 asphalt=vec3(.042,.046,.05)*(1.-.81*night);
+      if(ground>.99) return asphalt;
+      for(int i=0;i<10;i++) {
+        vec3 p=origin+ray*dist;
+        vec3 building=texture2D(uRoofs,(p.xz-uBox.xy)/uBox.zw).rgb;
+        float top=building.r*318.75;
+        if(top>p.y && building.r>.001) {
+          // Refine the crossing to prevent the windows from sliding across
+          // the bodywork as the ray jumps between coarse samples.
+          float inside=dist;
+          for(int k=0;k<3;k++) {
+            float t=(inside+previous)*.5;
+            vec3 mid=origin+ray*t;
+            float roof=texture2D(uRoofs,(mid.xz-uBox.xy)/uBox.zw).r*318.75;
+            if(roof>mid.y) inside=t;
+            else previous=t;
+          }
+          p=origin+ray*inside;
+          float y=top-p.y;
+          if(p.y<building.g*318.75-.3) return asphalt;
+          vec2 wall=vec2((p.x+p.z*.57)*.36+building.b,y*.297);
+          vec2 pane=abs(fract(wall)-.5);
+          float glass=(1.-smoothstep(.18,.26,pane.x))*(1.-smoothstep(.22,.32,pane.y));
+          vec3 facade=mix(vec3(.19,.14,.094),vec3(.54,.45,.32),building.b);
+          vec3 lit=mix(vec3(.035,.058,.082),vec3(1.,.51,.16),night*step(.6,salt(floor(wall))));
+          light=mix(sky,mix(facade*(1.-.9*night),lit,glass),.86*smoothstep(0.,.5,y));
+          break;
+        }
+        previous=dist; dist=dist*1.31+.49;
+      }
+      return mix(light,asphalt,ground);
+    }
+    uniform sampler2D uConstruction, uConstructionNormal, uWave, uLandColor;
+    uniform float uConstructionReady, uConstructionNormalReady, uLandColorReady;
+    // Mirror coordinates locally so gutters and individual textures are
+    // unnecessary. Tangent normals reverse handedness on alternating tiles.
+    void cladding(float band, vec2 uv, float dist, vec3 u, vec3 v, float fade,
+                  inout vec3 n, inout vec3 albedo) {
+      vec2 p = (band == 1. && abs(u.y) + abs(v.y) < .1 ? uv.yx : uv) / (band == 0. ? 2.15 : band == 3. ? 3.85 : 2.7);
+      vec2 dir = sign(fract(p * .5) - .5);
+      vec2 tile = vec2(mod(band, 2.), 1. - floor(band * .5));
+      float inset = clamp(.0012 * dist, .002, .12);
+      vec2 st = .5 * (tile + clamp(abs(fract(.5 * p) * 2. - 1.), inset, 1. - inset));
+      vec3 photo = texture2D(uConstruction, st).rgb;
+      float gray = dot(photo, vec3(.27, .59, .14));
+      float avg = band == 0. ? .34 : band == 1. ? .265 : band == 2. ? .62 : .46;
+      float weight = clamp(gray / avg, .32, 1.8);
+      vec3 paint = albedo * weight * mix(weight, 1., .32);
+      // Preserve the masonry joints and exposed aggregate under the paint.
+      if (band == 0. || band == 3.) paint = mix(paint, photo * photo, band == 0. ? .38 : .58);
+      else if (band == 1.) paint = mix(paint, photo * photo, .23);
+      albedo = mix(albedo, paint, fade * (band == 2. ? .71 : .88));
+      vec2 slope = (texture2D(uConstructionNormal, st).rg * 2. - 1.) * dir;
+      if (band == 1. && abs(u.y) + abs(v.y) < .1) slope = slope.yx;
+      float strength = (band == 3. ? .92 : .63) * uConstructionNormalReady * fade;
+      n = normalize(n + mat3(viewMatrix) * (slope.x * u + slope.y * v) * strength);
+    }
+  `;
+
+  // Static chunks only. Glass borrows the position varying for its local panel
+  // coordinates, leaving all vertex layouts and the baked lamp channels intact.
+  function solids(s) {
+    s.vertexShader = s.vertexShader.replace("vSurface = vec4(wp, lit.a);", `
+      vSurface = vec4(wp, lit.a);
+      float tag = floor(col.a * 255. + .5);
+      if (tag==9. || tag==10.) {
+        vSurface.xyz=(lit.rgb*255.-128.)/127.;
+        if(tag==10.) vC.rgb=col.rgb;
+        vL=vec3(0.);
+      }
+      if ((tag >= 40. && tag <= 47.) || (tag >= 96. && tag <= 103.)) {
+        float corner = mod(tag, 4.);
+        vSurface.xy = vec2(mod(corner, 2.), floor(corner * .5));
+        vSurface.z = floor(mod(tag, 8.) * .25);
+      }`);
+    s.fragmentShader = landscape.skyCoords + finishes + "uniform vec3 uSkyTop, uSkyLow; uniform sampler2D uPanorama; uniform float uPanoramaReady;\n" + s.fragmentShader
+      .replace("#include <normal_fragment_maps>", `
+        float tag = floor(vC.a * 255. + .5);
+        bool curved = tag==9. || tag==10.;
+        if(curved) {
+          normal=normalize(mat3(viewMatrix)*vSurface.xyz);
+          tag=tag==9.?1.:2.;
+        }
+        bool windowGlass = (tag >= 40. && tag <= 47.) || (tag >= 96. && tag <= 103.);
+        float finish = 0.;
+        float frame = 1.;
+        bool maltaRegion = uBox.x > 8000.;
+        float reliefAmount = maltaRegion ? 1.-smoothstep(28.,82.,vViewPosition.z) : 1.-smoothstep(10.,34.,vViewPosition.z);
+        vec3 location = sceneEye() - vViewPosition * mat3(viewMatrix);
+        if (windowGlass) {
+          vec2 panel = vSurface.xy;
+          vec2 edge = min(panel, 1. - panel);
+          frame = smoothstep(.008, .062, min(edge.x, edge.y));
+          float blind = vSurface.z * smoothstep(.53, .56, panel.y - .25 * vC.g);
+          float slat = smoothstep(.04, .36, fract(panel.y * 15.));
+          float ceiling = smoothstep(.68, .96, panel.y);
+          float room = (.55 - .27 * ceiling) * (.91 + .14 * panel.x);
+          vec3 interior = diffuseColor.rgb * mix(room, .92, uNight);
+          vec3 fabric = mix(diffuseColor.rgb, vec3(.59, .55, .46), .43);
+          diffuseColor.rgb = mix(interior, fabric * (.84 - .32 * (1. - slat) * reliefAmount), blind);
+          if(maltaRegion) {
+            // Side reveals, slatted blinds and curtains shift behind the jamb.
+            vec3 eye=normalize(vViewPosition);
+            vec3 toward=inverseTransformDirection(normal,viewMatrix);
+            vec3 side=normalize(vec3(toward.z,0.,-toward.x)+vec3(.0001,0.,0.));
+            vec3 viewRay=eye*mat3(viewMatrix);
+            vec2 behind=panel-vec2(dot(viewRay,side),viewRay.y)*.16/max(.18,dot(eye,normal));
+            float fold=.84+.16*cos(behind.x*82.);
+            float curtain=smoothstep(.34,.42,abs(behind.x-.5));
+            float inset=step(.0,min(min(behind.x,behind.y),min(1.-behind.x,1.-behind.y)));
+            vec3 cloth=vec3(.28,.246,.208)*fold;
+            diffuseColor.rgb=mix(diffuseColor.rgb*.53,cloth,curtain*.56)*mix(.23,1.,inset);
+          }
+          diffuseColor.rgb *= mix(.29, 1., frame);
+        } else if (tag == 1. || tag == 2.) {
+          finish = tag == 2. ? .98 : .68;
+          if (tag == 2.) diffuseColor.rgb = curved ? vec3(.009,.015,.021) : diffuseColor.rgb*.19;
+        } else if (tag == 12. && maltaRegion) {
+          // Mineral wash, seams in waterproofing and dirt at the sheet laps.
+          vec2 uv=location.xz/4.;
+          vec2 lap=abs(fract(uv)-.5);
+          float gap=smoothstep(.484,.499,max(lap.x,lap.y));
+          float dust=texture2D(uStone,uv*.64).r;
+          float tint=.72+.21*salt(floor(uv));
+          diffuseColor.rgb*=tint*mix(1.,.33+1.02*dust,uStoneReady)*(1.-.39*gap*reliefAmount);
+          finish=.16;
+        } else if (tag == 11.) {
+          // Worn paint shares the aggregate and weathering of the road.
+          float wear=texture2D(uLandColor,vec2(.51,.01)+abs(fract(location.xz*.0575)*2.-1.)*.48).g;
+          float fleck=salt(floor(location.xz*64.));
+          float age=mix(.58,clamp(wear*wear*2.7+.13*fleck,.12,1.),uLandColorReady);
+          diffuseColor.rgb*=mix(.52,age,reliefAmount);
+        } else if (tag == 4. || tag == 5.) {
+          // Shallow pools and fountain jets use the sea's two-channel slope map.
+          vec2 q = tag == 4. ? vSurface.xz : vec2(vSurface.x + vSurface.z, vSurface.y + .89 * uTime);
+          vec2 ripples = texture2D(uWave, q * .31 + uTime * .027).rg - .5;
+          ripples += texture2D(uWave, q.yx * .52 - uTime * .034).gr - .5;
+          normal = normalize(normal + mat3(viewMatrix) * vec3(ripples.x, 0., ripples.y) * .45);
+          diffuseColor.rgb *= tag == 4. ? vec3(.38, .5, .43) : vec3(.55 + .79 * ripples.x);
+          finish = .93;
+        } else if (tag == 6. && reliefAmount > .001) {
+          vec2 leaf = vSurface.xz + vSurface.y * vec2(.73, -.56);
+          vec2 p = abs(fract(leaf * .31) * 2. - 1.);
+          vec3 foliage = texture2D(uLandColor, vec2(.01, .51) + p * .48).rgb;
+          float shade = smoothstep(.17, .72, foliage.g);
+          diffuseColor.rgb *= mix(1., .28 + shade * .94, uLandColorReady * reliefAmount);
+          normal = normalize(normal + mat3(viewMatrix) * (foliage - vec3(.39, .43, .23)) * reliefAmount * uLandColorReady);
+        } else if ((tag == 7. || tag == 8. || tag == 16. || tag == 24. || tag == 32.) && reliefAmount > .001) {
+          vec3 nw = inverseTransformDirection(normal, viewMatrix);
+          vec3 across = abs(nw.y) > .985 ? vec3(1., 0., 0.) : normalize(vec3(nw.z, 0., -nw.x));
+          vec3 along = normalize(cross(nw, across));
+          vec2 uv = vec2(dot(vSurface.xyz, across), dot(vSurface.xyz, along));
+          if(maltaRegion) uv=abs(nw.y)>.7?vSurface.xz:vec2(abs(nw.x)>abs(nw.z)?vSurface.z:vSurface.x,vSurface.y);
+          float band = tag == 7. ? 2. : tag * .125 - 1.;
+          // Flat caps and roof gables are plaster, not the sloped tile face.
+          if ((tag == 8. && abs(nw.y) > .7) || (tag == 32. && nw.y < .2)) band = 2.;
+          float dist = vViewPosition.z / max(.24, abs(dot(normal, normalize(vViewPosition))));
+          vec4 sampleMat = trimAt(uv, band, dist);
+          if(maltaRegion && tag==8. && abs(nw.y)<.7 && uStoneReady>.5) {
+            limestone(vSurface.xyz,nw,reliefAmount,normal,diffuseColor.rgb);
+          } else if (tag != 32. && uConstructionReady > .5) {
+            cladding(tag == 7. ? 3. : band, uv, dist, across, along, reliefAmount, normal, diffuseColor.rgb);
+          } else {
+            applyFinish(sampleMat, across, along, reliefAmount, normal, diffuseColor.rgb);
+          }
+          if (uDetail > .5) {
+            vec4 wear = trimAt(uv * vec2(.29, .148), 2., dist * .21);
+            float patina = (wear.r - .67) * reliefAmount;
+            diffuseColor.rgb *= 1. + vec3(1.18, .91, .7) * patina;
+            finish = (1. - sampleMat.a) * reliefAmount;
+          }
+        }
+        if (maltaRegion && !windowGlass && reliefAmount>.0 && tag<=32.) {
+          vec3 nw=inverseTransformDirection(normal,viewMatrix);
+          vec2 q=(location.xz-uBox.xy)/uBox.zw;
+          vec3 nearBlock=texture2D(uRoofs,q-nw.xz*.0019).rgb;
+          float rise=location.y-nearBlock.g*318.75;
+          float foot=(1.-smoothstep(.05,1.68,rise))*step(.001,nearBlock.r);
+          float cover=smoothstep(.2,7.,texture2D(uRoofs,q+nw.xz*.016).r*318.75-location.y);
+          diffuseColor.rgb*=1.-reliefAmount*(.24*foot+.21*cover)*(1.-abs(nw.y));
+        }
+        #include <normal_fragment_maps>`)
+      .replace("#include <envmap_fragment>", `
+        #include <envmap_fragment>
+        if (windowGlass || finish > .015) {
+          vec3 eye = normalize(vViewPosition);
+          vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
+          float grazing = 1. - clamp(dot(eye, normal), 0., 1.);
+          float fresnel = grazing * grazing * grazing * grazing * grazing;
+          vec3 sky = mix(uSkyLow, uSkyTop, smoothstep(.03, .76, ray.y));
+          sky *= sky * mix(.15, 1., smoothstep(-.19, .23, ray.y));
+          float spec = max(0., dot(ray, uSun));
+          float sunlit = smoothstep(.0, .05, length(reflectedLight.directDiffuse)) * (1. - uNight);
+          if (windowGlass || tag == 2.) {
+            // Match the visible panorama's orientation and sun height.
+            if (uPanoramaReady > .5 && uDetail > .5 && ray.y > .0 && uNight < .98) {
+              vec3 photo = texture2D(uPanorama, skyUV(ray, uSun)).rgb;
+              sky = mix(sky, photo * photo, .72 * smoothstep(.0, .18, ray.y) * (1. - uNight));
+            }
+            if(maltaRegion && uDetail>.5 && vViewPosition.z<48.)
+              sky=streetReflection(location,ray,sky,uNight);
+            vec3 light = sky + 1.2 * uSunCol * pow(spec, 160.) * sunlit + .26 * vL * uNight;
+            float strength = mix(tag == 2. ? .29 : .45, .85, fresnel) * frame * (1. - .68 * uNight);
+            if(maltaRegion) strength*=.66+.17*fresnel;
+            if(curved) {
+              // The dash, twin head restraints and rear-view mirror are
+              // silhouettes behind the screen. Offset the deeper layer as
+              // the viewer moves past the parked vehicle.
+              vec3 outward=normalize(vSurface.xyz);
+              vec3 crossCar=normalize(vec3(-outward.z,0.,outward.x));
+              float parallax=dot(eye*mat3(viewMatrix),crossCar);
+              vec2 local=vC.xy;
+              vec2 glassPos=local+vec2(.25*parallax,0.);
+              float seatX=abs(abs(glassPos.x-.5)-.236);
+              vec2 head=vec2(seatX,abs(glassPos.y-.492));
+              float rest=1.-smoothstep(.019,.043,length(max(head-vec2(.043,.072),vec2(0.))));
+              float support=(1.-smoothstep(.017,.026,abs(seatX-.038)))*step(glassPos.y,.414);
+              float back=(1.-smoothstep(.298,.36,glassPos.y))*(1.-smoothstep(.123,.159,seatX));
+              float rim=length((local-vec2(.246,.171))*vec2(1.,.433));
+              float wheel=1.-smoothstep(.009,.017,abs(rim-.108));
+              float seat=max(max(back,support),max(rest,wheel));
+              float dash=1.-smoothstep(.16,.185,local.y+.045*abs(local.x-.5));
+              float mirror=1.-smoothstep(.9,1.,max(abs(local.x-.5)*11.,abs(local.y-.858)*18.));
+              float frameShadow=smoothstep(.91,1.,local.y);
+              float interior=max(max(seat,dash),max(mirror,frameShadow))*smoothstep(.78,1.,vC.b);
+              outgoingLight+=vec3(.022,.032,.041)*(1.-.74*interior)*(1.-uNight);
+              strength=(.235+.62*fresnel)*(1.-.55*uNight);
+              light*=.845-.09*interior;
+            }
+            outgoingLight = mix(outgoingLight, light * vec3(.76, .92, 1.), strength);
+          } else {
+            if(maltaRegion && tag==1. && uDetail>.5 && vViewPosition.z<34.) {
+              vec3 reflected=streetReflection(location,ray,sky,uNight);
+              float clearcoat=curved ? .063+.48*fresnel : .06+.27*fresnel;
+              outgoingLight=mix(outgoingLight,reflected,clearcoat);
+              outgoingLight+=sunlit*uSunCol*pow(spec,360.)*.87;
+            }
+            float gloss = finish * finish;
+            outgoingLight += gloss * (sky * (.046 + .48 * fresnel)
+              + uSunCol * .29 * pow(spec, 8. + 88. * gloss) * sunlit);
+          }
+        }`);
+  }
+  return { bake, relief, solids };
+})();

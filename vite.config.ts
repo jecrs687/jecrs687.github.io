@@ -1,10 +1,48 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import path from 'path';
+import { readFileSync } from 'node:fs';
+
+// The island scripts share lexical bindings and must execute in document order.
+// Give Rollup one module so it can eliminate unused poses and helpers across files.
+// The film and the standalone playground still load the original scripts.
+function islandEntry(): Plugin {
+  const id = '/island-entry.js';
+  let sources: string[] = [];
+  return {
+    name: 'island-entry',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, context) {
+        if (context.path !== '/index.html') return html;
+        sources = [];
+        const scripts = /<script src="\/(film\/emma\.js|world\/[\w-]+\.js)\?v=\d+"[^>]*><\/script>/g;
+        const page = html.replace(scripts, (_, file: string) => {
+          sources.push(path.resolve(__dirname, 'public', file));
+          return '';
+        });
+        if (!sources.at(-1)?.endsWith('start.js')) throw new Error('Missing island startup script');
+        return page.replace('</body>',
+          `<script type="module">import('${id}').catch(() => worldFail(OFFLINE))</script></body>`);
+      },
+    },
+    resolveId(source) {
+      if (source === id) return '\0' + id;
+    },
+    load(source) {
+      if (source !== '\0' + id) return;
+      return sources.map(file => {
+        this.addWatchFile(file);
+        return readFileSync(file, 'utf8');
+      }).join('\n;\n');
+    },
+  };
+}
 
 export default defineConfig({
   base: '/',
-  plugins: [react()],
+  plugins: [react(), islandEntry()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

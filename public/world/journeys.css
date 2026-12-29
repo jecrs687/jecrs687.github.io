@@ -1,0 +1,75 @@
+#regions { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; grid-column:1/-1 }
+#map #regions .key, #atlasStops .key { box-shadow:none; padding:8px 12px; min-height:42px }
+#map #regions [aria-pressed=true], #atlasStops [aria-pressed=true] { background:var(--ink); color:white }
+#map:not(.abroad) .chart { grid-row:4/6 }
+#map.abroad[open] { display:block }
+#map.abroad > :is(.chart,#mapTrips,#mapInfo,#mapFilters,.links), .exploring #guide, .exploring #goalsBtn { display:none!important }
+#atlasPanel:not([hidden]) { display:grid; grid-template-columns:1.25fr 1fr; align-items:center; gap:18px }
+#atlasSheet { position:relative; width:100%; border-radius:18px; overflow:hidden; background:#347e90 }
+#atlasMap { display:block; width:100%; cursor:crosshair }
+#atlasPins > * { position:absolute; transform:translate(-50%,-50%); border-radius:50% }
+#atlasPins button.key { width:20px; height:20px; padding:0; min-height:0; background:white; border:3px solid var(--ink); box-shadow:0 2px 2px #11253533 }
+#atlasPins button[aria-pressed=true] { background:var(--yuzu); z-index:1 }
+#atlasPins .crosshair { width:32px; height:32px; border:3px solid var(--yuzu); pointer-events:none; z-index:2 }
+#atlasPins .traveller { width:13px; height:13px; background:#df6139; box-shadow:0 0 0 3px white; pointer-events:none; z-index:3 }
+#atlasList { min-width:0 }
+#atlasName { font:400 23px/1.25 var(--display); margin:0 }
+#map #atlasStory { font-size:16px; margin:6px 0 12px }
+#depart { background:var(--yuzu); width:100%; min-height:44px }
+#atlasStops { display:flex; flex-wrap:wrap; gap:6px; max-height:30dvh; overflow:auto; margin:16px 0 10px; padding:4px }
+#atlasStops .key { font-size:15px }
+#atlasCredits { display:block; font-size:13px }
+#atlasCredits a { color:inherit; text-decoration:underline }
+@media (max-width:700px) {
+  #atlasPanel:not([hidden]) { display:flex; flex-direction:column; gap:12px }
+  #atlasSheet { width:min(100%,36dvh) }
+  #map #regions .key { padding:6px; font-size:13px; flex:1 }
+  #atlasList { width:100% }
+  #atlasName { font-size:18px }
+  #atlasStops { max-height:24dvh }
+}
+@media (max-height:500px) and (min-width:540px) {
+  #map:not(.abroad) .chart { grid-row:3/6 }
+  #atlasPanel:not([hidden]) { display:grid; grid-template-columns:35% 1fr }
+  #atlasSheet { width:100% }
+  #atlasStops { max-height:33dvh }
+}
+
+#atlasSheet[hidden] + #atlasList { grid-column:1/-1; padding:18px }
+#map #depart { background:var(--yuzu); }
+#atlasCredits a:focus-visible, #regions button:focus-visible, #atlasPanel button:focus-visible { outline:3px solid #d2632b; outline-offset:2px }
+
+.atlasZoom { position:absolute; right:10px; bottom:10px; display:flex; gap:5px; z-index:4 }
+#map .atlasZoom button.key { width:44px; height:44px; padding:0; background:var(--paper); box-shadow:none; font-size:23px }
+.atlasZoom button:disabled { opacity:.65 }
+#map .atlasZoom button.key:first-child { width:auto; padding:0 10px; font-size:14px }
+
+.atlasAreas { width:100%; min-height:42px; margin-top:12px; padding:6px 12px; border:1px solid #b5c6c6; border-radius:12px; background:white; color:var(--ink); font:inherit; font-size:16px }
+#atlasPanel [hidden] { display:none!important }
+.atlasAreas:focus-visible { outline:3px solid #d2632b; outline-offset:2px }
+#atlasStops { scroll-padding:6px; overscroll-behavior:contain }
+
+#miniMap {
+  --diameter:clamp(116px,14vmin,166px);
+  position:fixed; right:var(--r); top:calc(var(--t) + 64px); z-index:2;
+  display:grid; place-items:center; padding:0; width:var(--diameter); height:var(--diameter);
+  border:4px solid var(--paper); border-radius:50%; background:var(--ink);
+  box-shadow:0 3px 0 var(--edge),0 6px 18px #14353f52;
+}
+#miniMap canvas { display:block; width:100%; height:100%; border-radius:50% }
+#miniMap b, #miniMap span { position:absolute; background:var(--ink); color:var(--paper); font:bold 12px/20px var(--body); border-radius:12px }
+#miniMap b { top:-5px; width:20px }
+#miniMap span { bottom:-10px; padding:0 8px; white-space:nowrap }
+#miniMap:focus-visible { outline:4px solid var(--yuzu) }
+#miniMap:hover { border-color:var(--yuzu) }
+.dancing #miniMap, .talk #miniMap { visibility:hidden }
+.walkActions { display:flex; gap:8px; margin-top:8px }
+#map .walkActions button { flex:1; background:var(--ink); color:var(--paper); box-shadow:none }
+@media (max-width:700px) {
+  #miniMap { --diameter:clamp(80px,24vw,102px); top:calc(var(--t) + 62px) }
+  .exploring:has(#miniMap:not([hidden])) .place.folded { max-width:calc(100vw - var(--r) - var(--l) - 112px) }
+  #place:not(.folded) ~ #miniMap { visibility:hidden }
+}
+@media (max-height:500px) {
+  #miniMap { --diameter:clamp(64px,20vh,84px); top:calc(var(--t) + 56px) }
+}
