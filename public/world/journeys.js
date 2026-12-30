@@ -397,7 +397,7 @@ const journeys = (() => {
           float a=smoothstep(.72*limit,limit,d);
           if(abs(wall-40./255.)<.001 && point0.x>8000.) {
             vec2 edge=abs(point0.xz-regionBox.xy-.5*regionBox.zw);
-            a*=smoothstep(183.,211.,max(edge.x,edge.y));
+            a*=smoothstep(.5*regionBox.z-17.,.5*regionBox.z+11.,max(edge.x,edge.y));
           }
           if (a<.01) discard;
           vec3 normal=normalize(cross(dFdx(point0),dFdy(point0)));

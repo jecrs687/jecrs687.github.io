@@ -12,7 +12,7 @@ const maltaGuide = (() => {
     ["mercury","Mercury Tower",40615,19596,40591.45,19644.75,-.625,"Look above Mercury House for the twisting white ribs."],
     ["portomaso","Portomaso Business Tower",40920,19733,40882,19740,-.739,"Look up at the glass tower from the marina side."],
     ["paceville","Paceville",40577.8,19527.4,40610,19564,-.078,"Dance crowds gather on St George’s Road at night. Turn around for Santa Rita Steps."],
-    ["spinola","Spinola Bay",40665,20094,40675.9,20086.8,-.023,"Look through the upside-down LOVE letters towards the bay."],
+    ["spinola","Spinola Bay",40706.6,20090,40716,20008,-.023,"Fishing boats lie below the café arches. The upside-down LOVE letters stand to your left."],
     ["balluta","Balluta Bay",41085,20561,41105,20570,-.49,"Face the two spires of the Carmelite church."],
     ["georges","St George’s Bay",40471,19354,40488,19342,.093,"Walk from the edge of Paceville to the beach."],
     ["manoel","Fort Manoel",42055,21869,42029,21852,-.175,"Walk across the parade ground to the chapel."],

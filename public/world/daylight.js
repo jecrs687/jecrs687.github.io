@@ -3,10 +3,16 @@
 // roofs and the warm light that sunlit stone sends back. Built once per arrival.
 "use strict";
 const islandDaylight = (() => {
-  const SIZE = LOW ? 256 : 512, CELLS = 100;
-  const floors = new Uint16Array(CELLS * CELLS * 4), half = THREE.DataUtils.toHalfFloat;
-  const floor = new THREE.DataTexture(floors, CELLS, CELLS, THREE.RGBAFormat, THREE.HalfFloatType);
-  floor.minFilter = floor.magFilter = THREE.LinearFilter;
+  let CELLS = 100;
+  const half = THREE.DataUtils.toHalfFloat;
+  let floors, floor;
+  function size(n) {
+    CELLS = n; floor?.dispose(); floors = new Uint16Array(n * n * 4); floor = new THREE.DataTexture(floors, n, n, THREE.RGBAFormat, THREE.HalfFloatType);
+    floor.minFilter = floor.magFilter = THREE.LinearFilter; if (U.uFloor) U.uFloor.value = floor;
+    open?.dispose(); warm?.dispose(); open = warm = U.uOpenSky && (U.uOpenSky.value = U.uBounce.value = null);
+  }
+  let open, warm, stale = false;
+  size(100);
   U.uFloor = { value: floor };
   U.uOpenSky = { value: null };
   U.uBounce = { value: null };
@@ -15,14 +21,13 @@ const islandDaylight = (() => {
   // Leaf sprays are cutouts. The solid heart of each crown casts its shadow.
   const shadowless = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   shadowless.onBeforeCompile = s => { s.vertexShader = "attribute vec4 col;\n" + s.vertexShader.replace("#include <clipping_planes_vertex>", "#include <clipping_planes_vertex>\n  float tag = floor(col.a * 255. + .5); if (tag >= 33. && tag <= 36.) gl_Position = vec4(2., 2., 2., 1.);"); };
-  let open, warm, stale = false;
   const lastSun = new THREE.Vector3();
 
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const pass = body => new THREE.ShaderMaterial({
     uniforms: U, depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: "varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }",
-    fragmentShader: "varying vec2 at; uniform sampler2D uRoofs, uFloor; uniform vec3 uSun;\n" + body,
+    fragmentShader: "varying vec2 at; uniform sampler2D uRoofs, uFloor; uniform vec3 uSun; uniform vec4 uBox;\n" + body,
   });
   // Openness 0.5, 5, 12 and 24 m above the street: how high the roofs rise in
   // twelve directions, weighted as a level surface would receive the light.
@@ -31,7 +36,7 @@ const islandDaylight = (() => {
       vec4 height = texture2D(uFloor, at).r + vec4(.5, 5., 12., 24.), sum = vec4(0.);
       float own = texture2D(uRoofs, at).r * 318.75;
       for (int i = 0; i < 12; i++) {
-        float a = (float(i) + .5) * .5235988, d = .9; vec2 dir = vec2(cos(a), sin(a)) / 400.; vec4 rise = vec4(0.);
+        float a = (float(i) + .5) * .5235988, d = .9; vec2 dir = vec2(cos(a), sin(a)) / uBox.z; vec4 rise = vec4(0.);
         for (int k = 0; k < 8; k++) { rise = max(rise, (texture2D(uRoofs, at + dir * d).r * 318.75 - height) / d); d = d * 1.62 + .35; }
         sum += 1. / (1. + rise * rise);
       }
@@ -41,25 +46,26 @@ const islandDaylight = (() => {
   const warmPass = pass(`
     void main() {
       float y = texture2D(uFloor, at).r + .2, lit = 1.;
-      for (int k = 1; k <= 14; k++) { float h = float(k * k) * .16 + float(k) * .3; lit = min(lit, 1. - smoothstep(0., 1., texture2D(uRoofs, at + uSun.xz * h / (400. * max(.2, uSun.y))).r * 318.75 - y - h)); }
+      for (int k = 1; k <= 14; k++) { float h = float(k * k) * .16 + float(k) * .3; lit = min(lit, 1. - smoothstep(0., 1., texture2D(uRoofs, at + uSun.xz * h / (uBox.z * max(.2, uSun.y))).r * 318.75 - y - h)); }
       gl_FragColor = vec4(lit * step(texture2D(uRoofs, at).r * 318.75, y), 0., 0., 1.);
     }`);
 
-  function survey(x, z) {
+  function survey(x, z, reach) {
+    if (CELLS !== reach / 2) size(reach / 2);
     for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
       const k = 4 * (j * CELLS + i);
-      floors[k] = half(groundH(x + 4 * i - 198, z + 4 * j - 198));
+      floors[k] = half(groundH(x + 4 * i - reach + 2, z + 4 * j - reach + 2));
       floors[k + 3] = half(1);
     }
     floor.needsUpdate = stale = true;
   }
   function draw() {
     const here = U.uBox.value.x > 8000 && U.uRoofs.value;
-    U.uDaylight.value = here ? 1 : 0;
+    U.uDaylight.value = here && PICTURE.daylight ? 1 : 0;
     if (!here || !(stale || lastSun.distanceToSquared(U.uSun.value) > 2e-4)) return;
     if (!open) {
       const make = (n, mips) => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, generateMipmaps: mips, minFilter: mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter });
-      open = make(SIZE, false); warm = make(SIZE / 2, true);
+      const n = Math.round(CELLS * (LOW ? 2.56 : 5.12)); open = make(n, false); warm = make(n >> 1, true);
     }
     const back = gl.getRenderTarget();
     U.uOpenSky.value = U.uBounce.value = null;
@@ -76,9 +82,9 @@ const islandDaylight = (() => {
     vec3 dayEye() { return -viewMatrix[3].xyz * mat3(viewMatrix); }
     // x: open sky, y: sunlight sent back by the street, z: sun past the reach of the shadow map
     vec3 daylightAt(vec3 p, vec3 n, float away) {
-      vec2 st = (p.xz - uBox.xy) / 400., rim = min(st, 1. - st); float inside = uDaylight * smoothstep(0., .04, min(rim.x, rim.y));
+      vec2 st = (p.xz - uBox.xy) / uBox.z, rim = min(st, 1. - st); float inside = uDaylight * smoothstep(0., .04, min(rim.x, rim.y));
       if (inside < .001) return vec3(1., 0., 1.);
-      vec2 out_ = st + n.xz * (1. - abs(n.y)) * 1.5 / 400.;
+      vec2 out_ = st + n.xz * (1. - abs(n.y)) * 1.5 / uBox.z;
       float roof = texture2D(uRoofs, st).r * 318.75, h = max(0., p.y - texture2D(uFloor, out_).r);
       vec4 o = texture2D(uOpenSky, out_);
       float sky = h < 5. ? mix(o.x, o.y, clamp((h - .5) / 4.5, 0., 1.)) : h < 12. ? mix(o.y, o.z, (h - 5.) / 7.) : mix(o.z, o.w, clamp((h - 12.) / 12., 0., 1.));
@@ -99,7 +105,7 @@ const islandDaylight = (() => {
         vec3 from = p + n * .9;
         for (int k = 1; k <= ${LOW ? 7 : 12}; k++) {
           float t = float(k), rise = ${LOW ? "t * t * .62 + t * .4" : "t * t * .2 + t * .45"};
-          sun = min(sun, 1. - smoothstep(.1, 1.5, texture2D(uRoofs, (from.xz + uSun.xz * rise / max(.2, uSun.y) - uBox.xy) / 400.).r * 318.75 - from.y - rise));
+          sun = min(sun, 1. - smoothstep(.1, 1.5, texture2D(uRoofs, (from.xz + uSun.xz * rise / max(.2, uSun.y) - uBox.xy) / uBox.z).r * 318.75 - from.y - rise));
         }
       }
       return mix(vec3(1., 0., 1.), vec3(max(sky, .06), back, mix(1., sun, far)), inside);

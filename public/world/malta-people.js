@@ -211,7 +211,7 @@ const maltaPeople=(()=>{
       if(w.distance<RF*.55+19) visitors.push(w);
     }
     visitors.sort((a,b)=>(!!b.friend-!!a.friend)||a.distance-b.distance);
-    visitors.length=Math.min(visitors.length,MAXP);
+    visitors.length=Math.min(visitors.length,Math.round(MAXP*PICTURE.people));
     return visitors;
   }
   function canTalk(w) {

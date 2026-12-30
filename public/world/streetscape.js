@@ -57,7 +57,7 @@ function maltaStreetEdges(m, list, index, cx, cz, pavement, access) {
   }
   // Use a single read of the material mask for verge planting. Sampling
   // individual canvas pixels along every road forces repeated GPU readbacks.
-  const size=pavement.canvas.width, scale=size/400;
+  const size=pavement.canvas.width, reach=U.uBox.value.z/2, scale=size/(2*reach);
   const ground=pavement.getImageData(0,0,size,size).data;
   function clear(x,z,r) {
     return !access(x,z,r) && !malta.roofs.get(keyOf(x,z))?.some(o=>malta.inside(o.f,x,z)) &&
@@ -66,12 +66,12 @@ function maltaStreetEdges(m, list, index, cx, cz, pavement, access) {
         Math.abs((x-w.x)*w.c-(z-w.z)*w.s)<w.w+r);
   }
   function field(x,z){
-    const i=Math.floor((x-cx+200)*scale),j=Math.floor((z-cz+200)*scale);
+    const i=Math.floor((x-cx+reach)*scale),j=Math.floor((z-cz+reach)*scale);
     const p=4*(i+size*j);
     return ground[p]<25 && ground[p+1]>210;
   }
   function vacant(x,z) {
-    const i=Math.floor((x-cx+200)*scale),j=Math.floor((z-cz+200)*scale);
+    const i=Math.floor((x-cx+reach)*scale),j=Math.floor((z-cz+reach)*scale);
     return ground[4*(i+size*j)]<25 && !malta.roofs.get(keyOf(x,z))?.some(o=>malta.inside(o.f,x,z));
   }
   function facade(x,z,dx,dz) {

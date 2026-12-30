@@ -22,6 +22,8 @@ The home page (`/`) starts in central Paceville on St George’s Road. Fresh des
 | `public/world/visibility.js` | Conservative occlusion culling behind closed tower shells |
 | `public/world/flora.js` | Seeded tree and shrub models, leaf clusters, grass, flowers and distant billboards |
 | `public/world/guide.js`, `guide.css` | Map layers, grouped pins, directions and temporary destinations |
+| `public/world/mercury.js` | Mercury's two squares, shops and hotel, the towers at the roundabout, the Exchange and the VITA hotel |
+| `public/world/spinola.js` | Spinola Bay: quays, slipways, boatyard, the café arches, the houses round the water and the moored boats |
 | `public/world/piazza.js` | The Paceville junction: setts, the evacuated block, the Wilġa corner, Mercury House, palms, barriers and building sites |
 | `public/world/paceville.js` | Street blocks, shopfronts, club signs and hotel wings between Bay Street and the eastern side streets |
 | `public/world/malta-districts.js`, `swieqi.js` | [Named streets](STREETS.md), venue frontage, palace courtyards, hotel approaches and Swieqi houses |
@@ -37,6 +39,7 @@ The home page (`/`) starts in central Paceville on St George’s Road. Fresh des
 | `public/world/malta-streets.js` | Santa Rita steps and club fronts, Swieqi gardens, Republic Street paving and St John’s Square |
 | `public/world/beggars.js` | Walkable bar, VIP lounge and neighbouring frontage on Triq Schreiber |
 | `public/world/valletta-sights.js`, `harbour-sights.js`, `central-sights.js`, `northern-sights.js` | Regional geometry, terrain, building replacements and site furniture for the 50 highlights |
+| `public/world/malta-traffic.js` | Lanes, moving cars and buses, rights of way and the kerbs where parking is allowed |
 | `public/world/malta-people.js` | Visiting friends, residents, walkable routes, conversations and night dancers |
 | `public/world/vesuvio.js` | Pompei, Vesuvius and Monte Somma |
 | `public/world/start.js` | The frame loop, the pause screen and the settings (`OPT`) |
@@ -96,6 +99,31 @@ Each named friend switches to an individual mesh at close range. The 13 guests i
 
 `LEVELS` in `world.js` sets sharpness, view distances and shadows. Phones start one step down. When frames take longer than 22 ms for a few seconds, the world drops one step. After half a minute of steady frames it tries one step up again, and remembers if that was too much.
 
+### Quality and Distance
+
+The pause screen has two sliders from 0 to 100%. With **Automatic picture** on, the game picks both values itself as above. Moving Quality switches it off.
+
+**Quality** turns techniques on one by one (`TECHNIQUES` in `world.js`). It also sets the sharpness, the shadow map size, the grass and the number of people and cars.
+
+| From | Technique |
+| --- | --- |
+| 10% | Sun shadows |
+| 15% | Light between buildings |
+| 20% | Traffic |
+| 45% | Fine surfaces |
+| 48% | Real interiors |
+| 55% | Film colour and glow |
+| 62% | Contact shadows |
+| 68% | Reflections |
+| 73% | Sunbeams |
+| 76% | Motion blur |
+| 85% | Sharp shadows |
+| 96% | Extra resolution |
+
+**Distance** sets how far the detailed city reaches: 40 m at 0%, 150 m at 50% and 230 m at 100% (185 m on phones). Above 152 m the regional map covers 600 m instead of 400 m. Farther buildings always keep their simple outline.
+
+The dialog lists the techniques that are on and the distance in metres. Code reads the current choice from the global `PICTURE`. Both values are saved in `emma-options` as `q` and `sight`; `quality` is `auto` or `own`. Earlier saves with Best or Light are converted.
+
 Phones held sideways get a tighter lens and their own layout (`max-height: 500px` in `world.css`).
 
 ### How the picture is drawn
@@ -110,12 +138,12 @@ Phones held sideways get a tighter lens and their own layout (`max-height: 500px
 - Both near and far scenery can use signed 16-bit positions. Chunk-local units are powers of two with at least 1024 steps per metre near Emma and 128 in the distance. Oversized and moving geometry retain floating-point positions. Culling uses the scaled bounds.
 
 - Colours stay in linear light until the last pass on the best levels, then follow the AgX film curve. The other levels apply the same curve in the material. The eye adapts to the average brightness of the picture.
-- In Malta `daylight.js` builds a height map of the 400 m around the player once per arrival. Walls and streets read from it their share of open sky, the shade of distant roofs and the warm light that sunlit stone returns.
+- In Malta `daylight.js` builds a height map of the 400 m (600 m at long distances) around the player once per arrival. Walls and streets read from it their share of open sky, the shade of distant roofs and the warm light that sunlit stone returns.
 - Ground corners carry a slope (`lie`), so hills and shores in Malta and Campania are shaded smoothly. Steep ground adds ledges and hollows in the shader. The home island keeps its faceted ground.
 - Bare rock uses surface tag 29 (`trim: 3.625` or `glow: 29`): beds, hollows, rain streaks and strong relief. Dressed stone keeps tags 8 and 24.
 - Haze in Malta follows distance through clear air (about 12% at 200 m, half its maximum near 700 m) instead of the edge of the detailed area.
 
-To check a release, open `/#hills`, `/#city` and `/#tokyo` in the production preview. Switch between Best, Light and Auto in Pause, resize the window and check a photo. Check the console for shader errors on localhost. `gl.info.render.calls` includes all passes for the frame.
+To check a release, open `/#hills`, `/#city` and `/#tokyo` in the production preview. Move Quality and Distance to 0, 50 and 100% in Pause, switch Automatic picture back on, resize the window and check a photo. Check the console for shader errors on localhost. `gl.info.render.calls` includes all passes for the frame.
 
 ### The 30 techniques on the island
 
@@ -255,7 +283,9 @@ Building heights are estimates where the base map lacks a value. The [Planning A
 
 The canopy builder uses the same survey to locate 150,617 possible roadside tree crowns. It filters out mapped structures, roads and low vegetation. The renderer rejects candidates close to buildings, carriageways and guide cameras. Some vegetation is generated from the type of verge, and some unmapped structures can look like crowns in the survey. Heights, species and present-day positions remain approximate.
 
-Elsewhere in Malta the game places cars on selected roads from 4.8 to 8 metres wide and smaller motor scooters on roads down to 4 metres. It checks nearby junctions, building edges, steep gradients and existing spaces. Hatchbacks, saloons, estates, crossovers, vans and coupés share a procedural mesh builder. They have collision bounds, fictional plates, simplified distant models and shadows painted into the local pavement map. Locations and colours are generated scenery. These cars are stationary.
+Elsewhere in Malta the game places cars on selected roads from 4.8 to 8 metres wide and smaller motor scooters on roads down to 4 metres. It checks nearby junctions, building edges, steep gradients and existing spaces. Hatchbacks, saloons, estates, crossovers, vans and coupés share a procedural mesh builder. They have collision bounds, fictional plates, simplified distant models and shadows painted into the local pavement map. Locations and colours are generated scenery. These cars are stationary. They never narrow a road below the width that its traffic needs.
+
+Moving traffic follows `malta-traffic.js`. After each map refresh it turns the mapped roads into lanes: on the left, one way where the map says so, and only where a car fits between walls, steps and people. Roads with less than 3.75 m free for two directions get none. Blind ends are removed. Cars follow each other, slow down in bends, give way to main roads and roundabouts, don't enter a junction they can't leave, and stop for the player. They appear and disappear out of sight, at most 24 on desktop and 9 on phones. One bus may use the main roads.
 
 At close range the cars use rounded body sections, separate wheel arches, split spokes and inset headlamps. Material tags 9 and 10 identify smooth paint and glass. The three lamp colour bytes on those vertices store a normal vector, so the lamp pass skips them. The windscreen uses its colour bytes for local coordinates and a front-facing mask. Seats, the dashboard, steering wheel and mirror are shaded silhouettes. They give the impression of depth through glass from outside the car.
 

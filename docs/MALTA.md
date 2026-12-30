@@ -16,7 +16,7 @@ Every stop has its own arrival position and camera target. The last column ident
 | 2 | Mercury Tower | `#mercury` | Twisted tower with pilasters and a pediment on Mercury House |
 | 3 | Portomaso Business Tower | `#portomaso` | Glass podium, stayed canopy and terracotta supports |
 | 4 | Paceville | `#paceville` | Club fronts, steps, hanging lights, street signs and night dancers |
-| 5 | Spinola Bay | `#spinola` | Inverted LOVE letters, jetty, lamps and boats |
+| 5 | Spinola Bay | `#spinola` | Inverted LOVE letters, brick quay, slipways, café arches and boats |
 | 6 | Balluta Bay | `#balluta` | Carmelite church with two spires and a rose window |
 | 7 | St George’s Bay | `#georges` | Striped lifeguard chair, sunbeds, parasols and sails |
 | 8 | Fort Manoel | `#manoel` | Parade ground, chapel and twin arcaded wings |

@@ -31,7 +31,8 @@ const malta = (() => {
     return sample(dem,columns,(x-9216)/32,(z+1024)/32);
   }
   function height(x,z) {
-    const d = distance(x,z);
+    const d = distance(x,z), quay = spinola.bed(x,z,d);
+    if (quay != null) return quay;
     if (d < -6) return -4;
     const e = Math.hypot(x-pub[0],z-pub[1]);
     let h = e < 36 ? lerp(altitude(...pub),altitude(x,z),smooth(14,36,e)) : altitude(x,z);
@@ -210,7 +211,7 @@ const malta = (() => {
     return Math.abs(dx*s.c-dz*s.s)<s.w+r && Math.abs(dx*s.s+dz*s.c)<s.d+r;
   }
   function park(road,x,z,c,s,seed,bike=false) {
-    if(Math.abs(x-cx)>205 || Math.abs(z-cz)>205 || maltaStreets.ursulaLane(x,z) || paceville.inLane(x,z)) return;
+    if(Math.abs(x-cx)>extent+5 || Math.abs(z-cz)>extent+5 || maltaStreets.ursulaLane(x,z) || paceville.inLane(x,z)) return;
     if(Math.hypot(x-pub[0],z-pub[1])<15 || Math.hypot(x-40546,z-19504)<39 ||
        Math.hypot(x-42685,z-22475)<33 || distance(x,z)<3) return;
     if(maltaGuide.some(p=>Math.abs(p.x-x)<9 && Math.abs(p.z-z)<9)) return;
@@ -279,19 +280,21 @@ const malta = (() => {
   }
   function parking(list) {
     const plazas=list.filter(f=>f.type===104);
-    for(const f of list) if(f.type===100 && f.val>=4 && f.val<=8 && !f.portomaso && !f.esplanade && !f.shoulder && !f.walk && !(f.flags&32)) {
+    for(const f of list) {
+      const rows=maltaKerbs(f);
+      if(!rows.length) continue;
       for(let i=1;i<f.pts.length;i++) {
         const [a,b]=f.pts[i-1],dx=f.pts[i][0]-a,dz=f.pts[i][1]-b,len=Math.hypot(dx,dz);
         if(len<10) continue;
-        const row=hash2(f.id,22)<.5?-1:1, off=f.val*.5-.96;
-        for(const side of f.val>=6.7 && (f.flags&8 || f.flags&16)?[row,-row]:[row]) {
+        const off=f.val*.5-.96;
+        for(const {side,bikes} of rows) {
           const c=side*dx/len,s=-side*dz/len;
           for(let t=4.6;t<len-4.1;t+=5.85) {
             // Keep the kerb free beside a mapped pedestrian square.
             const verge=off+4.18;
             if(plazas.some(p=>inside(p,a+dx*t/len+s*verge,b+dz*t/len+c*verge))) continue;
             const seed=f.id+i*317+Math.round(t*10)+side*71;
-            const dice=hash2(seed,117), narrow=f.val<4.8;
+            const dice=hash2(seed,117), narrow=bikes;
             if(narrow ? dice>.28 : dice>.91) continue;
             const bike=narrow || dice>.81;
             const dir=f.flags&16?-side:1, gap=bike?off+.38:off;
@@ -365,7 +368,7 @@ const malta = (() => {
       return mask;
     }) : null;
     const draw = (m,near) => paceville.draw(f,m,near,base,top) || maltaLandmarks(f,m,near,base,top) || malteseBuilding(m,local,top-base,kinds[type],near,id,fronts);
-    if (Math.max(x1-x0,z1-z0)>34 || maltaRoof(f,0,0)>0) {
+    if (Math.max(x1-x0,z1-z0)>34 || !f.spi && maltaRoof(f,0,0)>0) {
       wide.at(u,base,v,0);
       draw(wide,Math.max(x0-cx,cx-x1,z0-cz,cz-z1)<80);
     } else add(objects,(x0+x1)/2,(z0+z1)/2,{x:u,z:v,y:base,ry:0,near:m=>draw(m,true),far:m=>draw(m,false)});
@@ -418,6 +421,8 @@ const malta = (() => {
         b.at(0,0,0,0);
         continue;
       }
+      if(f.mer) { mercury.draw(f,b,false);b.at(0,0,0,0);continue; }
+      if(f.spi) { spinola.far(f,b);b.at(0,0,0,0);continue; }
       const w=f.x1-f.x0, d=f.z1-f.z0;
       if (w<5 || d<5 || w>130 || d>130) continue;
       const u=(f.x0+f.x1)/2, v=(f.z0+f.z1)/2;
@@ -437,6 +442,9 @@ const malta = (() => {
       if(top>h-2) b.box(w*.79,top-h+2,d*.79,"#dec59e",u,h-2,v,{trim:full?5:3});
     }
   }
+  // Half the side of the map window, in metres. It grows with the distance
+  // that the player wants to see. Texel size stays the same.
+  let extent=200;
   const roadCanvas = document.createElement("canvas");
   roadCanvas.width = roadCanvas.height = LOW ? 640 : 1024;
   const pavement=roadCanvas.getContext("2d",{willReadFrequently:true});
@@ -446,32 +454,36 @@ const malta = (() => {
   let roofGrid;
   // The atlas stores signed shore distance at 4 m intervals. Retain this
   // resolution instead of upsampling into the much larger road texture.
-  const coastTexels=new Uint8Array(100*100*4);
+  let coastTexels=new Uint8Array(100*100*4);
   function coastMap(x,z) {
-    const u=sea.material.uniforms.uCoast;
-    if(!u.value){
-      u.value=new THREE.DataTexture(coastTexels,100,100,THREE.RGBAFormat);
+    const u=sea.material.uniforms.uCoast, n=extent/2;
+    if(!u.value || u.value.image.width!==n){
+      u.value?.dispose();
+      coastTexels=new Uint8Array(n*n*4);
+      u.value=new THREE.DataTexture(coastTexels,n,n,THREE.RGBAFormat);
       u.value.minFilter=u.value.magFilter=THREE.LinearFilter;
     }
-    for(let j=0;j<100;j++) for(let i=0;i<100;i++){
-      const d=distance(x+4*i-198,z+4*j-198);
-      coastTexels[4*(i+100*j)]=Math.round(clamp(127.5+6.375*d,0,255));
+    for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+      const d=distance(x+4*i-extent+2,z+4*j-extent+2);
+      coastTexels[4*(i+n*j)]=Math.round(clamp(127.5+6.375*d,0,255));
     }
     u.value.needsUpdate=true;
   }
   function startRoofGrid(x,z) {
-    if(!roofGrid) {
+    const size=extent*(LOW?2.56:5.12);
+    if(roofGrid?.canvas.width!==size) {
+      U.uRoofs.value?.dispose();
       const canvas=document.createElement("canvas");
-      canvas.width=canvas.height=LOW?512:1024;
+      canvas.width=canvas.height=size;
       roofGrid=canvas.getContext("2d",{alpha:false});
       const tex=U.uRoofs.value=new THREE.CanvasTexture(canvas);
       tex.flipY=tex.generateMipmaps=false;
       tex.minFilter=THREE.LinearFilter;
     }
-    const scale=roofGrid.canvas.width/400;
-    roofGrid.setTransform(scale,0,0,scale,(200-x)*scale,(200-z)*scale);
+    const scale=roofGrid.canvas.width/(2*extent);
+    roofGrid.setTransform(scale,0,0,scale,(extent-x)*scale,(extent-z)*scale);
     roofGrid.fillStyle="black";
-    roofGrid.fillRect(x-201,z-201,402,402);
+    roofGrid.fillRect(x-extent-1,z-extent-1,2*extent+2,2*extent+2);
     U.uRoofs.value.needsUpdate=true;
   }
   let cx = NaN, cz = NaN;
@@ -481,6 +493,7 @@ const malta = (() => {
     tritonWater.clear();
     maltaDistricts.clear();
     maltaRoads.clear();
+    maltaTraffic.clear();
     maltaCanopy.begin(0,0);
     if (blocks) { scene.remove(blocks); blocks.geometry.dispose(); blocks=null; }
     for (const t of tiles.values()) t.list=null;
@@ -489,24 +502,34 @@ const malta = (() => {
     cx=cz=NaN;
   }
   function update(x,z) {
-    if (Math.abs(x-cx)<60 && Math.abs(z-cz)<60 && U.uSplat.value===roadTexture) return;
+    const want=RF>152?300:200;
+    if (Math.abs(x-cx)<60 && Math.abs(z-cz)<60 && want===extent && U.uSplat.value===roadTexture) return;
+    if(want!==extent) {
+      // Chunks keep what they planted. Those built at the rim of the smaller
+      // window lack houses, so all of them start again.
+      extent=want;roadTexture.dispose();
+      roadCanvas.width=roadCanvas.height=extent*(LOW?3.2:5.12);
+      for(const [k,c] of CHUNKS) if(c.dist>130) { groundDrop(c);drop(c.far);drop(c.near);c.dead=true;CHUNKS.delete(k);delete CHUNKAT[slot(c.i,c.j)]; }
+      SCAN.rf=0;
+    }
     // Align to texels so window reflections stay fixed when the grid shifts.
     const pixel=400/(LOW?512:1024);
     cx=x=Math.round(x/pixel)*pixel; cz=z=Math.round(z/pixel)*pixel;
     landscape.loadMalta();
     U.uLeaves.value ||= maltaCanopy.picture();
     tritonWater.update(x,z);
+    U.uBox.value.set(x-extent,z-extent,2*extent,2*extent);
     startRoofGrid(x,z);
     coastMap(x,z);
     objects.clear(); solids.clear(); roofs.clear();
-    const list=nearby(x,z,215), g=pavement, scale=roadCanvas.width/400;
-    const features=nearby(x,z,215,streetTiles);
+    const list=nearby(x,z,extent+15), g=pavement, scale=roadCanvas.width/(2*extent);
+    const features=nearby(x,z,extent+15,streetTiles);
     indexStreets(list);
     squares=list.filter(f=>f.type===104);
     const wide=new Builder(),streetItems=[];
     maltaCanopy.begin(x,z);
-    g.setTransform(scale,0,0,scale,(200-x)*scale,(200-z)*scale);
-    g.fillStyle="#000000"; g.fillRect(x-201,z-201,402,402);
+    g.setTransform(scale,0,0,scale,(extent-x)*scale,(extent-z)*scale);
+    g.fillStyle="#000000"; g.fillRect(x-extent-1,z-extent-1,2*extent+2,2*extent+2);
     g.lineJoin=g.lineCap="round";
     function line(f,color,w) {
       g.strokeStyle=color; g.lineWidth=w; g.beginPath();
@@ -585,9 +608,9 @@ const malta = (() => {
     // short of the walls. Retain dirt and grass in the gardens to each side.
     g.save();
     g.lineCap="square";
-    for(const [id,width] of [["mdina",8.22],["birgu",7],["rinella",6],["gardjola",3.7],["catacombs",5],["spinola",6],["pinu",13]]) {
+    for(const [id,width] of [["mdina",8.22],["birgu",7],["rinella",6],["gardjola",3.7],["catacombs",5],["pinu",13]]) {
       const p=maltaGuide.find(g=>g.id===id);
-      if(!p || Math.hypot(p.x-x,p.z-z)>254) continue;
+      if(!p || Math.hypot(p.x-x,p.z-z)>extent*1.42) continue;
       line({pts:[[p.x,p.z],[p.tx,p.tz]]},"#ff0080",width);
     }
     g.restore();
@@ -599,7 +622,7 @@ const malta = (() => {
       const radius=Math.hypot(wall.w,wall.d)+.4;
       indexArea(solids,wall.x-radius,wall.z-radius,wall.x+radius,wall.z+radius,wall);
     };
-    if(Math.abs(x-42394)<208 && Math.abs(z-22626)<208) vallettaSights.gateFront(wide);
+    if(Math.abs(x-42394)<extent+8 && Math.abs(z-22626)<extent+8) vallettaSights.gateFront(wide);
     maltaRoads.draw(wide,x,z,g,roadSolid,list);
     swieqi.draw(wide,x,z,list,roadSolid);
     const shops=maltaDistricts.draw(wide,x,z,list,streetIndex,roadSolid);
@@ -611,8 +634,9 @@ const malta = (() => {
     parking(list);
     maltaStreetEdges(wide,list,streetIndex,x,z,pavement,access);
     maltaCanopy.end();
-    islandDaylight.survey(x,z);
+    islandDaylight.survey(x,z,extent);
     maltaPeople.refresh(x,z,list);
+    maltaTraffic.survey(x,z,list);
     if (blocks) { scene.remove(blocks); blocks.geometry.dispose(); blocks=null; }
     if (wide.n) {
       blocks=new THREE.Mesh(wide.geometry(),MAT);
@@ -620,7 +644,7 @@ const malta = (() => {
       blocks.castShadow=blocks.receiveShadow=true; scene.add(blocks);
     }
     roadTexture.needsUpdate=true;
-    U.uSplat.value=roadTexture; U.uBox.value.set(x-200,z-200,400,400);
+    U.uSplat.value=roadTexture;
   }
   function plant(c,r) {
     for (const o of objects.get(c.key)||[]) c.wild.cmds.push(o);
@@ -632,8 +656,8 @@ const malta = (() => {
       return;
     }
     if (Math.hypot(x-pub[0],z-pub[1])<24) return;
-    const k=roadCanvas.width/400;
-    if (pavement.getImageData((x-cx+200)*k,(z-cz+200)*k,1,1).data[0]) return;
+    const k=roadCanvas.width/(2*extent);
+    if (pavement.getImageData((x-cx+extent)*k,(z-cz+extent)*k,1,1).data[0]) return;
     const scrub=shore<18 || x>33000 && z>34500 || x>24900 && x<28200 && z<11200;
     if (scrub || r()<.52) W3D.put(x,z,m=>{
       for (let i=0;i<4;i++) {

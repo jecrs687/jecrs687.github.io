@@ -51,3 +51,38 @@ Beggars has its own floor plan. The general building layer leaves a gap along Sc
 The street generator now reserves room approaches and projects each fitted shop’s width out to the kerb. The hand-built frontage on Schreiber Street also reserves space for its neighbours. Infill walls, mapped wall segments, trees and poles check those areas before placement. Automatic shop signs skip the individually modelled Santa Rita club buildings.
 
 Include `'beggars'` in the guide IDs passed to `reviewMalta`. The check casts six horizontal rays through the entrance at two heights and tests a player-sized collider along three tracks, from 3 m outside to 2.5 m inside. Verify the open door in both directions and talk to Glenn and Keith. The other shopfronts are exterior models. A clear street arrival does not establish that every façade is visible.
+
+## Mercury and St George's Road in 2026
+
+`public/world/mercury.js` draws the area south of the junction. It replaces
+map footprints that still showed the old houses on the Mercury site. The
+file's coordinates are metres from (40600,19500).
+
+| Part | Source |
+| --- | --- |
+| Lower and Upper Piazza, shopping building, hotel outline, footpaths, roads | [OpenStreetMap](https://www.openstreetmap.org/relation/21255541), read on 30 December 2026 |
+| Steps, broad stair, terrace entrance, stone seats, banded bollards, potted olives, bronze figure | Photograph of April 2024 |
+| Curved white panels, glass guards, hotel floors | Photographs of April 2024 and January 2025 |
+| Exchange front | Photographs of May 2023 |
+| Sculptor of the bronze figures | [Who's Who Malta](https://whoswho.mt/en/bronze-monuments-designed-by-local-artist-zack-ritchie-to-be-installed-in-mercury-towers-open-public-spaces) |
+| ME Malta: twenty floors | [Trade press and booking pages](https://www.travelagentcentral.com/hotels/me-melia-debuts-malta) |
+| Pendergardens tower: sixteen floors as built | [Emporis](https://www.emporis.com/buildings/337765/pendergardens-residential-tower-saint-julians-malta) |
+| VITA hotel, completed in 2025, with a rooftop pool | [Its developer](https://www.g3.com.mt/projects/) |
+
+Estimates: exact heights of both squares above the road, the number of steps,
+the upper floors of the shopping building (it was unfinished in the 2024
+photographs), positions of shop names, café tables and planters, the exact
+plot and front of the VITA hotel, and the fronts of the Pendergardens blocks.
+
+Both squares are lots with a fixed top, so the usual roof and wall collision
+lets people walk on them. Steps are platforms. Lettering here is modelled as
+strokes, because the sign sheet is full.
+
+Photographs compared by eye; none is used in the game:
+
+- [Mercury Tower and the squares, April 2024](https://commons.wikimedia.org/wiki/File:Mercury_Tower.jpg), Jaakko.kulta, CC0
+- [Fibre cement cladding, January 2025](https://commons.wikimedia.org/wiki/File:Fiber_Cement_cladding_on_Mercury_Tower.jpg), Marcin Floryan, CC BY-SA 4.0
+- [Mercury Tower, June 2025](https://commons.wikimedia.org/wiki/File:Mercury_Tower_(06-2025)_-_02.jpg) and the rest of its set, Flibust1er, CC BY 4.0
+- [Mercury Tower, January 2026](https://commons.wikimedia.org/wiki/File:Mercury_Tower,_Paceville.jpg), Stefar70, CC BY-SA 4.0
+- [St Julian's, May 2023](https://commons.wikimedia.org/wiki/File:St_Julian%27s_(Malta).jpg), Jose A., CC BY 2.0
+- The September 2024 drone photograph listed above

@@ -28,7 +28,9 @@ Paired no-entry signs mark the junction. The central strip uses fan-shaped rows 
 
 ## Spinola Bay (`spinola`)
 
-Inverted stone letters, lanterns, end piers and railings mark the western side of the bay. Traditional fishing boats lie offshore. The timber jetty farther east is illustrative. The letters are geometry and their reflection depends on the water renderer. [Visual reference](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_St._George%27s_Road_-_View_on_Love_monument_at_Spinola_Bay.jpg).
+`spinola.js` rebuilds the bay from its OpenStreetMap plan and open photographs. A brick quay runs from the LOVE letters along the coast road to the boatyard, with three slipways into the water. Steps climb to the road. Four arches carry the café terrace. San Giuliano and Raffael stand on the next terrace, with low coloured houses, flats and the boathouses farther east. The south side has a sea wall with railings, the block with round green balconies and the older houses beside it. Rowing boats, covered boats, motor boats and luzzus lie on moorings or on stone blocks in the yard.
+
+Heights, colours, house fronts and boats are read from the photographs and remain approximate. The newest open photographs of the whole bay date from 2021. See the [notes and photo credits](ST-JULIANS-BAYS.md#spinola-bay-rebuilt-december-2026).
 
 ## Balluta Bay (`balluta`)
 

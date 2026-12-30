@@ -192,8 +192,8 @@ const stJohns = (() => {
     const d = Math.hypot(cam.position.x - at[0], cam.position.z - at[2]);
     if (d > 420) { if (plain) plain.visible = body.visible = false; if (full) full.visible = false; return; }
     if (!plain) facade();
-    if (!state && d < reach.load && level <= 2) load();
-    const show = state === "ready" && d < reach.show && level <= 3;
+    if (!state && d < reach.load && PICTURE.interior) load();
+    const show = state === "ready" && d < reach.show && (PICTURE.interior || level === 3);
     body.visible = show; plain.visible = true; plain.material = show ? ghost : MAT; if (full) full.visible = show;
     if (!show) return;
     eye.copy(cam.position).applyMatrix4(back); const p = RIG.position; local.set(p.x, p.y + .72, p.z).applyMatrix4(back); shared.uFigure.value.set(local.x, local.y, local.z, RIG.visible ? .3 : .001);

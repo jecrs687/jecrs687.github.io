@@ -79,7 +79,7 @@ const maltaHeritage=(()=>{
           },null,{ry});
         }
       }
-      if(["spinola","balluta","xlendi","marsaxlokk","comino","georges"].includes(p.id)) {
+      if(["balluta","xlendi","marsaxlokk","comino","georges"].includes(p.id)) {
         for(let j=0;j<16;j++) {
           const x=p.tx+(j%4-1.5)*13+hash2(j,3)*4,z=p.tz+(Math.floor(j/4)-1.5)*14+hash2(8,j)*5;
           if(malta.distance(x,z)<-6) W3D.kit("luzzu",x,z,{y:-.55,ry:hash2(j,7)*1.68,s:1.21,solid:false});

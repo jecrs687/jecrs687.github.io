@@ -451,10 +451,10 @@ ON.setup.push(() => {
   ON.draw.push(() => {
     uniforms.wind.value = calm ? 0 : U.uTime.value * 1.8;
     proj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    if (level === previousLevel && ground.of.length === previousGround && proj.equals(last)) return;
-    previousLevel = level; previousGround = ground.of.length; last.copy(proj);
+    if (PICTURE.grass === previousLevel && uniforms.limit.value === .8 * RN && ground.of.length === previousGround && proj.equals(last)) return;
+    previousLevel = PICTURE.grass; previousGround = ground.of.length; last.copy(proj);
     const split = uniforms.transition.value = .28 * RN, far = uniforms.limit.value = .8 * RN;
-    const keep = level < 2 ? 1 : level < 4 ? 2 : 3;
+    const keep = PICTURE.grass;
     frustum.setFromProjectionMatrix(proj);
     for (const plane of frustum.planes) plane.constant += .38;
     for (const b of batches) b.geometry.instanceCount = 0;

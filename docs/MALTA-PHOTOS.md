@@ -41,4 +41,4 @@ Continentaleurope (486), Alan C. Bonnici (369), Txllxt TxllxT (306), © Ra Boe /
 
 Licences: CC BY-SA 4.0 (1365), CC BY-SA 3.0 (641), CC BY 3.0 (144), CC BY-SA 3.0 de (99), CC BY 2.0 (85), CC BY 4.0 (33), CC BY 2.5 (27), Public domain (21), CC0 (17), CC BY-SA 2.0 (17), No restrictions (4), CC BY-SA 2.5 (1), CC BY-SA 2.0 de (1).
 
-The four further photographs behind the Paceville junction are credited in [PIAZZA.md](PIAZZA.md).
+Further photographs behind the Paceville junction and the Mercury squares are credited in [PIAZZA.md](PIAZZA.md), and those behind Spinola Bay in [ST-JULIANS-BAYS.md](ST-JULIANS-BAYS.md#photographs-used-for-comparison).

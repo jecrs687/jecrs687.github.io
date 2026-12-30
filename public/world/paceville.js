@@ -19,6 +19,7 @@ const paceville=(()=>{
     [323.7,35.5],[325.2,68.2],[262.3,204.9],[222.6,221.6]
   ].map(p=>key(...p)));
   function include(f) {
+    if(!mercury.prepare(f) || !spinola.prepare(f)) return false;
     if(f.type>=100 || f.x0<X-120 || f.x0>X+360 || f.z0<Z-120 || f.z0>Z+245) return true;
     const id=key(f.x0-X,f.z0-Z);
     if(replaced.has(id)) return false;
@@ -100,7 +101,7 @@ const paceville=(()=>{
     parade([155,157],[208,157],[177,218],[211,219],[4,5,4,6],[2,1,8]);
     // Two plots opposite Mercury are building sites. The shop at no. 123
     // stands between them; piazza.js fences off the ground they leave.
-    for(const [lot,pts] of [[estilo,[[146.4,131.4],[157.3,131.8],[159.7,144.2],[149,143]]],[funland,[[160,173],[172.4,173],[185.4,218.3],[177,218]]]]) {
+    for(const [lot,pts] of [[estilo,[[146.4,131.4],[157.3,131.8],[159.7,144.2],[149,143]]],[funland,[[160,173],[172.4,173],[177.9,192],[167.2,192]]]]) {
       const f=row.find(f=>f.id===lot);
       f.pts=pts.map(pos);
       const xs=f.pts.map(p=>p[0]),zs=f.pts.map(p=>p[1]);
@@ -189,6 +190,8 @@ const paceville=(()=>{
   // keeps balconies and transoms parallel to the actual street.
   function draw(f,m,near,base,top) {
     if(f.site==="house") return piazza.house(f,m,near,base,top);
+    if(f.mer) return mercury.draw(f,m,near);
+    if(f.spi) return spinola.draw(f,m,near,base,top);
     if(!f.pv) return false;
     const before=[m.x+m.ox,m.y,m.z+m.oz,m.ry],p=f.pts;
     const faces=THREE.ShapeUtils.triangulateShape(p.map(([x,z])=>new THREE.Vector2(x,z)),[]);
@@ -1620,13 +1623,13 @@ const paceville=(()=>{
     W3D.round(40477.22,19518.29,1.91,3);
   }
   function build(row) {
-    blocks(row); nightlife(); square(); piazza.build(); stairTerraces(); bayStreet();
+    blocks(row); nightlife(); square(); piazza.build(); mercury.build(row); spinola.lots(row); spinola.build(); stairTerraces(); bayStreet();
   }
   function paving(g,x,z) {
     if(Math.hypot(x-X-110,z-Z-52)>340) return;
     g.save();g.translate(...pos(origin));g.rotate(-angle);
     g.fillStyle="#ff0080";g.fillRect(-4,-6.1,82,12.2);
-    g.restore();piazza.paving(g);
+    g.restore();mercury.paving(g);piazza.paving(g);
   }
   function populate(stand) {
     for(const [x,z,ry] of [[40617.4,19575,.84],[40618.6,19575.4,4.24],[40636,19568.7,1.87],[40647,19578,-1.52],[40657,19582,1.4]])

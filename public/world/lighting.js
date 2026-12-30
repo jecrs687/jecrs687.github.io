@@ -101,7 +101,7 @@ const islandLight = (() => {
     frame: { value: null }, depth: { value: null }, bright: { value: null },
     pixel: { value: new THREE.Vector2() }, focus: { value: 0 }, night: U.uNight,
     invProj: { value: cam.projectionMatrixInverse }, viewToLight: { value: new THREE.Matrix4() },
-    lightDir: { value: new THREE.Vector3() }, sunDepth: { value: null }, shafts: { value: 0 },
+    lightDir: { value: new THREE.Vector3() }, sunDepth: { value: null }, shafts: { value: 0 }, corners: { value: 1 },
     air: { value: null }, sunTint: U.uSunCol, airSize: { value: new THREE.Vector2() },
     reprojection: { value: new THREE.Matrix4() }, shutter: { value: 0 },
     clip: { value: new THREE.Vector2(cam.near, cam.far) },
@@ -206,7 +206,7 @@ const islandLight = (() => {
   function resize() {
     const { width: w, height: h } = canvas;
     lastFrame = 0;
-    if (level > 1 || (LOW && level !== 0) || !gl.capabilities.isWebGL2 || !w || !h) {
+    if (!PICTURE.film || !gl.capabilities.isWebGL2 || !w || !h) {
       picture?.dispose();
       bloom?.dispose();
       air?.dispose();
@@ -234,11 +234,11 @@ const islandLight = (() => {
     }
     picture.setSize(w, h);
     bloom.setSize(bw, bh);
-    const scale = LOW || level ? 3 : 2;
+    const scale = PICTURE.air;
     air.setSize(Math.ceil(w / scale), Math.ceil(h / scale));
     haze.setSize(air.width, air.height);
     uniforms.airSize.value.set(air.width, air.height);
-    islandOptics.resize(w, h);
+    islandOptics.resize(PICTURE.mirror ? w : 0, PICTURE.mirror ? h : 0);
     uniforms.pixel.value.set(1 / w, 1 / h);
   }
 
@@ -250,12 +250,12 @@ const islandLight = (() => {
   gl.info.autoReset = false;
   function draw() {
     gl.info.reset();
-    U.uDetail.value = level <= 2 ? 1 : 0;
+    U.uDetail.value = PICTURE.detail ? 1 : 0;
     const p = RIG.position;
     U.uWake.value.set(p.x, p.z, !calm && p.y < .2 ? smooth(0, 4, speed) : 0);
     bits.visible = !calm && !room && RIG.position.x<8000;
-    bits.geometry.setDrawRange(0, Math.ceil(bits.geometry.attributes.position.count / (1 + level * .5)));
-    U.uShadowReach.value = LEVELS[level].map ? LEVELS[level].half : 0;
+    bits.geometry.setDrawRange(0, Math.ceil(bits.geometry.attributes.position.count / (1 + PICTURE.dust * .5)));
+    U.uShadowReach.value = PICTURE.map ? PICTURE.half : 0;
     islandDaylight.draw();
     if (!picture) return primary();
     const exposure = gl.toneMappingExposure;
@@ -268,13 +268,14 @@ const islandLight = (() => {
     const now = performance.now(), elapsed = now - lastFrame;
     inverse.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
     uniforms.reprojection.value.multiplyMatrices(prev, inverse);
-    uniforms.shutter.value = !calm && lastFrame && elapsed < 85 ? Math.min(.62, 8 / Math.max(1, elapsed)) : 0;
+    uniforms.shutter.value = PICTURE.blur && !calm && lastFrame && elapsed < 85 ? Math.min(.62, 8 / Math.max(1, elapsed)) : 0;
     prev.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     lastFrame = now;
     uniforms.lightDir.value.copy(U.uSun.value).transformDirection(cam.matrixWorldInverse);
     uniforms.viewToLight.value.multiplyMatrices(key.shadow.matrix, cam.matrixWorld);
     uniforms.sunDepth.value = key.shadow.map?.texture || null;
-    uniforms.shafts.value = key.shadow.map && !LOW ? 1 - U.uNight.value : 0;
+    uniforms.shafts.value = key.shadow.map && PICTURE.map && PICTURE.shafts ? 1 - U.uNight.value : 0;
+    uniforms.corners.value = PICTURE.ao ? 1 : 0;
     gl.toneMappingExposure = exposure;
     const run = (mesh, target) => { gl.setRenderTarget(target); gl.render(mesh, screen); };
     run(airPass, air);
