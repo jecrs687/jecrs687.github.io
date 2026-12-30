@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><meta name="robots" content="noindex" />
+<title>St John’s Square · realism test</title>
+<style>
+  :root { --paper: #fffdf4; --ink: #14353f; --edge: #c9d8d0; --sun: #ffc629; }
+  * { box-sizing: border-box; } html, body { margin: 0; height: 100%; overflow: hidden; background: #8fb0d4; color: var(--ink); font: 600 15px/1.35 system-ui, sans-serif; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; } #stage:active { cursor: grabbing; }
+  #load { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center; background: linear-gradient(#5f8fc9, #e6d3b1); transition: opacity .7s; } .ready #load { opacity: 0; pointer-events: none; }
+  #load h1 { margin: 0; font-size: 26px; } #track { width: min(280px, 70vw); height: 8px; border-radius: 4px; background: rgba(20,53,63,.2); overflow: hidden; } #bar { height: 100%; width: 4%; background: var(--ink); transition: width .3s; }
+  .key, summary { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--paper); color: inherit; font: inherit; box-shadow: 0 3px 0 var(--edge); cursor: pointer; display: inline-flex; align-items: center; } .key[aria-pressed=true] { background: var(--sun); box-shadow: 0 3px 0 #d99a00; } .key:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  #views { position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 10px; max-width: calc(100vw - 32px); }
+  #info { position: fixed; right: 16px; top: 16px; text-align: right; } #info summary { list-style: none; } #info summary::-webkit-details-marker { display: none; } #info[open] > div { margin-top: 10px; padding: 14px 16px; width: 260px; border-radius: 14px; background: var(--paper); text-align: left; } #info label { display: flex; justify-content: space-between; align-items: center; min-height: 36px; } #info input { width: 20px; height: 20px; accent-color: var(--ink); } #info p { margin: 8px 0 0; font-weight: 500; font-size: 13px; }
+  #old { position: fixed; inset: 0; pointer-events: none; --at: 50%; } #old[hidden] { display: none; } #old .pic { position: absolute; inset: 0; overflow: hidden; clip-path: inset(0 calc(100% - var(--at)) 0 0); } #old img { position: absolute; left: 50%; height: 100%; width: auto; max-width: none; transform: translateX(-50%); } #old::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--at); width: 3px; margin-left: -1px; background: #fff; }
+  #old span { position: absolute; top: 18px; padding: 6px 12px; border-radius: 9px; background: rgba(20,53,63,.8); color: #fff; } #old input { position: absolute; left: 0; right: 0; bottom: 84px; width: 100%; margin: 0; height: 40px; pointer-events: auto; accent-color: var(--sun); }
+  #help { position: fixed; left: 16px; top: 16px; margin: 0; padding: 9px 14px; border-radius: 12px; background: rgba(255,253,244,.92); max-width: min(360px, calc(100vw - 170px)); } body:not([data-view=walk]) #help { display: none; }
+  .thumbs { display: none; } @media (pointer: coarse) { .keys { display: none; } .thumbs { display: inline; } }
+  @media (max-width: 640px) { #views { left: 0; right: 0; max-width: none; padding: 0 16px 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #views .key { flex: none; } #help { max-width: calc(100vw - 226px); } }
+</style>
+</head>
+<body data-view="walk">
+<canvas id="stage" aria-label="A walk through St John’s Square in Valletta. Use the arrow keys to move."></canvas>
+<p id="help"><span class="keys">Walk with WASD or the arrow keys, Shift to run. Drag to look.</span><span class="thumbs">Left thumb walks, right thumb looks.</span></p>
+<div id="old" hidden><div class="pic"><img src="now.webp" alt="The same view in the current game" /></div><span style="left:18px">Current game</span><input id="split" type="range" min="0" max="100" value="50" aria-label="Slide between the current game and the test" /></div>
+<nav id="views" aria-label="Views"><button class="key" data-look="walk" aria-pressed="true">Walk</button><button class="key" data-look="photo" aria-pressed="false">Facade</button><button class="key" data-look="door" aria-pressed="false">Doorway</button><button class="key" data-look="houses" aria-pressed="false">Houses</button><button class="key" data-look="cafe" aria-pressed="false">Café</button><button class="key" id="compare" aria-pressed="false">Compare with the game</button></nav>
+<details id="info"><summary>Techniques&nbsp;·&nbsp;<span id="fps">…</span></summary><div>
+  <label>Baked light <input type="checkbox" data-tech="uBake" checked /></label><label>Building shadows <input type="checkbox" data-tech="uShade" checked /></label><label>Surface relief <input type="checkbox" data-tech="uRelief" checked /></label><label>Weathering <input type="checkbox" data-tech="uAge" checked /></label><label>Fine contact shade <input type="checkbox" data-tech="ao" checked /></label><label>Sunlit air <input type="checkbox" data-tech="shafts" checked /></label><label>Glow <input type="checkbox" data-tech="glow" checked /></label><label>Camera and film <input type="checkbox" data-tech="film" checked /></label>
+  <p>Switch each technique off to see what it adds. Surfaces, sky and café furniture: Poly Haven, CC0.</p></div></details>
+<div id="load" role="status"><h1>St John’s Square</h1><div id="track"><div id="bar"></div></div><div id="step">Starting</div></div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

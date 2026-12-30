@@ -8,7 +8,8 @@ This document outlines the performance optimizations implemented in the portfoli
 - **Route-based Splitting**: Each route loads only necessary code
 - **Vendor Chunks**: Third-party libraries split into logical chunks:
   - `react-vendor`: React core libraries
-  - `3d-vendor`: Three.js and related 3D libraries
+  - `three-vendor`: Three.js alone, shared with the square test page
+  - `3d-vendor`: React Three Fiber
   - `animation-vendor`: Framer Motion and React Spring
   - `charts-vendor`: Recharts library
 

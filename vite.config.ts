@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import path from 'path';
-import { readFileSync } from 'node:fs';
+import { cpSync, readFileSync } from 'node:fs';
 
 // The island scripts share lexical bindings and must execute in document order.
 // Give Rollup one module so it can eliminate unused poses and helpers across files.
@@ -40,9 +40,19 @@ function islandEntry(): Plugin {
   };
 }
 
+// The square test fetches its baked files by name, so they are copied as they are.
+function squareAssets(): Plugin {
+  const dir = 'experiments/cathedral/assets';
+  return {
+    name: 'square-assets',
+    apply: 'build',
+    writeBundle: options => cpSync(path.resolve(__dirname, dir), path.resolve(options.dir ?? 'dist', dir), { recursive: true }),
+  };
+}
+
 export default defineConfig({
   base: '/',
-  plugins: [react(), islandEntry()],
+  plugins: [react(), islandEntry(), squareAssets()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -65,6 +75,7 @@ export default defineConfig({
       input: {
         world: path.resolve(__dirname, 'index.html'),
         app: path.resolve(__dirname, 'app.html'),
+        square: path.resolve(__dirname, 'experiments/cathedral/index.html'),
       },
       output: {
         // Keep shared helpers out of the lazy scene and chart bundles.
@@ -72,7 +83,8 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('/node_modules/')) return;
           if (/\/node_modules\/(react|react-dom|react-router-dom|react-router|scheduler)\//.test(id)) return 'react-vendor';
-          if (/\/node_modules\/(three|@react-three\/fiber)\//.test(id)) return '3d-vendor';
+          if (id.includes('/node_modules/three/')) return 'three-vendor';   // on its own, so the square test needs no React
+          if (id.includes('/node_modules/@react-three/fiber/')) return '3d-vendor';
           if (/\/node_modules\/(framer-motion|motion-dom|motion-utils|react-spring|@react-spring)\//.test(id)) return 'animation-vendor';
           if (id.includes('/node_modules/recharts/')) return 'charts-vendor';
         },

@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Original scans for the square test (47 MB, listed in its README)
+experiments/cathedral/source/
+__pycache__
