@@ -7,7 +7,12 @@ const WAVE = { label: "Wave", yaw: 0, pose: (P, t, a) => addWave(P, t, a, "R") }
 const open = () => busy || dance.on || TALK.on || $("map").open || $("goals").open || $("pause").open;
 addEventListener("keydown", e => { if (!ready || open() || e.ctrlKey || e.metaKey || e.altKey) return; const onBtn = e.target.closest("button, a"); if (KEYS[e.code]) { held.add(KEYS[e.code]); e.preventDefault(); } else if (e.code === "Space" && !onBtn) { e.preventDefault(); if (!e.repeat) jump(); } else if ((e.code === "KeyE" || (e.code === "Enter" && !onBtn)) && !e.repeat) doIt(); else if (PAD.key(e)) e.preventDefault(); else if (e.code === "KeyM" && !e.repeat) openMap(); else if (e.code === "KeyR" && !e.repeat) rideIt(); else if (e.code === "KeyG" && !e.repeat) openGoals(); });
 addEventListener("keyup", e => { if (KEYS[e.code]) held.delete(KEYS[e.code]); if (e.code === "Space") letGo(); PAD.up(e.code); }); for (const n of ["keydown", "keyup"]) addEventListener(n, e => { shift = e.shiftKey; }); addEventListener("blur", () => { held.clear(); shift = false; letGo(); MV.low = false; for (const b of PAD.all) PAD.up(b.key); });
-addEventListener("click", e => { const b = e.target.closest("button"); if (b && e.detail) b.blur(); });
+// Release pointer focus before showModal() remembers the opener. Otherwise
+// closing the map sends the next Space back to the button instead of Jump.
+// Keyboard activation has a zero click count and keeps native focus.
+addEventListener("click", e => {
+  if (e.detail) e.target.closest("button")?.blur();
+}, { capture: true });
 function jump() { if (TALK.on) return TALK.next(); if (!ready || open()) return; if (quest.freeze) { MV.held = true; return; } act(null); if (DRIVE.now) { if (DRIVE.now.jump) DRIVE.now.jump(); return; } MV.held = true; MV.want = .14; }
 const letGo = () => { MV.held = false; };
 const halted = () => open() || quest.freeze;            // a screen is open, or a song holds Emma in place

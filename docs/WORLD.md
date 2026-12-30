@@ -151,6 +151,8 @@ Lamps are baked into the corners of nearby meshes when a chunk is built and fade
 
 ## Moving
 
+- After clicking Map or the minimap and closing it, press Space to jump. When you use Tab to focus a button, Space still activates that button.
+
 - `move()` splits each frame into steps of about 1/120 s, so jumps and speeds are the same on slow and fast screens. `MV.mode` says what Emma is doing: ground, slide, air, glide, fly, pound, rail, zip or swim.
 - Speeds in metres a second: walk 5, run 9.4, dash 15, fly 8.5 or 15 (fast), dive 24. They are at the top of the movement part of `move.js`.
 - Running is a switch, `MV.run`: the Run button, two quick touches of the stick, or a direction key twice; Shift runs while held. It ends when Emma stops. While she runs the same button dashes.
