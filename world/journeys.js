@@ -5,7 +5,7 @@ const journeys = (() => {
   const naples = {x0:1000,z0:-2000,w:4000,d:4000};
   const bounds = x => x>8000 ? malta.bounds : x>700 ? naples : BOUND;
   const localStops = [
-    ["beggars","Beggars Inn",14.4914148,35.9229977,"Triq Schreiber · Paceville. Step past the bar to the VIP lounge at the back."],
+    ["beggars","Beggars Inn",14.4914148,35.9229977,"Triq Schreiber · Paceville. Meet Glenn and Keith inside, by the bar."],
     ["swieqi","Swieqi",14.4834623,35.9197982,"Triq is-Swieqi · Follow the garden walls and apartment terraces towards Paceville."],
     ["sliema","Sliema",14.5052,35.9087,"The seafront across the harbour from Valletta."],
     ["bugibba","Buġibba",14.4147,35.952,"Walk the promenade around St Paul’s Bay."],
@@ -20,13 +20,17 @@ const journeys = (() => {
     return {id,name,x,z,about,wild};
   });
   const nearbyStops=[
-    ["steps","Santa Rita Steps",40519.26,19485.21,40578,19526,-.14],
-    ["baystreet","Bay Street",40507,19477,40488,19484,-.19],
+    ["steps","Santa Rita Steps",40519.26,19485.21,40578,19526,.047],
+    ["baystreet","Bay Street",40502.8,19493.6,40490.6,19480.3,-.37],
     ["piazza","Paceville Piazza",40630,19579,40590,19539,-.089],
     ["havana","Havana",40588,19537,40585,19543,-.24],
     ["footloose","Footloose",40602,19550,40597,19555,-.22]
   ].map(([id,name,x,z,tx,tz,el])=>({id,name,x,z,tx,tz,el,local:true,about:"Paceville · Set a walking waypoint or travel here."}));
-  const stops=[...maltaGuide,...nearbyStops,...localStops];
+  const arterialStops=[
+    {id:"msida",name:"Triq Mikiel Anton Vassalli · Msida",x:40511.45,z:22592,tx:40516,tz:22557,about:"Follow the cutting north past the palm-lined median."},
+    {id:"lija",name:"Triq Il-Mosta · Lija",x:36889,z:21649.92,tx:36932,tz:21659,about:"Follow the tree-lined road towards the cemetery."}
+  ];
+  const stops=[...maltaGuide,...nearbyStops,...arterialStops,...localStops];
   const italy = vesuvio.places.map((p,i)=>({...p,id:["pompei","via","anfiteatro","vesuvio","somma"][i]}));
   const map=$("map"), sheet=$("atlasMap"), pins=$("atlasPins"), list=$("atlasStops"), depart=$("depart");
   const areas=tag("select","atlasAreas");
@@ -34,7 +38,34 @@ const journeys = (() => {
   for(const [value,title] of [["","All destinations"],["guide","50 highlights"],["paceville","Around Paceville"],
       ...Array.from(new Set(maltaGuide.map(p=>p.area)),area=>[area,area]),["other","Other stops"]])
     areas.add(new Option(title,value));
-  list.before(areas);
+  const streets=tag("select","atlasAreas");
+  streets.setAttribute("aria-label","Travel by street in St Julian’s, Swieqi or Valletta");
+  streets.hidden=true;
+  list.before(areas,streets);
+  function showStreets() {
+    streets.hidden=region!==1 || !maltaDistricts.streets.length;
+    if(streets.hidden || streets.options.length) return;
+    streets.add(new Option("Find a street…",""));
+    let group;
+    for(const p of maltaDistricts.streets) {
+      if(group?.label!==p.town) {
+        group=document.createElement("optgroup");
+        group.label=p.town;
+        streets.append(group);
+      }
+      group.append(new Option(p.name,p.id));
+    }
+  }
+  streets.onchange=async()=>{
+    const p=maltaDistricts.streets.find(p=>p.id===streets.value);
+    if(!p || region!==1) return;
+    try { await malta.load(); }
+    catch { $("atlasStory").textContent="Street map unavailable. Try again."; streets.value=""; return; }
+    if(streets.value!==p.id || region!==1) return;
+    areas.value="";
+    zoom=zoomScale.length-1;
+    choose(p);
+  };
   function filterArea() {
     const value=areas.value;
     for(const el of [...list.children,...pins.children]) if(el.place?.id && el.dataset.stop) {
@@ -128,6 +159,7 @@ const journeys = (() => {
   }
   function choose(p) {
     chosen=p;
+    streets.value=p.town?p.id:"";
     actions.hidden=region!==1 || RIG.position.x<8000;
     walk.hidden=Math.hypot(p.x-RIG.position.x,p.z-RIG.position.z)<4;
     clear.hidden=!localMap.marker;
@@ -196,6 +228,8 @@ const journeys = (() => {
   function selectRegion(n,layer) {
     areas.hidden=n!==1; areas.value="";
     region=n; zoom=0; viewport=malta.bounds;
+    showStreets();
+    if(n===1 && streets.hidden) malta.loadDistricts().then(showStreets);
     locate.hidden=RIG.position.x<=8000; tools.hidden=n!==1; minus.disabled=true; plus.disabled=false;
     map.classList.toggle("abroad",!!n);
     $("atlasPanel").hidden=!n;
@@ -240,16 +274,22 @@ const journeys = (() => {
     if(zoom>=3 && zoom<zoomScale.length-1) zoom++;
     choose({id:"malta",name:"Map pin",x,z,wild:true,about:"Find open ground within 125 m of this point."});
   };
+  function arrivalHeading(p,at) {
+    // A portrait screen crops off the left half of the mall when aimed
+    // between the two towers. Bias it towards the lettering on that side.
+    const angle=Math.atan2(p.tx-at[0],p.tz-at[1]);
+    return p.id==="baystreet" && innerWidth<innerHeight ? angle+.34 : angle;
+  }
   async function resolve(p) {
     let at=[p.x,p.z,p.yaw];
     if (p.x>8000) {
       await malta.load();
       const arrivals = {
-        beggars:malta.beggars, mosta:[34898,21148,-2.83],
+        beggars:malta.beggars,
         ursula:[p.x,p.z,-.9076], valletta:[p.x,p.z,2.233], swieqi:[p.x,p.z,2.269]
       };
       at=arrivals[p.id] || malta.landing(p.x,p.z,!p.wild && !p.area && !p.local);
-      if(p.area || p.local) at[2]=Math.atan2(p.tx-at[0],p.tz-at[1]);
+      if(p.area || p.local || p.town || arterialStops.includes(p)) at[2]=arrivalHeading(p,at);
     } else if (!italyBuilt) {
       vesuvio.build(); italyBuilt=true; ATLAS.tex.needsUpdate=true;
     }
@@ -283,8 +323,13 @@ const journeys = (() => {
       if(x>=b.x0 && x<=b.x0+b.w && z>=b.z0 && z<=b.z0+b.d)
         p={id:"malta",name:"Map pin",x,z,wild:true,about:"Explore the Maltese Islands."};
     }
-    if (!p) return fallback;
-    try { return await resolve(p); }
+    try {
+      if(/^street-[a-z]+-\d+$/.test(hash)) {
+        await malta.load();
+        p=maltaDistricts.streets.find(d=>d.id===hash);
+      }
+      return p ? await resolve(p) : fallback;
+    }
     catch(e) { console.warn("Opening the home island",e); return fallback; }
   }
   function activate(P) {
@@ -294,9 +339,10 @@ const journeys = (() => {
     if (x>8000) {
       malta.update(x,z);
       // Check arbitrary pins again once the new tile's parking is indexed.
-      if (P.id.startsWith("malta/") || P.area || P.local) {
+      const directed=P.area || P.local || P.town || arterialStops.some(s=>s.id===P.id);
+      if (P.id.startsWith("malta/") || directed) {
         const next=malta.landing(x,z,false);
-        if(P.area || P.local) next[2]=Math.atan2(P.tx-next[0],P.tz-next[1]);
+        if(directed) next[2]=arrivalHeading(P,next);
         P.at=next;
       }
     }
@@ -322,25 +368,56 @@ const journeys = (() => {
     lastX=x;lastZ=z;
     if(far) { scene.remove(far); far.geometry.dispose(); far.material.dispose(); }
     const mt=x>8000, b=new Builder(), step=mt?28:20, n=mt?136:200;
+    // Grow the cell spacing gradually across bays. An abrupt 8 to 60 metre
+    // transition turned the opposite headland into a row of triangular teeth.
+    const grid=i=>{
+      const u=i-n/2, q=Math.abs(u);
+      const t=Math.max(0,(q-22)/(n/2-22));
+      return Math.sign(u)*(q*7+(step-7)*n/2*t**4);
+    };
     b.room((n+1)**2,n*n*6);
     for(let j=0;j<=n;j++) for(let i=0;i<=n;i++){
-      const u=mt?x+(i-n/2)*step:1000+i*step, v=mt?z+(j-n/2)*step:-2000+j*step;
+      const u=mt?x+grid(i):1000+i*step, v=mt?z+grid(j):-2000+j*step;
       const y=mt?malta.height(u,v):vesuvio.height(u,v);
-      const c=mt?[176,166,116]:vesuvio.color(u,v,y);
-      b.v(u,y<0?-.65:y-1,v,...(y<0?[48,126,156]:c));
+      const patch=mt?noise(u*.037,v*.037):0;
+      const c=mt?[159+32*patch,149+21*patch,99+13*patch]:vesuvio.color(u,v,y);
+      // Keep submerged corners stone-coloured on land triangles. Blue
+      // corners used to bleed across the visible face of a steep shore.
+      b.v(u,y<0?-.65:y-1,v,...(!mt && y<0?[48,126,156]:c));
       if (i && j) { const a=j*(n+1)+i; b.t(a-n-2,a-1,a-n-1); b.t(a-n-1,a-1,a); }
     }
     if (mt) malta.skyline(b,x,z);
     const mat=new THREE.ShaderMaterial({transparent:true,extensions:{derivatives:true},
-      uniforms:{sun:U.uSun,haze:MAT_SIGN.uniforms.fogColor,limit:MAT_SIGN.uniforms.fogFar,day:U.uDay},
-      vertexShader:`attribute vec4 col; varying vec3 color0, point0; varying float wall;
-        void main(){ color0=col.rgb; wall=col.a; point0=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-      fragmentShader:`uniform vec3 sun,haze; uniform float day,limit; varying vec3 color0, point0; varying float wall;
+      uniforms:{sun:U.uSun,haze:MAT_SIGN.uniforms.fogColor,limit:MAT_SIGN.uniforms.fogFar,day:U.uDay,grain:U.uGrain,regionBox:U.uBox},
+      vertexShader:`attribute vec4 col; varying vec3 color0, point0, hillside; varying float wall;
+        void main(){ color0=col.rgb; wall=col.a; hillside=normal; point0=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+      fragmentShader:`uniform vec3 sun,haze; uniform vec4 regionBox; uniform float day,limit; uniform sampler2D grain;
+        varying vec3 color0, point0, hillside; varying float wall;
         void main(){ float d=point0.x>8000.?distance(point0.xz,cameraPosition.xz):distance(point0,cameraPosition);
           float a=smoothstep(.72*limit,limit,d);
+          if(abs(wall-40./255.)<.001 && point0.x>8000.) {
+            vec2 edge=abs(point0.xz-regionBox.xy-.5*regionBox.zw);
+            a*=smoothstep(183.,211.,max(edge.x,edge.y));
+          }
           if (a<.01) discard;
           vec3 normal=normalize(cross(dFdx(point0),dFdy(point0)));
+          bool land=point0.x>8000. && wall==0.;
+          if(land) normal=normalize(hillside);
           vec3 c=color0*day*(.57+.56*max(0.,dot(normal,sun)));
+          if(land) {
+            float rock=1.-smoothstep(.48,.93,normal.y);
+            // Reuse the grain texture at scrub and boulder scale. Project
+            // uphill too, so patches don't stretch down vertical faces.
+            vec2 p=point0.xz;
+            vec3 weight=normal*normal;
+            float scrub=dot(weight,vec3(texture2D(grain,point0.zy/845.).b,
+                texture2D(grain,p/845.).b,texture2D(grain,point0.xy/845.).b));
+            float chips=texture2D(grain,p/207.).b-.5;
+            float fine=1.-smoothstep(.6,2.3,length(fwidth(p)));
+            vec3 soil=mix(vec3(.55,.69,.57),vec3(1.08,.99,.97),smoothstep(.23,.67,scrub));
+            c*=mix(soil,vec3(1.14,1.06,1.23),rock)*(1.+.29*chips*fine);
+            c=mix(vec3(.18,.47,.57)*day,c,smoothstep(-.56,.12,point0.y));
+          }
           // Keep the distant blocks legible through gaps between near buildings.
           if(wall>.0 && abs(normal.y)<.5 && d<480.) {
             float side=abs(normal.x)>.5 ? point0.z : point0.x;
@@ -354,7 +431,10 @@ const journeys = (() => {
             c*=1.-.24*band*fade;
           }
           gl_FragColor=vec4(mix(c,haze,.32+.68*smoothstep(620.,3400.,d)),a); }`});
-    far=new THREE.Mesh(b.geometry(),mat); far.renderOrder=-5; scene.add(far);
+    const geometry=b.geometry();
+    if(mt) geometry.computeVertexNormals();
+    else mat.defaultAttributeValues.normal=[0,1,0];
+    far=new THREE.Mesh(geometry,mat); far.renderOrder=-5; scene.add(far);
   }
   return {bounds,activate,initial,show:layer=>selectRegion(home()||layer?0:RIG.position.x>8000?1:2,layer),
     resize:()=>{if(!region && home()) islandGuide.show(true);}};

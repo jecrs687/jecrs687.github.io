@@ -7,6 +7,7 @@ const islandOptics = (() => {
   const zero = new THREE.Vector2();
   U.uMirror = { value: null };
   U.uMirrorOn = { value: 0 };
+  U.uPoolMirror = { value: 0 };
   U.uMirrorVP = { value: new THREE.Matrix4() };
   const water = sea.material.uniforms;
   water.uBottom = { value: null };
@@ -21,7 +22,7 @@ const islandOptics = (() => {
   let mirror, bottom;
 
   function resize(w, h) {
-    U.uMirrorOn.value = water.uWaterMirror.value = water.uRefract.value = 0;
+    U.uPoolMirror.value = U.uMirrorOn.value = water.uWaterMirror.value = water.uRefract.value = 0;
     if (!w || !h || LOW) {
       mirror?.dispose();
       bottom?.dispose();
@@ -51,11 +52,12 @@ const islandOptics = (() => {
     const eye = cam.position;
     const shore = bottom ? landDist(eye.x, eye.z) : Infinity;
     water.uRefract.value = shore < 42 ? 1 : 0;
-    U.uMirrorOn.value = water.uWaterMirror.value = 0;
-    if (!mirror || room || eye.y > 26) return;
+    U.uPoolMirror.value = U.uMirrorOn.value = water.uWaterMirror.value = 0;
+    const plaza = (eye.x-42316.3)**2+(eye.z-22686.4)**2 < 44**2 && eye.y < 65;
+    if (!mirror || room || eye.y > 26 && !plaza) return;
     const coast = shore < 18;
-    if (!coast && !FLATS.some(f => f.paved >= .5 && !f.r && f.y === 1 && rectDist(eye.x, eye.z, f) < 21)) return;
-    const surface = coast ? sea.position.y : 1;
+    if (!plaza && !coast && !FLATS.some(f => f.paved >= .5 && !f.r && f.y === 1 && rectDist(eye.x, eye.z, f) < 21)) return;
+    const surface = plaza ? 46.622 : coast ? sea.position.y : 1;
     if (eye.y <= surface + .07) return;
 
     // Reflect the eye, forward direction and up vector across the flat road.
@@ -91,7 +93,8 @@ const islandOptics = (() => {
       gl.setRenderTarget(mirror);
       gl.render(scene, mirrorCam);
       U.uMirror.value = mirror.texture;
-      if (coast) water.uWaterMirror.value = 1;
+      if (plaza) U.uPoolMirror.value = 1;
+      else if (coast) water.uWaterMirror.value = 1;
       else U.uMirrorOn.value = 1;
     } finally {
       ground.mesh.visible = showFloor;

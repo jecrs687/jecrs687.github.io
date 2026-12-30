@@ -1,6 +1,6 @@
 Malta regional atlas
 
-Roads, trees, land use, coastlines and building outlines © OpenStreetMap contributors
+Roads, barriers, crossings, street furniture, trees, land use, coastlines and building outlines © OpenStreetMap contributors
 https://www.openstreetmap.org/copyright
 Regional extract via https://download.geofabrik.de/europe/malta.html
 
@@ -14,15 +14,33 @@ https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 
 The derived geodatabase is available under the Open Database License 1.0.
 https://opendatacommons.org/licenses/odbl/1-0/
-Download the derived data alongside this file as islands.bin.gz, routes.json and coasts.json.
-The build recipe is tools/build-malta.py in the source repository.
+Download the derived data alongside this file as islands.bin.gz, streets.bin.gz, routes.json and coasts.json.
+The build recipes are tools/build-malta.py and tools/build-malta-streets.py in the source repository.
 
 The terrain is simplified. Heights, rooflines, doors, window detailing, some
 neighbouring façades and street furniture are estimates for the game.
 This map is for virtual exploration only.
+
+Supplemental roof estimates and possible tree crowns (heights.bin.gz and canopy.bin.gz)
+Planning Authority, Malta, Digital Surface Model 2018
+https://portal.data.gov.mt/dataset/digital-surface-model-2018
+Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+The survey was resampled, cropped, compared to local road elevations and
+calibrated against existing map labels to infer missing heights. The derived
+database is offered under ODbL 1.0. Elevated clusters outside mapped roofs
+and roadways were filtered to estimate possible vegetation. See
+tools/build-malta-heights.py and tools/build-malta-canopy.py.
 
 Surface textures (separate from the Open Database License map data)
 Poly Haven, Sandstone Blocks 04, https://polyhaven.com/a/sandstone_blocks_04
 Poly Haven, Concrete Pavement 02, https://polyhaven.com/a/concrete_pavement_02
 CC0 1.0, https://polyhaven.com/license
 Colour and normal maps converted to WebP, with smaller copies for phones.
+
+District street names, public routes and venue points © OpenStreetMap contributors.
+Local Councils Units and Boundaries, Malta Data Portal, LGD Inspire.
+https://portal.data.gov.mt/dataset/local-councils-units-and-boundaries
+Council areas were used to select venues and group clipped street segments.
+Download the derived ODbL data as districts.json.gz alongside this file.
+The build recipe is tools/build-malta-districts.py in the source repository.
+Shop positions, street furniture, signs and buildings in the game are interpretations.

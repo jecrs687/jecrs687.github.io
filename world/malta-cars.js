@@ -4,10 +4,10 @@
 const maltaCars = (() => {
   const shapes = [
     [3.53,.85,1.46,1.49,1.18], // city hatch
-    [4.39,.89,1.43,1.54,.92],  // saloon
+    [4.39,.91,1.46,1.59,.81],  // saloon
     [4.48,.94,1.55,2.07,1.69], // estate
     [4.18,1.02,1.67,1.92,1.51], // crossover
-    [4.36,1.05,1.93,2.06,1.95], // delivery van
+    [4.36,1.05,1.93,2.034,1.96], // delivery van
     [4.12,.82,1.31,1.55,.68]   // coupé
   ];
   const paints=["#184590","#eeeae2","#a5acb4","#19262e","#882423","#bdbfc6",
@@ -53,8 +53,9 @@ const maltaCars = (() => {
   }
   // Rounded sections with longitudinal crown. Encode the outward normal
   // in the lamp bytes so cars can share the street mesh and its draw call.
-  function coachwork(m,levels,color,tag) {
-    const rgb=rgbOf(color), segments=LOW?3:5, n=4*(segments+2);
+  function coachwork(m,levels,color,tag,cargoPaint=null) {
+    const rgb=rgbOf(color), segments=LOW?3:5, n=4*(segments+2)+(cargoPaint?2:0);
+    const cargo=cargoPaint && rgbOf(cargoPaint);
     const start=m.n;
     m.room(n*levels.length,6*n*(levels.length-1)+3*(n-2));
     for(let k=0;k<levels.length;k++) {
@@ -62,11 +63,18 @@ const maltaCars = (() => {
       const prev=levels[Math.max(0,k-1)], next=levels[Math.min(k+1,levels.length-1)];
       for(let corner=0;corner<4;corner++) {
         const ex=corner===0 || corner===3 ? 1:-1, ez=corner<2?1:-1;
-        for(let i=0;i<=segments+1;i++) {
-          const mid=i===segments+1;
+        // Split the van at the B pillars. Separate glass and metal vertices
+        // share the same seam, avoiding the old intersecting cargo box.
+        const split=cargo && corner%2===0;
+        for(let i=0;i<=segments+(split?2:1);i++) {
+          const mid=i>segments;
+          const t=k/(levels.length-1);
+          const metal=cargo && (split && i===segments+2 ? ex<0 : ex>0);
+          const tone=metal?cargo:rgb, material=metal?9:tag;
           const angle=(corner+(mid?1:i/segments))*Math.PI/2;
           const nx=Math.cos(angle),nz=Math.sin(angle);
-          const x=mid && corner%2===0 ? (front+rear)*.5 : (ex>0?rear:front)+r*(nx-ex);
+          const x=mid && corner%2===0 ? (split ? .16+.05*t : (front+rear)*.5)
+            : (ex>0?rear:front)+r*(nx-ex);
           const z=mid && corner%2===1 ? 0 : (width-r)*ez+r*nz;
           const dx=next[ex>0?2:1]-prev[ex>0?2:1];
           const rise=next[0]-prev[0], dw=next[3]-prev[3];
@@ -76,12 +84,12 @@ const maltaCars = (() => {
           const ny=k===levels.length-1 && tag===9 ? 4 : -(nx*dx+Math.abs(nz)*dw)/rise;
           const scale=127/Math.hypot(a,ny,b);
           const shade=tag===9?clamp(.58+y*.49,.57,1):1;
-          const j=m.v(x+nx*bow,y,z+nz*bow,rgb[0]*shade,rgb[1]*shade,rgb[2]*shade,tag);
+          const j=m.v(x+nx*bow,y,z+nz*bow,tone[0]*shade,tone[1]*shade,tone[2]*shade,material);
           // The glass has one tint, so its colour bytes can carry local
           // windscreen coordinates and the amount of front-facing glass.
-          if(tag===10) {
+          if(material===10) {
             m.col[4*j]=Math.round((z/width+1)*127.5);
-            m.col[4*j+1]=k*255;
+            m.col[4*j+1]=Math.round(t*255);
             m.col[4*j+2]=Math.round(Math.max(0,-nx)*255);
           }
           m.lit[j*4]=128+scale*(m.c*a+m.s*b);
@@ -93,6 +101,7 @@ const maltaCars = (() => {
       const row=start+k*n;
       for(let i=0;i<n;i++) {
         const a=row+i,b=row+(i+1)%n;
+        if(cargo && m.col[4*a+3]!==m.col[4*b+3]) continue;
         m.t(a-n,a,b-n); m.t(b-n,a,b);
       }
     }
@@ -142,60 +151,110 @@ const maltaCars = (() => {
     }
     m.blob(.052,.052,.019,"#858a90",x,.308,s*.881,{rough:0,glow:1});
   }
-  function draw(m,car,far=false) {
+  // Fit the lamp surround to the rising bonnet instead of projecting a
+  // rectangular housing out past the bumper. The ends wrap into the wings.
+  function headlamp(m,end,belt,s,van) {
+    const n=LOW?6:9;
+    const p=(t,v,offset=0)=>{
+      const half=(van?.098:.077)*(.34+.66*Math.sin(Math.PI*t)**.46);
+      const y=.031*t+.027*t*t+v*half;
+      return [-end+.018+.064*t**4+y*.48-offset,belt-.247+y,s*(.326+.435*t)];
+    };
+    m.room((n+1)*4,n*18);
+    for(let j=0;j<=n;j++) {
+      const t=j/n;
+      for(const [v,tone] of [[-1,black],[-.75,"#505d67"],[.77,"#353f4a"],[1,black]])
+        m.v(...p(t,v),...rgbOf(tone),1);
+      if(!j) continue;
+      for(let i=m.n-4;i<m.n-1;i++) {
+        const a=s>0?i-4:i,b=s>0?i:i-4;
+        m.t(a,b,a+1);m.t(b,b+1,a+1);
+      }
+    }
+    for(let j=1;j<=n;j++)
+      m.beam(p((j-1)/n,-.69,.009),p(j/n,-.69,.009),.008,"#dce8ee",{glow:1});
+    for(const t of [.229,.536]) {
+      m.blob(.026,.051,.057,chrome,...p(t,0,.01),{rough:0,glow:1});
+      m.blob(.024,.037,.041,"#728795",...p(t,0,.021),{rough:0,glow:2});
+    }
+    m.beam(p(.79,-.31,.016),p(.914,.3,.016),.015,"#d89a56");
+  }
+  function vanDoors(m,belt,roof,paint) {
+    // Pressed rear panels and split tailgate. The seam follows the slight
+    // crown in the end wall. Side tracks run below the loading panels.
+    const line="#494d50";
+    m.beam([2.145,.54,0],[2.074,belt,0],.009,line);
+    m.beam([2.074,belt,0],[2.002,roof-.09,0],.009,line);
+    m.box(.049,.047,.221,black,2.119,.816,.136);
+    for(const s of [-1,1]) {
+      m.beam([.378,belt+.019,s*.794],[1.89,belt+.019,s*.783],.018,"#969a97");
+      m.beam([.378,belt+.012,s*.797],[1.89,belt+.012,s*.785],.009,line);
+      m.beam([1.57,belt,s*.785],[1.58,roof-.091,s*.716],.006,line);
+      m.beam([.21,roof-.11,s*.716],[1.58,roof-.11,s*.716],.006,line);
+      m.beam([.32,belt-.194,s*.832],[.32,belt-.031,s*.803],.019,black);
+      m.beam([-1.12,.42,s*.819],[1.12,.42,s*.819],.045,line);
+      // Narrow vertical lenses flank the rear doors.
+      m.beam([2.108,.79,s*.657],[2.019,1.38,s*.657],.063,"#6e1720");
+      m.beam([2.16,.868,s*.657],[2.095,1.331,s*.657],.027,"#c73a35");
+      m.box(.025,.071,.109,chrome,2.16,.909,s*.657);
+      for(const y of [.552,1.55]) m.box(.079,.068,.098,line,y>1?2.008:2.134,y,s*.562);
+      for(let i=1;i<=3;i++)
+        m.box(1.72,.037,.037,paint,.79,roof+.034-.007*i*i,s*.14*i,{glow:1});
+    }
+  }
+  function draw(m,car,far=false,moving=false) {
     const signs=m.signs.length;
     const {kind,paint,length}=car, [,belt,roof,rear,pillar]=shapes[kind];
-    const van=kind===4, end=length/2, axle=end-.63, nose=van?-1.49:-1.19;
-    const crown=van?-.84:kind===5?-.26:-.52;
-    const waist=[belt,nose,rear,.777,.118], upper=[roof-.088,crown,pillar,.659,.142];
+    const van=kind===4, saloon=kind===1, end=length/2, axle=end-.63;
+    const nose=van?-1.49:saloon?-1.123:-1.19;
+    const crown=van?-.84:kind===5?-.26:saloon?-.413:-.52;
+    const waist=[belt,nose,rear,.777,.139], upper=[roof-.088,crown,pillar,van?.706:.659,.176];
     const first=m.n;
     if(far) {
       distantShell(m,[[.186,-end+.09,end-.09,.731,.21],[.31,-end,end,.81,.24],
         [belt-.19,-end+.035,end-.03,.825,.218],[belt-.08,-end+.216,end-.085,.81,.202],waist],paint,1);
-      distantShell(m,[waist,upper],glass,2);
+      if(van) coachwork(m,[waist,upper],glass,10,paint);
+      else distantShell(m,[waist,upper],glass,2);
       distantShell(m,[upper,[roof,crown+.12,pillar-.12,.56,.13]],paint,1);
     } else {
-      const corner=kind===4 ? .18 : kind===5 ? .32 : .265;
+      const corner=van ? .218 : (kind===5||saloon ? .32 : .265);
       coachwork(m,[[.162,-end+.105,end-.12,.737,.25],
         [.239,-end+.016,end-.035,.778,.276],[.331,-end+.021,end-.03,.794,corner],
         [belt-.304,-end+.048,end-.061,.81,corner],
         [belt-.191,-end+.085,end-.07,.823,corner],
         [belt-.118,-end+.168,end-.088,.817,.214],
-        [belt-.074,-end+.272,end-.126,.804,.204],waist],paint,9);
-      coachwork(m,[waist,upper],glass,10);
-      coachwork(m,[upper,[roof-.048,crown+.024,pillar-.026,.642,.16],
-        [roof-.016,crown+.102,pillar-.128,.541,.17],
-        [roof,crown+.26,pillar-.26,.401,.17]],paint,9);
+        [belt-.074,-end+.272,end-.126,.804,.204],
+        [belt-.026,(nose-end+.263)*.5,(rear+end-.126)*.5,.793,.178],waist],paint,9);
+      const mid=[(belt+roof-.088)*.5,(nose+crown)*.5-.037,
+        (rear+pillar)*.5+(van?.009:.032),(.777+upper[3])*.5+.012,.162];
+      coachwork(m,[waist,mid,upper],glass,10,van?paint:null);
+      coachwork(m,[upper,[roof-.048,crown+.024,pillar-.026,upper[3]-.016,.178],
+        [roof-.016,crown+.102,pillar-.11,upper[3]-.098,.197],
+        [roof+.019,crown+.26,pillar-.26,.412,.17],
+        [roof+(saloon?.058:.034),crown+.39,pillar-.366,.257,.148]],paint,9);
     }
     m.box(length-.28,.1,1.39,black,0,.123,0);
-    if(van) m.box(1.86,roof-belt-.049,1.56,paint,1.09,belt,0,{tz:.875,tx:.942,glow:1});
+    if(van && !far) vanDoors(m,belt,roof,paint);
     for(const s of [-1,1]) {
-      const low=s*.794, high=s*.679;
-      m.beam([nose+.096,belt,low],[crown+.084,roof-.08,high],.036,paint,{glow:1});
-      m.beam([rear-.135,belt,low],[pillar-.135,roof-.08,high],.047,paint,{glow:1});
+      const low=s*.789, high=s*(upper[3]+.006);
+      m.beam([nose+.121,belt,low],[crown+.138,roof-.08,high],.036,paint,{glow:1});
+      if(!van) m.beam([rear-.135,belt,low],[pillar-.135,roof-.08,high],saloon?.056:.047,paint,{glow:1});
       m.beam([.16,belt,low],[.21,roof-.08,high],.051,black);
       for(const e of [-1,1]) {
         const x=e*axle;
         if(!far) { wheel(m,x,s,kind%2?6:5); arch(m,x,s,paint); }
         else m.box(.56,.54,.17,tyre,x,.012,s*.763);
-        const lens=e<0?"#cad6df":"#b92019";
-        m.beam([e*(end-.026),belt-.245,s*.347],[e*(end-.092),belt-.19,s*.723],.068,lens,{glow:1});
-        if(far) continue;
-        if(e<0) {
-          // Dark housing with two inset projector lenses and an amber marker.
-          m.beam([-end+.025,belt-.235,s*.35],[-end+.117,belt-.17,s*.708],.097,"#252e35");
-          m.beam([-end-.036,belt-.24,s*.362],[-end+.048,belt-.178,s*.702],.057,"#404955");
-          for(const t of [0,1]) {
-            const a=-end-.079+t*.035,b=belt-.228+t*.023,c=s*(.433+.126*t);
-            m.blob(.024,.049,.06,chrome,a,b,c,{rough:0,glow:1});
-            m.blob(.014,.034,.04,"#768ba0",a-.018,b,c,{rough:0,glow:2});
-          }
-          m.box(.033,.049,.052,"#df933c",-end-.004,belt-.208,s*.677);
-          m.beam([-end-.097,belt-.284,s*.36],[-end+.004,belt-.231,s*.71],.011,"#d9e6ea");
-          m.beam([-end+.004,belt-.231,s*.71],[-end+.041,belt-.146,s*.726],.011,chrome);
+        if(far) {
+          const lens=e<0?"#cad6df":"#b92019";
+          m.beam([e*(end-.026),belt-.245,s*.347],[e*(end-.092),belt-.19,s*.723],.068,lens,{glow:1});
+          continue;
         }
-        m.beam([e*(end+.005),belt-.257,s*.358],[e*(end-.049),belt-.215,s*.71],.023,e<0?"#faf4db":"#ed5745");
-        m.box(.165,.033,.034,chrome,e<0?-.046:.881,belt-.155,s*.824);
+        if(e<0) headlamp(m,end,belt,s,van);
+        if(!van || e<0) {
+          const u=e<0?-.046:.881;
+          m.blob(.097,.027,.015,"#393b3d",u,belt-.16,s*.833,{rough:0});
+          m.box(.149,.024,.026,chrome,u,belt-.147,s*.851);
+        }
       }
       if(far) continue;
       m.beam([.163,.243,s*.807],[.163,belt-.17,s*.839],.006,black);
@@ -206,27 +265,30 @@ const maltaCars = (() => {
       // Wiper sweeps sit just proud of the curved front screen.
       const wipe=(h,z)=>[nose+(crown-nose)*h-.051,belt+h*(roof-.088-belt),s*z];
       m.beam(wipe(.038,.583),wipe(.116,.064),.011,black);
-      m.beam([nose+.13,belt,low],[rear-.09,belt,low],.013,chrome);
+      m.beam([nose+.13,belt,low],[van?.16:rear-.09,belt,low],.013,van?black:chrome);
       m.beam([-.82,belt,low],[-.78,belt+.089,s*.896],.032,black);
       m.blob(.103,.065,.101,paint,-.78,belt+.107,s*.923,{rough:0,glow:1});
 
       const face=s*(end+.014);
       m.box(.05,.142,.548,black,face,.362,0);
-      m.sign(plates[car.plate],.518,.116,face+s*.03,.375,0,{ry:s*Math.PI/2});
+      m.sign(plates[car.plate],.518,.116,face+s*.037,.375,0,{ry:s*Math.PI/2});
     }
     if(!far) {
       // Recessed tail lamps, high stop light and exhaust tip.
       const y=belt-.277;
-      for(const s of [-1,1]) {
-        m.box(.035,.126,.317,"#791827",end+.012,y,s*.53);
-        m.box(.028,.046,.282,"#f04431",end+.034,y+.062,s*.53,{glow:NIGHT});
-        m.box(.027,.026,.132,chrome,end+.034,y+.016,s*.47);
+      if(!van) for(const s of [-1,1]) {
+        const tail=(z,h,d)=>[end-.018-.12*Math.max(0,z-.49)**2*9+d,y+h,s*z];
+        for(const [a,b] of [[.337,.53],[.53,.661],[.661,.755]]) {
+          m.beam(tail(a,.068,-.018),tail(b,.068,-.018),.057,"#791827");
+          m.beam(tail(a,.082,.031),tail(b,.082,.031),.017,"#e04a35",{glow:1});
+        }
+        m.beam(tail(.38,.034,.031),tail(.49,.034,.031),.011,chrome);
       }
       m.box(.03,.037,.352,"#90222a",pillar+.01,roof-.11,0);
       m.box(.17,.067,.11,"#80858a",end-.073,.156,.509);
       m.box(.016,.047,.079,black,end+.015,.164,.509);
     }
-    m.box(.084,.186,.678,black,-end+.009,belt-.33,0,{tz:1.1});
+    m.box(.067,.177,.678,black,-end+.037,belt-.33,0,{tz:1.1});
     if(!far) {
       // Lower air intake, fluted grille and recessed running lamps.
       for(const side of [-1,1]) {
@@ -234,14 +296,16 @@ const maltaCars = (() => {
         m.box(.032,.022,.164,"#d2d9cb",-end-.039,.355,side*.559);
         m.beam([-end-.033,.223,side*.1],[-end+.012,.245,side*.653],.018,"#50565c");
       }
-      for(let i=-6;i<=6;i++) m.box(.015,.156,.009,"#383d41",-end-.039,belt-.313,i*.049);
-      m.blob(.022,.047,.047,chrome,-end-.061,belt-.23,0,{rough:0,glow:1});
+      for(let i=-6;i<=6;i++) m.box(.015,.156,.009,"#383d41",-end-.002,belt-.313,i*.049);
+      m.blob(.022,.047,.047,chrome,-end-.021,belt-.23,0,{rough:0,glow:1});
     }
     m.box(.05,.086,1.076,black,-end+.006,.265,0);
-    for(let i=0;i<3;i++) m.box(.01,.009,.646,chrome,-end-.048,belt-.302+i*.056,0);
+    for(let i=0;i<3;i++) m.box(.01,.009,.646,chrome,-end-.012,belt-.302+i*.056,0);
     if(!far && (kind===2 || kind===3)) for(const s of [-1,1])
       m.beam([crown+.19,roof,s*.486],[pillar-.18,roof,s*.486],.025,black);
 
+    // A moving vehicle follows both axles in its world transform.
+    if(moving) return;
     // Sample the slope under both axles. Keep the entire body rigid.
     const X=m.x+m.ox,Z=m.z+m.oz;
     const h=(x,z)=>groundH(X+m.c*x+m.s*z,Z-m.s*x+m.c*z)-m.y;
@@ -261,16 +325,152 @@ const maltaCars = (() => {
       }
     }
   }
+  // A step-through scooter on its centre stand. The axle and mudguard
+  // share a radial section, with open space between the wheel spokes.
+  function scooterWheel(m,x,paint,far) {
+    const n=far?12:LOW?16:24, radius=.238;
+    const radial=(r,i,z)=>[x+r*Math.cos(i*TAU/n),radius+r*Math.sin(i*TAU/n),z];
+    const section=far ? [[.14,-.054,chrome],[radius,-.042,tyre],[radius,.042,tyre],[.14,.054,chrome]]
+      : [[.151,-.038,chrome],[.164,-.057,chrome],[.172,-.062,black],[.207,-.061,tyre],
+        [radius,-.025,"#222324"],[radius,.025,"#222324"],[.207,.061,tyre],
+        [.172,.062,black],[.164,.057,chrome],[.151,.038,chrome]];
+    const k=m.n;
+    m.room(n*section.length,n*section.length*6);
+    for(const [r,z,tone] of section)
+      for(let j=0;j<n;j++) m.v(...radial(r,j,z),...rgbOf(tone));
+    for(let i=0;i<section.length;i++) for(let j=0;j<n;j++) {
+      const p=k+i*n,q=k+((i+1)%section.length)*n,l=(j+1)%n;
+      m.t(p+j,p+l,q+j);m.t(p+l,q+l,q+j);
+    }
+    if(far) {
+      m.box(.132,.124,.144,black,x,.177,0);
+      return;
+    }
+    for(let i=0;i<6;i++) m.beam(radial(.018,i*n/6,0),radial(.16,(i+.14)*n/6,0),.014,"#909597");
+    m.blob(.052,.052,.079,"#676967",x,radius,0,{rough:0});
+    if(x>0) return;
+    m.blob(.095,.095,.012,"#898f91",x,radius,.041,{rough:0});
+    m.box(.043,.077,.038,"#464540",x+.077,.235,.049);
+    // Rolled front fender with two narrow turned-down edges.
+    const start=m.n;
+    m.room(13*4,12*3*12);
+    for(let i=0;i<=12;i++) {
+      const a=.29+2.42*i/12;
+      for(const [r,z] of [[.251,-.086],[.28,-.048],[.28,.048],[.251,.086]])
+        m.v(x+r*Math.cos(a),radius+r*Math.sin(a),z,...rgbOf(paint),1);
+      if(i) for(let p=start+4*i;p<start+4*i+3;p++) {
+        m.t(p-4,p,p+1);m.t(p-4,p+1,p-3);
+        m.t(p-4,p+1,p);m.t(p-4,p-3,p+1);
+      }
+    }
+  }
+  // Circular profiles along X for the headlamp bezel and silencer.
+  function scooterTrim(m,y,z,slope,profile) {
+    const n=LOW?10:16;
+    m.room(profile.length*n,6*n*(profile.length-1));
+    for(let i=0;i<profile.length;i++) {
+      const [x,r,color]=profile[i],k=m.n;
+      for(let j=0;j<n;j++) m.v(x,y+slope*x+r*Math.cos(j*TAU/n),z+r*Math.sin(j*TAU/n),...rgbOf(color),1);
+      if(i) for(let j=0;j<n;j++) {
+        const a=k+j,b=k+(j+1)%n;
+        m.t(a-n,b-n,a);m.t(a,b-n,b);
+      }
+    }
+  }
+  function moped(m,seed,far=false) {
+    const color=paints[Math.floor(hash2(seed,818)*paints.length)];
+    const seat=hash2(seed,72)<.24?"#6e4430":"#282629";
+    const carrier=hash2(seed,183)<.34;
+    const shell=(levels,tone)=>far?distantShell(m,levels,tone,1):coachwork(m,levels,tone,9);
+    for(const x of [-.665,.629]) scooterWheel(m,x,color,far);
+    // Bulged engine cowling, tapered steering column and leg shield.
+    shell([[.235,-.062,.285,.136,.093],[.387,-.06,.59,.201,.146],
+      [.522,-.037,.859,.246,.159],[.641,.014,.886,.253,.173],
+      [.728,.045,.811,.185,.153]],color);
+    shell([[.226,-.476,-.274,.181,.09],[.398,-.498,-.341,.224,.074],
+      [.583,-.593,-.398,.246,.089],[.802,-.597,-.414,.228,.088],
+      [.925,-.512,-.404,.142,.051]],color);
+    m.box(.636,.068,.385,color,-.164,.207,0,{glow:1});
+    m.box(.549,.032,.349,black,-.152,.274,0);
+    distantShell(m,[[.695,.043,.799,.182,.146],[.782,.037,.793,.168,.152],
+      [.815,.124,.723,.131,.126]],seat,0);
+    m.beam([-.47,.833,0],[-.446,1.033,0],.044,black);
+    if(far) {
+      m.box(.198,.152,.246,color,-.467,.947,0,{glow:1,tx:.77,tz:.86});
+      m.box(.04,.108,.123,"#ecedd7",-.572,.975,0);
+    } else {
+      shell([[.924,-.525,-.411,.063,.053],[.984,-.581,-.372,.141,.097],
+        [1.064,-.584,-.381,.16,.096],[1.121,-.549,-.412,.107,.062],
+        [1.136,-.51,-.445,.049,.029]],color);
+      scooterTrim(m,1.029,0,0,[[-.65,0,"#f8f3da"],[-.644,.059,"#b6c8d0"],
+        [-.647,.068,chrome],[-.642,.076,"#65727b"],[-.603,.083,chrome],[-.531,.081,black]]);
+      m.beam([.813,.688,0],[.895,.645,0],.044,color,{glow:1});
+    }
+    m.box(.051,.072,.168,"#a72621",.893,.624,0,{tx:.67});
+    for(const s of [-1,1]) {
+      m.beam([-.665,.237,.086*s],[-.474,.731,.086*s],.022,chrome);
+      m.beam([-.478,1.036,0],[-.398,1.009,.333*s],.019,black);
+      m.beam([-.445,1.037,.178*s],[-.477,1.231,.285*s],.009,chrome);
+      if(far) m.box(.038,.094,.112,black,-.479,1.19,.287*s);
+      else m.blob(.027,.051,.069,black,-.479,1.239,s*.287,{rough:0});
+      m.beam([.228,.241,.081*s],[.14,.011,.13*s],.012,black);
+      if(far) continue;
+      m.beam([-.665,.238,.086*s],[-.585,.447,.086*s],.031,"#6f787b");
+      m.beam([.134,.27,.085*s],[.629,.238,.085*s],.031,"#575b5d");
+      m.beam([.622,.246,.101*s],[.455,.54,.138*s],.022,"#434340");
+      m.beam([-.445,1.024,.221*s],[-.399,1.008,.336*s],.026,"#262729");
+      m.beam([-.477,1,.227*s],[-.443,.99,.332*s],.007,chrome);
+      m.blob(.012,.043,.061,"#a5b2bd",-.455,1.238,.287*s,{rough:0,glow:2});
+      m.blob(.034,.055,.025,"#e7903f",-.586,.739,.168*s,{rough:0,glow:1});
+      m.blob(.035,.034,.028,"#e48e39",.855,.625,.141*s,{rough:0});
+      m.beam([.471,.717,.178*s],[.807,.752,.15*s],.013,chrome);
+      m.beam([.807,.752,.15*s],[.831,.669,.128*s],.013,chrome);
+      m.box(.046,.013,.067,black,.14,0,.13*s);
+    }
+    if(carrier) {
+      m.box(.332,.049,.35,black,.791,.788,0);
+      distantShell(m,[[.829,.632,.944,.18,.081],[.97,.592,.974,.202,.096],
+        [1.055,.616,.936,.193,.088],[1.085,.681,.879,.13,.081]],"#37393a",0);
+      m.box(.017,.034,.275,"#983026",.979,.952,0);
+    }
+    if(far) return;
+    // Left transmission cover, right silencer and rear number-plate bracket.
+    m.blob(.321,.112,.073,"#484a4a",.381,.274,-.132,{rough:0});
+    m.blob(.102,.098,.049,"#646665",.616,.245,-.127,{rough:0});
+    scooterTrim(m,.135,.153,.17,[[.226,.027,black],[.334,.063,"#55575a"],
+      [.829,.067,"#484b4e"],[.868,.057,chrome],[.867,.028,black],[.836,.003,black]]);
+    m.beam([.416,.221,.206],[.82,.287,.206],.018,chrome);
+    m.beam([.824,.56,0],[.948,.344,0],.042,black);
+    m.box(.036,.123,.205,black,.938,.327,0);
+    m.box(.015,.104,.191,"#eee9da",.959,.336,0);
+    m.box(.008,.101,.024,"#204687",.97,.336,.081);
+    for(let i=-1;i<=1;i++) m.box(.009,.038,.021,black,.97,.374,i*.041-.011);
+    for(let i=0;i<3;i++) m.box(.012,.017,.106,black,-.636,.626+.044*i,0);
+  }
+
   // Store soft underbody shadows in the paving alpha. This follows the
   // ground triangles, even on an incline, without drawing a second surface.
   function shade(g,x,z,ry,car) {
     g.save(); g.translate(x,z); g.rotate(-ry);
     g.globalCompositeOperation="destination-out";
-    for(const [pad,alpha] of [[.22,.16],[.06,.33],[-.08,.46]]) {
+    const end=car.length/2;
+    // A diffuse footprint under the overhangs, with a deeper contact patch
+    // at each tyre. Use the same pivot and track width as wheel().
+    for(const [pad,alpha] of [[.35,.061],[.21,.13],[.089,.21],[-.025,.29],[-.14,.43]]) {
       g.globalAlpha=alpha;
-      g.fillRect(-car.length/2-pad,-.83-pad,car.length+2*pad,1.66+2*pad);
+      g.beginPath();
+      g.roundRect(-end-pad,-.81-pad,car.length+2*pad,1.62+2*pad,.39+pad);
+      g.fill();
+    }
+    for(const fx of [-1,1]) for(const fz of [-1,1]) {
+      for(const [r,a] of [[.428,.23],[.287,.51]]) {
+        g.globalAlpha=a;
+        g.beginPath();
+        g.ellipse(fx*(end-.63),fz*.763,r,r*.69,0,0,TAU);
+        g.fill();
+      }
     }
     g.restore();
   }
-  return {spec,draw,shade,prepare};
+  return {spec,draw,moped,shade,prepare};
 })();

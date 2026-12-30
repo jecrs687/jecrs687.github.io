@@ -37,7 +37,7 @@ const maltaSites=(()=>{
   function level(x,z,h) {
     if(Math.abs(x-point[0])<72 && Math.abs(z-point[1])<72) {
       const [u,v]=turn(x-point[0],z-point[1],-point[2]);
-      return lerp(15.2,h,smooth(0,16,Math.max(Math.abs(u)-40,-v-7,v-23)));
+      return lerp(15.2,h,smooth(0,16,Math.max(Math.abs(u)-40,-v-7,v-27)));
     }
     if(Math.abs(x-mercury[0])<54 && Math.abs(z-mercury[1])<58)
       return lerp(26,h,smooth(32,54,Math.hypot(x-mercury[0],z-mercury[1])));
@@ -55,10 +55,12 @@ const maltaSites=(()=>{
     for(const e of both) for(let i=0;i<3;i++) {
       const [x,z]=local(point,e*(12+8*i),7);
       W3D.round(x,z,.77,1);
+      if(i===0) W3D.kit("palm_a",x,z,{s:1.28,y:15.95,solid:false,ry:e*1.4});
       W3D.put(x,z,m=>{
         m.cyl(.58,.82,.77,14,"#aba394");
         m.cyl(.83,.83,.09,14,cream,0,.76);
         m.cyl(.76,.76,.05,14,"#554338",0,.82);
+        if(i===0) return;
         m.cyl(.13,.083,1.91,8,"#775338",0,.87);
         for(let j=0;j<8;j++) {
           const a=j*2.4;
@@ -139,9 +141,25 @@ const maltaSites=(()=>{
   }
   function mall(m,near) {
     m.at(point[0],15.2,point[1],point[2]);
+    // Dark setts in Pjazza Tigné, interrupted by parallel stainless
+    // drainage slots. Keep the surface inside the level terrace.
+    m.floor(77,30.5,"#86766e",0,.075,11.75,{trim:3});
+    if(near) {
+      for(let j=-9;j<=12;j++) {
+        const z=9.25+1.3*j;
+        m.floor(77,.021,"#514944",0,.083,z);
+        for(let k=-9;k<=9;k++) m.floor(.018,1.3,"#635852",4*k+(j%2)*1.18,.086,z+.65);
+      }
+      for(const z of [2.4,10.8,19.2,25.3]) {
+        m.floor(77,.24,steel,0,.094,z);
+        m.floor(77,.112,dark,0,.104,z);
+        for(let k=-38;k<=38;k++) m.floor(.035,.24,cream,k,.112,z);
+      }
+    }
     // The shop wall sits behind the retained arcade. The rear wing follows
     // the slightly different alignment of the football pitch.
     m.box(79,17,19,"#e5d1b3",0,-5,-14,{trim:1});
+    for(const y of [0,5.8]) m.pane(78.85,4.73,"#a78a65",0,y,-4.48,{trim:1});
     m.box(79,1.34,4.93,stone,0,4.47,-2.14,{trim:1});
     m.box(79,1.38,4.97,chalk,0,10.62,-2.15,{trim:1});
     for(const y of [4.74,5.4,5.71,10.56,11.83])
@@ -157,6 +175,20 @@ const maltaSites=(()=>{
       if(j===8) continue;
       // A ring of individual tapered stone voussoirs above each opening.
       const mid=x+2.375;
+      if(near) {
+        // Recessed dentils and the keystone above each arcade bay.
+        m.box(.37,.49,.94,chalk,mid,4.75,0,{tx:1.29});
+        for(let k=-4;k<=4;k++) m.box(.26,.213,.36,stone,mid+.51*k,10.33,.393);
+        for(const side of both) {
+          const u=mid+side*1.16;
+          m.box(.139,2.87,.51,"#c7ac81",u+side*.903,6.91,-4.251,{trim:1});
+          m.box(1.69,.069,.13,steel,u,8.49,-4.34);
+          m.box(.211,.154,4.68,"#b39472",mid+side*1.81,4.25,-2.02,{trim:1});
+          m.box(1.96,.14,.49,chalk,u,6.95,-4.33);
+          m.box(1.94,.23,.56,chalk,u,9.45,-4.31);
+          m.box(.08,2.39,.13,steel,u,7.08,-4.34);
+        }
+      }
       for(let k=0;k<16;k++) {
         const base=m.n;
         m.room(10,24);
@@ -255,13 +287,27 @@ const maltaSites=(()=>{
     band(-3,3,23.51,9.91,dark);
     for(let i=0;i<33;i++) {
       const y=i*floor, waist=i>=9 && i<12;
-      band(y,floor,22.69,8.84,waist?"#293b48":"#44566b");
+      band(y,floor,waist?21.63:22.69,waist?7.95:8.84,waist?"#182935":"#44566b");
       if(!waist) band(y,.239,23.15,9.63,cream);
       if(skyline) continue;
       // Recessed floor-to-ceiling glass behind each terrace.
       const ry=mercury[2]+smooth(9*floor,12*floor,y)*Math.PI/15;
-      if(waist) continue;
+      if(waist) {
+        band(y,.18,22.51,8.54,"#a5acb0");
+        for(const s of both) for(let j=-4;j<=4;j++)
+          m.beam(station(y,4.96*j,s*8.11),station(y+floor,4.96*j,s*8.11),.094,steel);
+        continue;
+      }
+      // Shaded end glazing continues around the narrow faces, including
+      // the upper section after the rotation of the core.
+      if(near) for(const s of both) for(let j=-3;j<=3;j++) {
+        const p=station(y+.26,s*22.743,2.06*j);
+        m.pane(1.95,floor-.42,j%2?"#5e7485":"#455867",...p,
+          {ry:ry-mercury[2]+s*Math.PI/2,trim:5});
+      }
       for(const side of both) {
+        m.beam(station(y+1.14,side*23,-8.31),station(y+1.14,side*23,8.31),.06,steel);
+        m.beam(station(y+.64,side*22.96,-8.31),station(y+.64,side*22.96,8.31),.291,"#60798e",{glow:2});
         for(let j=-9;j<=9;j++) {
           const light=hash2(i,j+side*43)<.21;
           const p=station(y+.25,j*2.25,side*8.88);
@@ -275,23 +321,24 @@ const maltaSites=(()=>{
           m.beam(station(y,j*4.5,side*9.59),station(y+1.14,j*4.5,side*9.59),.031,steel);
       }
     }
-    // Vertical fins flow continuously through the diagonal transfer storeys.
+    // The transfer floors splay the white blades into two groups. Each
+    // group follows the rotated floorplate and leaves a dark, open seam.
     for(const s of both) for(const end of [true,false]) {
       const count=end?6:8;
       for(let i=0;i<=count;i++) {
         const f=(i/count-.5)*2;
         function path(y) {
-          const fan=Math.sin(Math.PI*smooth(8*floor,13*floor,y));
-          const offset=fan*(1-f*f)*s;
-          return end ? station(y,s*23.05+offset*.53,8.33*f+offset*.84)
-            : station(y,21.74*f-offset*1.62,s*9.78+offset*.45);
+          const fan=Math.sin(Math.PI*smooth(7*floor,14*floor,y));
+          const split=fan*(1-Math.abs(f))*(f===0?s:Math.sign(f));
+          return end ? station(y,s*(23.18+fan*.59),8.33*f+split*2.24)
+            : station(y,21.74*f+split*4.13,s*(9.78+fan*.78));
         }
         const sections=near?20:8;
         let start=path(0);
         for(let j=0;j<=sections+1;j++) {
           const y=j>sections?height:floor*(8+5*j/sections);
           const finish=path(y);
-          m.beam(start,finish,end?.473:.298,cream);
+          m.beam(start,finish,end?.618:.398,cream);
           start=finish;
         }
       }
@@ -320,11 +367,14 @@ const maltaSites=(()=>{
     return true;
   }
   function lens(x,z,aspect) {
-    // Add headroom at the three tall arrivals, blending back to the
+    // Add headroom at the tall arrivals, blending back to the
     // walking lens before the adjoining lanes. Keep portrait signage in shot.
     const narrow=1-smooth(.48,1,aspect);
     return 13*(1-smooth(18,42,Math.hypot(x-42663,z-22492)))
       +(31+7*narrow)*(1-smooth(58,91,Math.hypot(x-mercury[0],z-mercury[1])))
+      +(15+33*narrow)*(1-smooth(8,20,Math.hypot(x-42176,z-25571)))
+      +19*(1-smooth(12,28,Math.hypot(x-42945,z-22214)))
+      +19*(1-smooth(42,71,Math.hypot(x-40882,z-19740)))
       +20*narrow*(1-smooth(26,48,Math.hypot(x-point[0],z-point[1])));
   }
   return {prepare,level,paving,prepareProps,draw,tower,point,mercury,lens};

@@ -9,7 +9,7 @@ const maltaHeritage=(()=>{
   function key(x,z) { return Math.round(x*10)*1000000+Math.round(z*10); }
   function prepare(f) {
     f.monument=sites.get(key(f.x0,f.z0));
-    if(f.monument?.draw===fountain) f.type=10; // Open plaza outside the basin.
+    if(f.monument?.draw===vallettaSights.fountain) f.type=10; // Open plaza outside the basin.
   }
   function draw(f,m,near,top) {
     const {x,z,ry,h,draw,args}=f.monument;
@@ -95,44 +95,6 @@ const maltaHeritage=(()=>{
     }
     stones(m,near,Math.min(w,d)*.26);
   }
-  function fountain(m,near) {
-    const bronze="#35766e",water="#70bec9";
-    m.cyl(13.5,13.17,2.23,60,light,0,-1.6);
-    m.cyl(12.7,12.7,.08,60,water,0,.58);
-    m.cyl(5.2,3.16,.77,32,light,0,.63);
-    for(let i=0;i<3;i++) {
-      const ang=i*TAU/3, p=(x,y,z)=>{const [u,v]=turn(x,z,ang);return [u,y,v];};
-      m.blob(.72,1.27,.71,bronze,...p(0,3.25,1.62));
-      m.blob(.39,.53,.39,bronze,...p(0,4.77,1.78));
-      for(const s of both) {
-        m.beam(p(.58*s,4,1.72),p(1.15*s,4.47,1.93),.2,bronze);
-        m.beam(p(1.15*s,4.47,1.93),p(1.32*s,5.67,1.7),.148,bronze);
-        m.beam(p(.28*s,2.54,1.68),p(.59*s,1.32,2.48),.32,bronze);
-      }
-    }
-    m.cyl(1.94,5.31,.82,48,bronze,0,5.56);
-    m.cyl(5.22,5.22,.055,48,water,0,6.36);
-    if(near) for(let i=0;i<30;i++) {
-      const a=i*TAU/30;
-      const jet=t=>[(10-4*t)*Math.sin(a),.65+7*t*(1-t),(10-4*t)*Math.cos(a)];
-      for(let j=0;j<9;j++) m.beam(jet(j/9),jet((j+1)/9),.041,"#b1e1ea");
-    }
-  }
-  function memorial(m,near,h) {
-    m.box(4,h,4,stone,0,-.4,0,{trim:1});
-    for(let j=0;j<4;j++) {
-      m.box(10-j*.33,.22,10-j*.33,light,0,j*.22);
-      for(const s of both) {
-        const x=(j-1.5)*2.53;
-        for(const [u,v] of [[x,s*3.795],...(j===1||j===2?[[s*3.795,x]]:[])]) {
-          m.cyl(.44,.34,h-1.56,14,light,u,.85,v);
-          m.box(1,.22,1,stone,u,h-.91,v);
-        }
-      }
-    }
-    m.box(9.51,.85,9.51,light,0,h-.71);
-    m.box(10,1.83,10,stone,0,h+.14,0,{tz:.01});
-  }
   function aquarium(m,near,h) {
     m.cyl(17.51,17.51,14,48,"#497789",0,-8);
     for(let j=0;j<60;j++) {
@@ -157,14 +119,23 @@ const maltaHeritage=(()=>{
   register(36320,30204.1,36343,30229,-.33,10,shelter,42,44);
   register(35795.3,30307.2,35825,30338,-.61,13,shelter,53,66);
   register(42610.8,25593.7,42652,25621,.49,11,shelter,78,45);
-  register(42300,22668.6,42318,22688,0,6.4,fountain);
-  register(43147.7,22473.3,43153,22479,.64,7.1,memorial);
+  register(42300,22668.6,42316.3,22686.4,0,7,vallettaSights.fountain);
+  register(43147.7,22473.3,43153.15,22478.7,-1.272,11.68,vallettaSights.memorial);
   register(34617.3,15669.4,34644,15694,.25,9.3,aquarium);
   function props() {
-    W3D.round(42318,22688,13.35,.77);
+    tritonPlaza.props();
+    const y=groundH(42316.3,22686.4);
+    W3D.round(42316.3,22686.4,16.52,.806,y);
+    for(let i=0;i<96;i++) {
+      const a=TAU*i/96;
+      for(const [r,d,h] of [[17.43,2.24,.266],[18.716,.35,.142]]) {
+        const [dx,dz]=turn(0,r,a);
+        W3D.plat(42316.3+dx,22686.4+dz,1.25,d,a,y+h);
+      }
+    }
     W3D.put(20765,5878,m=>stones(m,true,9),m=>stones(m,false,9));
     for(const p of maltaGuide) {
-      if(["upper","lower","anton","gardjola"].includes(p.id)) {
+      if(["anton","gardjola"].includes(p.id)) {
         const ry=Math.atan2(p.tx-p.x,p.tz-p.z);
         for(const s of both) for(let j=0;j<5;j++) {
           const [a,b]=turn(s*5,3.2*j,ry), x=p.x+a,z=p.z+b;

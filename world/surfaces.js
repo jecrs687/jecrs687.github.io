@@ -255,6 +255,10 @@ const islandSurfaces = (() => {
     s.fragmentShader = landscape.skyCoords + finishes + "uniform vec3 uSkyTop, uSkyLow; uniform sampler2D uPanorama; uniform float uPanoramaReady;\n" + s.fragmentShader
       .replace("#include <normal_fragment_maps>", `
         float tag = floor(vC.a * 255. + .5);
+        // Travertine shares the plaster atlas. The rim is polished, while
+        // the carved pool wall receives turquoise light from the basin.
+        bool reliefStone=tag==25.,coping=tag==26.,undercut=tag==27.;
+        if(reliefStone || coping) tag=24.;
         bool curved = tag==9. || tag==10.;
         if(curved) {
           normal=normalize(mat3(viewMatrix)*vSurface.xyz);
@@ -303,6 +307,47 @@ const islandSurfaces = (() => {
           float tint=.72+.21*salt(floor(uv));
           diffuseColor.rgb*=tint*mix(1.,.33+1.02*dust,uStoneReady)*(1.-.39*gap*reliefAmount);
           finish=.16;
+        } else if ((tag==13. || tag==14.) && maltaRegion) {
+          vec3 nw=inverseTransformDirection(normal,viewMatrix);
+          vec2 wall=vec2(abs(nw.x)>abs(nw.z)?location.z:location.x,location.y);
+          if(tag==14.) {
+            vec2 weave=mat2(1.,1.,1.,-1.)*wall*13.;
+            float gap=min(abs(fract(weave.x)-.5),abs(fract(weave.y)-.5));
+            diffuseColor.rgb*=mix(1.,mix(1.38,.52,smoothstep(.05,.15,gap)),1.-smoothstep(.15,.8,fwidth(weave.y)));
+          } else if(uStoneReady>.5) {
+            // The cement render on cuttings has vertical rain marks and
+            // patches of older, darker material along exposed edges.
+            vec3 rough=texture2D(uStone,wall/3.7).rgb;
+            float runs=texture2D(uStone,wall*vec2(.68,.067)).g;
+            float wear=texture2D(uStone,wall*.089).r;
+            float grime=smoothstep(.44,.76,runs*.58+wear*.42);
+            float pit=texture2D(uStone,wall*.43+.31).g;
+            grime*=.55+.45*smoothstep(.41,.72,pit);
+            float stains=texture2D(uStone,wall*vec2(.14,.31)).g;
+            grime*=.35+.65*smoothstep(.43,.69,stains);
+            float efflorescence=salt(floor(wall*42.));
+            grime*=.67+.38*efflorescence;
+            float fissure=texture2D(uStone,wall*vec2(.8,.11)).g;
+            grime*=mix(.28,1.,smoothstep(.38,.56,fissure));
+            vec3 pigment=mix(vec3(.25,.235,.22),vec3(1.24,1.11,1.05),grime);
+            diffuseColor.rgb*=mix(vec3(1.),pigment*clamp(rough*rough*vec3(1.62,2.38,3.87),.32,1.49),reliefAmount);
+          }
+        } else if(tag==28. && reliefAmount>.0) {
+          // Fan-laid granite. Bow the bed joints between adjacent fans,
+          // then stagger the radial joints from one course to the next.
+          vec2 uv=vSurface.xz-vec2(40631.,19579.);
+          vec2 q=mat2(.7071,.7071,-.7071,.7071)*uv;
+          float a=fract(q.x/1.57)-.5;
+          float y=(q.y+1.044-sqrt(1.09-2.464*a*a))/.173;
+          vec2 block=vec2(q.x/.157+.5*mod(floor(y),2.),y);
+          vec2 joint=abs(fract(block)-.5);
+          float wear=salt(floor(block));
+          float grout=smoothstep(.431,.49,max(joint.x,joint.y));
+          float fade=1.-smoothstep(5.,20.,vViewPosition.z);
+          vec4 grit=trimAt(uv*1.17,2.,vViewPosition.z);
+          diffuseColor.rgb*=(.77+.32*grit.r)*mix(1.,.78+.42*wear-.36*grout,fade);
+          normal=normalize(normal+mat3(viewMatrix)*vec3(grit.g-.5,0.,grit.b-.5)*.24*fade);
+          finish=.17*reliefAmount;
         } else if (tag == 11.) {
           // Worn paint shares the aggregate and weathering of the road.
           float wear=texture2D(uLandColor,vec2(.51,.01)+abs(fract(location.xz*.0575)*2.-1.)*.48).g;
@@ -322,6 +367,13 @@ const islandSurfaces = (() => {
           vec2 p = abs(fract(leaf * .31) * 2. - 1.);
           vec3 foliage = texture2D(uLandColor, vec2(.01, .51) + p * .48).rgb;
           float shade = smoothstep(.17, .72, foliage.g);
+          if(maltaRegion && uLandColorReady>.5 && uDetail>.5) {
+            vec2 twig=fract(leaf*vec2(.94,.85)+p*.27);
+            vec3 small=texture2D(uLandColor,vec2(.01,.51)+twig*.48).rgb;
+            float gaps=.5*small.g+.5*foliage.g;
+            if(gaps<.24*reliefAmount) discard;
+            diffuseColor.rgb*=.71+1.1*small.g;
+          }
           diffuseColor.rgb *= mix(1., .28 + shade * .94, uLandColorReady * reliefAmount);
           normal = normalize(normal + mat3(viewMatrix) * (foliage - vec3(.39, .43, .23)) * reliefAmount * uLandColorReady);
         } else if ((tag == 7. || tag == 8. || tag == 16. || tag == 24. || tag == 32.) && reliefAmount > .001) {
@@ -330,6 +382,20 @@ const islandSurfaces = (() => {
           vec3 along = normalize(cross(nw, across));
           vec2 uv = vec2(dot(vSurface.xyz, across), dot(vSurface.xyz, along));
           if(maltaRegion) uv=abs(nw.y)>.7?vSurface.xz:vec2(abs(nw.x)>abs(nw.z)?vSurface.z:vSurface.x,vSurface.y);
+          if(reliefStone) {
+            // Wrap the travertine veins continuously around the flutes,
+            // independent of the changing normals along each moulding.
+            vec2 radial=vSurface.xz-vec2(42316.3,22686.4);
+            float arc=atan(radial.x,radial.y)*8.5;
+            float h=vSurface.y-46.;
+            uv=vec2(arc+.07*sin(arc*1.38+h*.63),h+.19*sin(.83*arc));
+            vec4 grain=trimAt(uv*vec2(.52,.71),2.,6.);
+            uv+=vec2(.042,.091)*(grain.rb-.5);
+            float run=trimAt(uv*vec2(2.7,.13),2.,6.).r;
+            vec3 stain=mix(vec3(.63,.51,.38),vec3(1.),smoothstep(.33,.72,run+.08*grain.r));
+            diffuseColor.rgb*=mix(stain,vec3(1.),smoothstep(1.08,2.55,h)*.67);
+            diffuseColor.rgb*=.90+.18*grain.r;
+          }
           float band = tag == 7. ? 2. : tag * .125 - 1.;
           // Flat caps and roof gables are plaster, not the sloped tile face.
           if ((tag == 8. && abs(nw.y) > .7) || (tag == 32. && nw.y < .2)) band = 2.;
@@ -347,6 +413,13 @@ const islandSurfaces = (() => {
             float patina = (wear.r - .67) * reliefAmount;
             diffuseColor.rgb *= 1. + vec3(1.18, .91, .7) * patina;
             finish = (1. - sampleMat.a) * reliefAmount;
+            if(maltaRegion && abs(nw.y)<.46 && (tag==8. || tag==24.)) {
+              // Mineral streaks beneath ledges and larger patches of old render.
+              vec4 stain=trimAt(uv*vec2(.76,.074),2.,dist*.32);
+              float salt=smoothstep(.47,.84,wear.r+.32*(stain.r-.6));
+              diffuseColor.rgb*=mix(vec3(.68,.64,.58),vec3(1.09,1.08,1.04),salt);
+              finish*=.44+.46*salt;
+            }
           }
         }
         if (maltaRegion && !windowGlass && reliefAmount>.0 && tag<=32.) {
@@ -361,6 +434,25 @@ const islandSurfaces = (() => {
         #include <normal_fragment_maps>`)
       .replace("#include <envmap_fragment>", `
         #include <envmap_fragment>
+        if (undercut) {
+          // The white inset is permanently sheltered. Model its soft
+          // penumbra instead of magnifying individual shadow-map texels.
+          float shade=smoothstep(46.32,46.62,location.y);
+          outgoingLight=diffuseColor.rgb*mix(vec3(1.53,1.46,1.4),vec3(.38,.36,.34),shade)
+             *mix(vec3(1.),vec3(.29,.35,.5),uNight);
+        }
+        if (reliefStone) {
+          float sunSide=dot(inverseTransformDirection(normal,viewMatrix),uSun);
+          float bounce=1.-smoothstep(-.13,.26,sunSide);
+          outgoingLight+=diffuseColor.rgb*vec3(.34,.43,.46)*bounce*(1.-uNight);
+        }
+        if (coping) {
+          vec3 w=inverseTransformDirection(normal,viewMatrix);
+          vec3 reflected=reflect(normalize(location-sceneEye()),w);
+          float spec=max(0.,dot(reflected,uSun));
+          float film=pow(max(0.,1.-abs(dot(w,normalize(location-sceneEye())))),4.);
+          outgoingLight+=vec3(.81,.94,1.)*film*(1.-uNight)*(.07+5.8*pow(spec,4.));
+        }
         if (windowGlass || finish > .015) {
           vec3 eye = normalize(vViewPosition);
           vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
@@ -380,7 +472,11 @@ const islandSurfaces = (() => {
               sky=streetReflection(location,ray,sky,uNight);
             vec3 light = sky + 1.2 * uSunCol * pow(spec, 160.) * sunlit + .26 * vL * uNight;
             float strength = mix(tag == 2. ? .29 : .45, .85, fresnel) * frame * (1. - .68 * uNight);
-            if(maltaRegion) strength*=.66+.17*fresnel;
+            if(maltaRegion) {
+              // Glass tint is constant over a pane, chosen with its paint.
+              float tint=windowGlass?fract(vC.r*7.3+vC.b*4.1):.52;
+              strength*=.39+.45*tint+.21*fresnel;
+            }
             if(curved) {
               // The dash, twin head restraints and rear-view mirror are
               // silhouettes behind the screen. Offset the deeper layer as

@@ -64,11 +64,21 @@ function light(x, z) {
   const w = PLACES.map(p => 1 - smooth(-16, 32, rectDist(x, z, p)));
   if (x > 8000) w[2] = .86 * (1 - smooth(20,125,Math.min(Math.hypot(x-malta.beggars[0],z-malta.beggars[1]),Math.hypot(x-40546,z-19504)*.52)));
   if (x > 8000) w[2] *= smooth(49,96,Math.hypot(x-maltaSites.mercury[0],z-maltaSites.mercury[1]));
+  // The lower, open steps share Bay Street daylight. The covered end
+  // above the cross passage blends back into the club lighting.
+  if (x > 8000) w[2] *= smooth(46,77,Math.hypot(x-40501,z-19480));
   const rest = Math.max(0, 1 - w.reduce((a, b) => a + b, 0)), sum = rest + w.reduce((a, b) => a + b, 0);
   for (const k in OPEN) { const v = OPEN[k].map(n => n * rest / sum); ENVS.forEach((e, i) => { if (w[i]) e[k].forEach((n, j) => { v[j] += n * w[i] / sum; }); }); const f = (FESTA.night || 0) * w[0]; env[k] = f ? v.map((n, j) => lerp(n, PARTY[k][j], f)) : v; }
+  gl.toneMappingExposure=.88;
   if(x>8000) {
     const day=1-env.night[0];
-    env.sun=env.sun.map((v,i)=>lerp(v,[.38,.93,.36][i],day));
+    // Afternoon sun over the bus terminal. Blend the direction across
+    // Floriana so shadow maps and the sky stay aligned on approach.
+    const plaza=1-smooth(100,480,Math.hypot(x-42316.3,z-22686.4));
+    gl.toneMappingExposure-=.49*day*(1-smooth(55,178,Math.hypot(x-42316.3,z-22686.4)));
+    env.sun=env.sun.map((v,i)=>lerp(v,lerp([.44,.86,.38][i],[-.46,.56,.704][i],plaza),day));
+    const grove=day*(1-smooth(95,315,Math.hypot(x-36893,z-21652)));
+    if(grove>0) env.sun=env.sun.map((v,i)=>lerp(v,[.637,.747,-.195][i],grove));
   }
   U.uNight.value = env.night[0]; U.uDay.value = env.day[0]; raw3(U.uSkyTop.value, env.top); raw3(U.uSkyLow.value, env.low); raw3(sky.material.uniforms.haze.value, env.haze); raw3(MAT_SIGN.uniforms.fogColor.value, env.haze); raw3(U.uDeep.value, env.deep); raw3(U.uShallow.value, env.shallow); raw3(U.uSunCol.value, env.kc.map(v => v * lerp(1, .8, env.night[0]))); U.uSun.value.set(...env.sun).normalize();
   for (const m of probeMaterials) m.envMapIntensity = .32 * U.uDay.value;
@@ -77,9 +87,12 @@ function light(x, z) {
     const day=1-env.night[0];
     // Sunlit limestone returns warm light into the narrow lanes.
     hemi.groundColor.r=lerp(hemi.groundColor.r,.59,day);
-    hemi.groundColor.g=lerp(hemi.groundColor.g,.44,day);
-    hemi.groundColor.b=lerp(hemi.groundColor.b,.32,day);
-    hemi.intensity*=1+.09*day;
+    hemi.groundColor.g=lerp(hemi.groundColor.g,.49,day);
+    hemi.groundColor.b=lerp(hemi.groundColor.b,.41,day);
+    hemi.color.r=lerp(hemi.color.r,.65,day*.65);
+    hemi.color.g=lerp(hemi.color.g,.79,day*.65);
+    hemi.color.b=lerp(hemi.color.b,1,day*.65);
+    hemi.intensity*=1+.24*day;
     key.intensity*=1+.55*day;
     fill.intensity*=1+.24*day;
   }
@@ -261,7 +274,10 @@ function makePeople(guest = null) {
         // Collapse unused accessories to a single point in the body.
         bool showPiece = piece == 0. || piece == 4. + iStyle.y ||
           (piece == 8. && iStyle.z > .5) || piece == (iStyle.x == 3. ? 9. : iStyle.x + 1.);
-        float swing = sin(iWalk.x) * part.y * iWalk.y;
+        // Negative stride selects a seated hip with the shin bent back
+        // from the knee. Preserve the same rig, head motion and gestures.
+        bool seated = iWalk.y < 0.;
+        float swing = sin(iWalk.x) * part.y * max(0.,iWalk.y);
         float lift = cos(iWalk.x) * part.y * iWalk.y;
         if (!showPiece) {
           transformed = vec3(0., .6, 0.);
@@ -271,15 +287,15 @@ function makePeople(guest = null) {
         } else if (joint >= 3.) {
           float wave = part.y < 0. ? iWalk.z : iLamp.w;
           if (joint == 4.) transformed.yz = vec2(.63, 0.) + hinge(-.15 - .26 * abs(swing) - wave * .5) * (transformed.yz - vec2(.63, 0.));
-          float a = mix(.56 * swing, -2.25, wave);
+          float a = mix(seated ? -.52 : .56 * swing, -2.25, wave);
           transformed.yz = vec2(.775, 0.) + hinge(a) * (transformed.yz - vec2(.775, 0.));
           vec2 shoulder = vec2(-part.y * .195, .775);
           transformed.xy = shoulder + hinge(part.y * (.35 - .17 * sin(iWalk.x * 1.6)) * wave) * (transformed.xy - shoulder);
         } else if (joint > 0.) {
-          if (joint == 2.) transformed.yz = vec2(.26, 0.) + hinge(.54 * max(0., -lift)) * (transformed.yz - vec2(.26, 0.));
-          transformed.yz = vec2(.46, 0.) + hinge(.6 * swing) * (transformed.yz - vec2(.46, 0.));
+          if (joint == 2.) transformed.yz = vec2(.26, 0.) + hinge(seated ? 1.47 : .54 * max(0., -lift)) * (transformed.yz - vec2(.26, 0.));
+          transformed.yz = vec2(.46, 0.) + hinge(seated ? -1.51 : .6 * swing) * (transformed.yz - vec2(.46, 0.));
         }
-        transformed.y += iPose.z * smoothstep(.45, .82, position.y) + abs(cos(iWalk.x)) * .02 * iWalk.y;
+        transformed.y += iPose.z * smoothstep(.45, .82, position.y) + abs(cos(iWalk.x)) * .02 * max(0.,iWalk.y);
       `);
     s.fragmentShader = "uniform float uNight; varying vec3 vP, vLa;\n" + s.fragmentShader.replace("#include <color_fragment>", "diffuseColor.rgb *= vP;").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * vLa * uNight * 1.8;");
   };
@@ -305,7 +321,6 @@ const lin = h => rgbOf(h).map(v => SRGB_LUT[Math.round(v)]), any = (a, r) => lin
 const route = pts => { const L = [0]; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; L.push(L[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); } return L; };
 function along(o, s) { const T = o.len[o.len.length - 1]; s = ((s % T) + T) % T; let i = 0; while (o.len[i + 1] < s) i++; const a = o.pts[i], b = o.pts[(i + 1) % o.pts.length], u = (s - o.len[i]) / (o.len[i + 1] - o.len[i] || 1); return [lerp(a[0], b[0], u), lerp(a[1], b[1], u), Math.atan2(b[0] - a[0], b[1] - a[1])]; }
 function castPeople() {
-  maltaStreets.populate();
   const r = mulberry32(77); WALKERS.forEach((w, i) => { const look = [any(["#f0c8a0", "#c98d5e", "#8a5a3a", "#e8b48a", "#5f3d28"], r), any(["#e0604f", "#3f8fc4", "#f0b83a", "#5fae6a", "#c96fa8", "#f4efe0", "#7a6fd0", "#2f4f7a"], r), any(["#33415e", "#5a4a3f", "#7a8aa0", "#2f2f38", "#a8835a"], r), any(["#2a1a14", "#5a3520", "#c99a4a", "#1c1c22", "#8a3f24", "#b8b4b0"], r)], size = r(), F = Object.values(FRIENDS).find(F => F.w === w); w.look = F ? [F.skin, F.shirt, F.pants, F.hair].map(lin) : w.look || look; w.v = .75 + r() * .4; w.p = r() * 6; w.go = 0; w.wave = 0; w.side = (r() - .5) * 1.1; w.s = w.s || (size < .18 && !F && !w.keeper && !w.dance ? .72 + size * .5 : .92 + size * .22); if (w.pts) { w.len = route(w.pts); w.d = w.from * w.len[w.len.length - 1]; } w.w = i;
     // Keep the original random stream for routes, skin tones and pace.
     w.style = people.styles[F?.id] || w.style || [Math.floor(hash2(i, 31) * 4), w.keeper ? 2 : [0, 2, 3][Math.floor(hash2(i, 43) * 3)], +(hash2(i, 57) < .22)];
@@ -322,6 +337,8 @@ function castPeople() {
     w.phase = hash2(i, 72) * TAU;
     w.glance = 0;
   });
+  maltaPeople.init();
+  people.details=new Set([...WALKERS,...maltaPeople.fixed].map(w=>w.detail).filter(Boolean));
   // Reserve space for friends and performers even on a crowded night at the festa.
   const priority = w => w.friend ? 2 : w.dance ? 1 : 0;
   people.order = [...WALKERS].sort((a, b) => priority(b) - priority(a));
@@ -338,14 +355,26 @@ function movePeople(dt, t) {
   let count = 0, near = null, best = 3.2;
   footShadows.count = 0;
   const show = dance.on || melody.on || song.on || fete.on, cx = cam.position.x - p.x, cz = cam.position.z - p.z;   // nobody walks through the picture during a dance, a song or the festa
-  for (const w of people.order) {
-    if (w.detail) w.detail.mesh.count = 0;
+  const inMalta=p.x>8000;
+  for(const batch of people.details) batch.mesh.count=0;
+  for (const w of inMalta ? maltaPeople.select() : people.order) {
     if (w.nap > 0) { w.nap -= dt; if (w.pts) w.d += w.v * w.dir * dt; continue; }
     let x, z, ry; if (w.still) [x, z, ry] = w.still; else { [x, z, ry] = along(w, w.d); if (w.dir < 0) ry += Math.PI; x += Math.cos(ry) * w.side; z -= Math.sin(ry) * w.side; }
     const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d > RF * .55) { w.nap = Math.min(1, (d - RF * .55) / 30); if (w.pts) w.d += w.v * w.dir * dt; continue; } if (show && !w.friend && d < 9 && dx * cx + dz * cz < 0) { w.nap = .3; continue; } if (count >= MAXP) break;
-    const ahead = d < 1.5 && Math.abs(turnTo(ry, Math.atan2(dx, dz))) < 1.1, go = !w.still && !ahead && !(talker === w && talkT > 0 && d < 2.2) ? 1 : 0; w.go += (go - w.go) * ease(6, dt); if (w.pts) w.d += w.v * w.dir * w.go * dt; w.p += dt * (w.go * w.v * 8 + (w.wave > .1 ? 5 : 0));
+    const ahead = d < 1.5 && Math.abs(turnTo(ry, Math.atan2(dx, dz))) < 1.1, go = !w.still && !(TALK.on && talk.who.walker===w) && !ahead && !(talker === w && talkT > 0 && d < 2.2) ? 1 : 0; w.go += (go - w.go) * ease(6, dt); if (w.pts) w.d += w.v * w.dir * w.go * dt; w.p += dt * (w.go * w.v * 8 + (w.wave > .1 ? 5 : 0));
     if (d < 2.6 && w.go < .5 && !w.keeper) ry = Math.atan2(dx, dz); w.ry = w.ry === undefined ? ry : w.ry + turnTo(w.ry, ry) * ease(7, dt); w.wave += ((waving && d < 7 || fete.on && fete.step !== "speech" ? 1 : 0) - w.wave) * ease(6, dt);
-    const y = floorAt(x, z, (w.y ?? groundH(x, z)) + .3); w.y = y; w.x = x; w.z = z; mtx.compose(tmp.set(x, y + (w.up || 0) + (fete.on && fete.step !== "speech" && !calm ? Math.abs(Math.sin(t * 6.4 + w.p * .1)) * .09 : 0), z), quat.setFromAxisAngle(UP, w.ry), siz.set(w.s * (w.width || 1), w.s, w.s * (w.width || 1)));
+    const dancing=w.night && !calm && !TALK.on && !OPT.still;
+    const beat=t*6.28+w.phase;
+    const y = w.seated ? groundH(x,z)+.806-.394*w.s : floorAt(x, z, (w.y ?? groundH(x, z)) + .3); w.y = y; w.x = x; w.z = z;
+    mtx.compose(tmp.set(x, y + (w.up || 0) + (dancing ? .085*Math.abs(Math.sin(beat)) : 0) + (fete.on && fete.step !== "speech" && !calm ? Math.abs(Math.sin(t * 6.4 + w.p * .1)) * .09 : 0), z), quat.setFromAxisAngle(UP, w.ry+(dancing ? .26*Math.sin(beat) : 0)), siz.set(w.s * (w.width || 1), w.s, w.s * (w.width || 1)));
+    // Keep the view through crowds clear on narrow screens.
+    if(inMalta && (!w.friend || TALK.on) && !(TALK.on && talk.who.walker===w)) {
+      const fraction=-(dx*cx+dz*cz)/Math.max(.01,cx*cx+cz*cz);
+      const sightY=lerp(p.y+1.04,cam.position.y,fraction);
+      if((cam.position.y<y+2.15 && Math.hypot(cx+dx,cz+dz)<1.12) ||
+          (fraction>.08 && fraction<1 && sightY<y+2.05*w.s &&
+           Math.hypot(dx+fraction*cx,dz+fraction*cz)<.72)) continue;
+    }
     const batch = w.detail && d < w.detailRange ? w.detail : people, I = batch.inst, n = batch === people ? count++ : 0;
     batch.mesh.setMatrixAt(n, mtx);
     if (batch !== people) {
@@ -354,8 +383,11 @@ function movePeople(dt, t) {
       sphere.radius = 1.05 * Math.max(siz.x, siz.y); // allow for hats, waves and swinging feet
     }
     batch.who[n] = w;
-    if (d < 22 && !w.up && footShadows.count < MAXP) {
-      mtx.setPosition(x, y + .028, z);
+    if (d < (w.seated ? 40 : 22) && !w.up && footShadows.count < MAXP) {
+      if(w.seated) {
+        mtx.scale(tmp.set(1.41,1,1.65));
+        mtx.setPosition(x-.2*Math.sin(w.ry),y+.394*w.s+.014,z-.2*Math.cos(w.ry));
+      } else mtx.setPosition(x, y + .028, z);
       footShadows.setMatrixAt(footShadows.count++, mtx);
     }
     const style = w.style;
@@ -381,14 +413,20 @@ function movePeople(dt, t) {
       gestureGuest(w, speaking, dt);
     }
     const light = lampAt(x, y + .8, z, lampC);
-    I.iLamp.setXYZW(n, light[0], light[1], light[2], w.left || 0);
-    I.iWalk.setXYZ(n, w.p, w.go * .75, Math.max(w.wave, w.right || 0));
+    I.iLamp.setXYZW(n, light[0], light[1], light[2], dancing ? .48+.42*Math.sin(beat) : w.left || 0);
+    I.iWalk.setXYZ(n, dancing ? beat : w.p, w.seated ? -1 : dancing ? .43 : w.go*.75, Math.max(w.wave,dancing ? .6-.34*Math.sin(beat) : w.right || 0));
     if (batch !== people) uploadPeople(batch, 1);
-    if ((w.words || w.friend) && d < best && Math.abs(y - p.y) < 1.6) { best = d; near = w; }
+    if ((w.words || w.friend) && d < best && Math.abs(y-p.y)<1.6) {
+      // Prefer the person in front of Emma when two talk ranges overlap.
+      const facing=(dx*cx+dz*cz)/Math.max(.01,d*Math.hypot(cx,cz));
+      const rank=inMalta ? d+.8*(1-clamp(facing,-1,1)) : d;
+      if(rank<best && (!inMalta || maltaPeople.canTalk(w))) { best=rank; near=w; }
+    }
   }
   uploadPeople(people, count);
   footShadows.instanceMatrix.needsUpdate = true;
-  talkT -= dt; if (near && near !== talker && talkT < 1.2 && walked > 4 && !race.on && !TALK.on && !fete.on) { talker = near; talkT = 3.4; $("say").textContent = near.friend ? `${FRIENDS[near.friend].name}: ${QUESTS.callers.has(near.friend) ? "Emma! Got a minute?" : "Oi, Emma!"}` : near.words[(near.said = ((near.said ?? near.w) + 1) % near.words.length)]; } else if (!near && talkT < -.5) talker = null;
+  people.local=inMalta ? near : null;
+  talkT -= dt; if (near && near !== talker && talkT < 1.2 && walked > 4 && !race.on && !TALK.on && !fete.on) { talker = near; talkT = 3.4; $("say").textContent = near.person ? near.words[0] : near.friend ? `${FRIENDS[near.friend].name}: ${QUESTS.callers.has(near.friend) ? "Emma! Got a minute?" : "Oi, Emma!"}` : near.words[(near.said = ((near.said ?? near.w) + 1) % near.words.length)]; } else if (!near && talkT < -.5) talker = null;
   const say = $("say"), on = talker && talkT > 0 && Math.hypot(talker.x - p.x, talker.z - p.z) < 4; if (on) { tmp.set(talker.x, talker.y + 1.5, talker.z).project(cam); const half = say.offsetWidth / 2 + 12; say.style.transform = `translate(${clamp((tmp.x + 1) / 2 * VW, half, VW - half)}px, ${clamp((1 - tmp.y) / 2 * VH, 110, VH * .56)}px) translate(-50%, -100%)`; } say.classList.toggle("on", !!on && tmp.z < 1);
 }
 
@@ -475,4 +513,6 @@ async function travel(P) {
     $("fade").classList.remove("on");
   }
 }
-function put0(P) { stopRace(); journeys.activate(P); const [x, z, a] = P.at; RIG.position.set(x, groundH(x, z), z); rotY = heading = a; view.az = a + Math.PI; view.el = P.el ?? (P.id === "vesuvio" ? .44 : P.id === "beggars" ? -.012 : x > 700 ? .12 : .24); vy = 0; speed = 0; flying = false; act(null); light(x, z); trail.length = 0; swimming = false; if (DRIVE.now) DRIVE.leave(); gather(); for (const f of ON.put) f(P); camera(0, true); talker = null; }
+function put0(P) { stopRace(); journeys.activate(P); const [x, z, a] = P.at; const terrain = groundH(x,z);
+  RIG.position.set(x, x > 8000 ? maltaStreets.arrivalY(x,z,terrain) : terrain, z);
+  rotY = heading = a; view.az = a + Math.PI; view.el = P.el ?? (P.id === "vesuvio" ? .44 : P.id === "beggars" ? -.012 : x > 700 ? .12 : .24); vy = 0; speed = 0; flying = false; act(null); light(x, z); trail.length = 0; swimming = false; if (DRIVE.now) DRIVE.leave(); gather(); for (const f of ON.put) f(P); camera(0, true); talker = null; }

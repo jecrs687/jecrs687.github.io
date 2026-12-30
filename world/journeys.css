@@ -62,7 +62,7 @@
 #miniMap span { bottom:-10px; padding:0 8px; white-space:nowrap }
 #miniMap:focus-visible { outline:4px solid var(--yuzu) }
 #miniMap:hover { border-color:var(--yuzu) }
-.dancing #miniMap, .talk #miniMap { visibility:hidden }
+.dancing #miniMap, .talking #miniMap { visibility:hidden }
 .walkActions { display:flex; gap:8px; margin-top:8px }
 #map .walkActions button { flex:1; background:var(--ink); color:var(--paper); box-shadow:none }
 @media (max-width:700px) {
