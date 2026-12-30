@@ -492,7 +492,7 @@ const islandSurfaces = (() => {
               float broad=trimAt(uv*vec2(.061,.083)+.17,2.,dist*.09).r, runs=trimAt(uv*vec2(.31,.021)+.4,2.,dist*.1).r;
               diffuseColor.rgb*=mix(vec3(.93,.9,.85),vec3(1.09,1.06,1.),smoothstep(.45,.85,broad));
               // Rain leaves dark runs where the wall sees little sky from above.
-              float drip=smoothstep(.6,.86,runs+.16*(wear.r-.6))*smoothstep(1.5,5.,location.y-texture2D(uFloor,(location.xz-uBox.xy)/400.).r);
+              float drip=smoothstep(.6,.86,runs+.16*(wear.r-.6))*smoothstep(1.5,5.,location.y-texture2D(uFloor,(location.xz-uBox.xy)/uBox.zw).r);
               diffuseColor.rgb*=1.-vec3(.3,.31,.33)*drip;
               // Sun-bleached globigerina: pale cream with honey only in the joints and stains.
               float grey=dot(diffuseColor.rgb,vec3(.3,.59,.11));

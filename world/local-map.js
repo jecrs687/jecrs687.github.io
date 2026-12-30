@@ -24,7 +24,7 @@ const localMap=(()=>{
     const items=malta.nearby(x,z,Math.max(width,depth)*.5+8);
     ctx.lineJoin=ctx.lineCap="round";
     for(const f of items) {
-      if(f.type>=100 && f.type!==103) continue;
+      if(f.type>=100 && f.type!==103 || mercury.squares.has(f.mer)) continue;
       ctx.beginPath();
       for(const [a,b] of f.pts) ctx.lineTo(a,b);
       ctx.closePath();

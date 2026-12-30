@@ -568,7 +568,7 @@ const piazza=(()=>{
       }
     };
     W3D.put(X+22,Z+115,lay,lay,{y:0});
-    for(const [x,z] of [[29.5,112.5],[31.6,121],[33.8,128.6]]) {
+    for(const [x,z] of [[29.5,112.5],[31.6,121]]) {
       put(x,z,(m,near)=>{
         m.cyl(.95,1.1,.62,near?18:9,"#d9d3c6",0,-.05,0,{glow:24});m.cyl(.98,.98,.03,near?18:9,"#4d3d2f",0,.56);
         for(let i=0;i<5;i++) m.blob(.42,.5,.42,i%2?"#56713a":"#6c8547",.4*Math.cos(i*2.4),.85,.4*Math.sin(i*2.4),{glow:6});
@@ -590,7 +590,7 @@ const piazza=(()=>{
   }
   // Open paving: no generated trees, walls or parked cars.
   const beside=[[36,98],[37.5,97],[43.8,119],[42,120]];
-  const open=(x,z)=>x>X && x<X+75 && z>Z+62 && z<Z+176 &&
+  const open=(x,z)=>mercury.open(x,z) || x>X && x<X+75 && z>Z+62 && z<Z+176 &&
     (inside(setts,x-X,z-Z) || edge(apron,x-X,z-Z)>-2.4 || [beside,estilo,funland].some(p=>edge(p,x-X,z-Z)>-1.6));
   return {open,seaview,corner,cornerRoof,house,build,paving,lettering};
 })();

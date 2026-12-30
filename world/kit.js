@@ -22,7 +22,7 @@ const WINDS = [];                                       // { x, z, r, top, up }:
 // ---------- shared by the rebuilt game ----------
 const FESTA = { lit: 0, all: 1, set(n, all) { FESTA.lit = n; FESTA.all = all; }, party(on) {}, at: [-113, 22] };   // the light festival in the village: every star lights one more part of it. hills2.js draws it, quests.js counts
 const TALK = { on: false, open(who, lines, done) {}, next() {}, close() {} };   // a talk with one person: who { name, face, x, z }, lines ["...", { ask: "...", a: ["Yes", "No"] }]. game.js draws it
-const OPT = { music: .8, fx: 1, look: 1, invert: false, buzz: true, still: false, quality: "auto", left: false };   // the player's settings; start.js shows and saves them. still: less motion; left: buttons on the left
+const OPT = { music: .8, fx: 1, look: 1, invert: false, buzz: true, still: false, quality: "auto", q: 90, sight: -1, left: false };   // the player's settings; start.js shows and saves them. still: less motion; left: buttons on the left; quality: "auto" or "own" with q from 0 to 100; sight: how far one sees, 0 to 100, or -1 for automatic
 const BUZZ = ms => { if (OPT.buzz && navigator.vibrate) try { navigator.vibrate(ms); } catch {} };   // a short tap in the hand, where phones allow it
 try { const o = JSON.parse(localStorage.getItem("emma-options") || "{}"); OPT.still = matchMedia("(prefers-reduced-motion: reduce)").matches; for (const k in OPT) if (typeof o[k] === typeof OPT[k]) OPT[k] = o[k]; } catch { /* private mode: the usual settings */ }
 const CROWNS = { add(x, y, z, r) {}, hit(x, y, z) { return 0; } };   // leafy tops the camera should not enter; engine.js fills them with the chunks, move.js asks

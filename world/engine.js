@@ -722,10 +722,10 @@ function haloShape(halos) {
   g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("off", new THREE.BufferAttribute(O, 3)); g.setAttribute("tint", new THREE.BufferAttribute(C, 4)); g.setIndex(I); g.computeBoundingSphere(); g.boundingSphere.radius += 8; return g;
 }
 function drop(list) { if (list) for (const m of list) { scene.remove(m); m.geometry.dispose(); STATS.deleted++; } return null; }
-// At a 150 m draw radius plus the 24 m retention margin, more than 190
-// chunks can survive a move. Keep room for that full disc on every device.
+// At the largest draw radius, 230 m, plus the 24 m retention margin, about
+// 510 chunks can survive a move. 540 is also the most that 16-bit indices reach.
 // all the ground is one mesh, so it is one draw call: every square has the same corners and takes a numbered place in it
-const GV = (CH / STEP + 1) ** 2, GI = (CH / STEP) ** 2 * 6, GMAX = 280, ground = (() => {
+const GV = (CH / STEP + 1) ** 2, GI = (CH / STEP) ** 2 * 6, GMAX = 540, ground = (() => {
   const g = new THREE.BufferGeometry(), I = new Uint16Array(GMAX * GI), N = CH / STEP; let n = 0; for (let s = 0; s < GMAX; s++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = s * GV + j * (N + 1) + i; for (const v of [a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2]) I[n++] = v; }
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(GMAX * GV * 3), 3)); for (const k of ["col", "lit"]) g.setAttribute(k, new THREE.BufferAttribute(new Uint8Array(GMAX * GV * 4), 4, true)); g.setAttribute("lie", new THREE.BufferAttribute(new Int8Array(GMAX * GV * 4), 4, true)); for (const k in g.attributes) g.attributes[k].setUsage(THREE.DynamicDrawUsage); g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(0, 0); return { g, of: [] };
 })();

@@ -24,17 +24,34 @@ const RIG = new THREE.Group(); RIG.add(EMMA.root); scene.add(RIG);
 
 // quality: starts at a level that suits the device and steps down by itself when frames take too long
 const LEVELS = [{ px: 1.4, near: 46, far: 150, map: 2048, half: 20 }, { px: 1.35, near: 38, far: 118, map: 1536, half: 16 }, { px: 1.25, near: 34, far: 104, map: 1024, half: 13 }, { px: 1.05, near: 30, far: 90, map: 1024, half: 11 }, { px: .9, near: 26, far: 78, map: 768, half: 9 }, { px: .75, near: 24, far: 66, map: 0, half: 9 }];
-const HOME = LOW ? 1 : 0; let level = chosenLevel();
+const HOME = LOW ? 1 : 0, SHOWN = [90, 78, 50, 40, 25, 8]; let level = chosenLevel();   // SHOWN: where each automatic level stands on the quality slider
+// What the quality slider switches on, from light to heavy: [from this percentage, key, name].
+const TECHNIQUES = [[10, "shadows", "Sun shadows"], [15, "daylight", "Light between buildings"], [20, "traffic", "Traffic"], [45, "detail", "Fine surfaces"], [48, "interior", "Real interiors"], [55, "film", "Film colour and glow"], [62, "ao", "Contact shadows"], [68, "mirror", "Reflections"], [73, "shafts", "Sunbeams"], [76, "blur", "Motion blur"], [85, "fine", "Sharp shadows"], [96, "super", "Extra resolution"]];
+const REACH = LOW ? { far: 185, near: 58 } : { far: 230, near: 80 };   // the end of the distance slider
+const sightOf = u => u < 50 ? { far: lerp(40, 150, u / 50), near: lerp(18, 46, u / 50) } : { far: lerp(150, REACH.far, u / 50 - 1), near: lerp(46, REACH.near, u / 50 - 1) };
+// PICTURE: the picture as it is drawn now. Automatic follows the level; else the slider decides about every technique by itself.
+const PICTURE = {};
+function plan() {
+  const L = LEVELS[level], q = OPT.q, film = level < 2 && !(LOW && level);
+  if (OPT.quality === "auto") Object.assign(PICTURE, { px: L.px, map: L.map, half: L.half, shadows: L.map > 0, daylight: true, traffic: [1, 1, .8, .6, .4, .25][level], detail: level < 3, interior: level < 3, film, ao: film, mirror: film, shafts: film && !LOW, blur: film, fine: L.map > 2000, super: false, air: LOW || level ? 3 : 2, dust: level, grass: level < 2 ? 1 : level < 4 ? 2 : 3, every: level > 2 ? 3 : LOW ? 2 : 1, people: 1, budget: LOW ? 1.6e6 : 3.7e6 });
+  else {
+    for (const [from, k] of TECHNIQUES) PICTURE[k] = q >= from;
+    const [map, half] = q < 10 ? [0, 9] : q < 30 ? [768, 9] : q < 45 ? [1024, 11] : q < 65 ? [1024, 13] : q < 85 ? [1536, 16] : q < 96 || LOW ? [2048, 20] : [4096, 24];
+    Object.assign(PICTURE, { px: q < 50 ? lerp(.6, 1.25, q / 50) : q < 96 ? lerp(1.25, 1.4, (q - 50) / 45) : 2, map, half, air: q < 85 || LOW ? 3 : 2, dust: q < 25 ? 4 : q < 60 ? 2 : 0, grass: q < 40 ? 3 : q < 70 ? 2 : 1, every: q < 45 ? 3 : LOW ? 2 : 1, people: q < 20 ? .4 : q < 45 ? .7 : 1, traffic: q < 20 ? 0 : clamp(q / 80, .3, 1), budget: LOW ? (q < 96 ? 1.6e6 : 2.4e6) : q < 96 ? 3.7e6 : 8.3e6 });
+  }
+  const own = OPT.sight >= 0; Object.assign(PICTURE, own ? sightOf(OPT.sight) : { far: L.far, near: L.near });
+  PICTURE.q = OPT.quality === "auto" ? SHOWN[level] : q; PICTURE.sight = own ? OPT.sight : Math.round((L.far - 40) / 2.2);   // what the sliders show
+}
+plan();
 function setLevel(n) {
-  level = clamp(n, 0, LEVELS.length - 1); const L = LEVELS[level]; RN = L.near; RF = L.far; scene.fog.near = RF * .42; scene.fog.far = RF * .96; MAT_SIGN.uniforms.fogNear.value = scene.fog.near; MAT_SIGN.uniforms.fogFar.value = sea.material.uniforms.fogFar.value = scene.fog.far;
-  key.shadow.radius = L.map ? 2.5 : 0; if (L.map) { key.shadow.mapSize.set(L.map, L.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } Object.assign(key.shadow.camera, { left: -L.half, right: L.half, top: L.half, bottom: -L.half, near: 1, far: 70 }); key.shadow.camera.updateProjectionMatrix(); } resize();
+  level = clamp(n, 0, LEVELS.length - 1); plan(); RN = PICTURE.near; RF = PICTURE.far; scene.fog.near = RF * .42; scene.fog.far = RF * .96; MAT_SIGN.uniforms.fogNear.value = scene.fog.near; MAT_SIGN.uniforms.fogFar.value = sea.material.uniforms.fogFar.value = scene.fog.far;
+  key.shadow.radius = PICTURE.map ? 2.5 : 0; if (PICTURE.map) { key.shadow.mapSize.set(PICTURE.map, PICTURE.map); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } Object.assign(key.shadow.camera, { left: -PICTURE.half, right: PICTURE.half, top: PICTURE.half, bottom: -PICTURE.half, near: 1, far: 70 }); key.shadow.camera.updateProjectionMatrix(); } resize();
 }
 let VW = 1, VH = 1;                                  // the size of the picture on screen; follows turning the phone
 function resize() {
   VW = canvas.clientWidth || innerWidth; VH = canvas.clientHeight || innerHeight;
   // Bound the colour and depth attachments on high-DPI and ultrawide screens.
-  const budget = LOW ? 1600000 : 3700000;
-  gl.setPixelRatio(Math.min(devicePixelRatio || 1, LEVELS[level].px, Math.sqrt(budget / (VW * VH))));
+  gl.setPixelRatio(Math.min(devicePixelRatio || 1, PICTURE.px, Math.sqrt(PICTURE.budget / (VW * VH))));
   gl.setSize(VW, VH, false); cam.aspect = VW / VH;
   if (typeof islandLight !== "undefined") islandLight.resize();
   cam.fov = cam.aspect > 1.9 ? 42 : cam.aspect < .7 ? 52 : 46; cam.updateProjectionMatrix();   // sideways phones are very wide: a tighter lens keeps Emma big and draws less
@@ -52,7 +69,7 @@ function governor(ms) {                              // judges once a second; on
 function idlePace(times) {                           // how often the screen asks for a picture while nothing is drawn
   const mid = [...times].sort((a, b) => a - b)[times.length >> 1]; pace.fine = mid > 29 && mid < 40 ? 38 : 21; return pace.fine > 30;
 }
-function chosenLevel() { let l = NaN; try { l = parseInt(localStorage.getItem("emma-level")); } catch { /* none */ } return OPT.quality === "high" ? 0 : OPT.quality === "low" ? 4 : clamp(l >= 0 ? l : HOME, HOME, LEVELS.length - 1); }
+function chosenLevel() { let l = NaN; try { l = parseInt(localStorage.getItem("emma-level")); } catch { /* none */ } if (OPT.quality === "high" || OPT.quality === "low") { OPT.q = OPT.quality === "low" ? 25 : LOW ? 80 : 90; if (OPT.quality === "low") OPT.sight = 18; OPT.quality = "own"; } return clamp(l >= 0 ? l : HOME, HOME, LEVELS.length - 1); }
 
 // ---------- sky and light: a blend of the places nearby, so walking turns sunrise into noon into night ----------
 const NUM = ["night", "day"], HEX = ["top", "low", "haze", "deep", "shallow", "cloud", "bits"], env = {};
@@ -517,5 +534,5 @@ async function travel(P) {
   }
 }
 function put0(P) { stopRace(); journeys.activate(P); const [x, z, a] = P.at; const terrain = groundH(x,z);
-  RIG.position.set(x, x > 8000 ? maltaStreets.arrivalY(x,z,terrain) : terrain, z);
+  RIG.position.set(x, x > 8000 ? mercury.open(x,z) ? floorAt(x,z,terrain+1.2) : spinola.here(x,z) ? floorAt(x,z,terrain+2.2) : maltaStreets.arrivalY(x,z,terrain) : terrain, z);
   rotY = heading = a; view.az = a + Math.PI; view.el = P.el ?? (P.id === "vesuvio" ? .44 : P.id === "beggars" ? -.012 : x > 700 ? .12 : .24); vy = 0; speed = 0; flying = false; act(null); light(x, z); trail.length = 0; swimming = false; if (DRIVE.now) DRIVE.leave(); gather(); for (const f of ON.put) f(P); camera(0, true); talker = null; }

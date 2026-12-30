@@ -122,7 +122,7 @@ const islandOptics = (() => {
     uniform sampler2D depth, sunDepth;
     uniform mat4 invProj, viewToLight;
     uniform vec3 lightDir;
-    uniform float shafts;
+    uniform float shafts, corners;
     vec3 viewAt(vec2 uv) {
       vec4 p = invProj * vec4(uv * 2. - 1., texture2D(depth, uv).r * 2. - 1., 1.);
       return p.xyz / p.w;
@@ -130,7 +130,7 @@ const islandOptics = (() => {
     float speck(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
     // How open the horizon is along two slices through each point.
     float ambient(vec3 p) {
-      if (p.z < -80.) return 1.;
+      if (corners < .5 || p.z < -80.) return 1.;
       vec3 a = viewAt(at + vec2(pixel.x, 0.)) - p, b = p - viewAt(at - vec2(pixel.x, 0.));
       vec3 c = viewAt(at + vec2(0., pixel.y)) - p, d = p - viewAt(at - vec2(0., pixel.y));
       vec3 n = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d)), v = normalize(-p);

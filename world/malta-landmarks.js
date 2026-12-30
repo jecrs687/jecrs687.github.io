@@ -3,6 +3,7 @@
 "use strict";
 const maltaDetails=[vallettaSights,centralSights,northernSights,harbourSights,stJuliansSights,vallettaWalls,maltaStairs,vallettaChurches];
 function maltaRoof(f,base,standard) {
+  if(f.mer || f.spi) return f.top;
   for(const site of maltaDetails) {
     const height=site.roof?.(f,base,standard);
     if(height!=null) return height;
