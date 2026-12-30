@@ -20,15 +20,17 @@ const islandPlant = (() => {
   };
   const forms = new Map(), clusters = new WeakMap();
   let scratch;
-  function grow(name, variant, far) {
+  function grow(name, variant, far, malta) {
     const M = scratch || (scratch = new Builder());
     M.reset(0, 0);
-    const [height, width, base, palette] = species[name];
+    const [height, width, base, bright] = species[name];
+    // Evergreen oak, carob and olive: darker and greyer than the island's trees.
+    const palette = malta && !/blossom|ipe/.test(name) ? bright.map(c => "#" + rgbOf(c).map((v, i) => Math.round(v * [.8, .7, .62][i]).toString(16).padStart(2, "0")).join("")) : bright;
     const rand = mulberry32((height * 1000 | 0) + 5431 * variant);
     const palm = name.startsWith("palm"), fern = name === "fern", pine = name === "tree_pine";
     const shrub = name.startsWith("bush"), flowering = name.startsWith("tree_ipe") || name === "tree_blossom";
     const H = height * (.97 + rand() * .09), W = width * (.94 + rand() * .13);
-    const bark = rgbOf(palm ? "#856243" : flowering ? "#68483a" : "#604735");
+    const bark = rgbOf(malta ? (palm ? "#7d6c57" : "#665c4e") : palm ? "#856243" : flowering ? "#68483a" : "#604735");
     const sprays = [];
     // A ring at each bend makes a continuous taper. Light and dark strips
     // run down the grain and flare out at the roots.
@@ -50,9 +52,19 @@ const islandPlant = (() => {
     // Small overlapping domes with scalloped edges. The outer twigs break
     // their outline, while the domes still shade the branches underneath.
     function crown(x, y, z, r, h, a, colors, seed) {
+      if (malta) {
+        const count = far ? 9 : LOW ? 16 : Math.round(clamp(30 * (r * r + r * h) / .8, 18, 58)), size = far ? r * 1.05 : clamp(r * .74, .24, .8);
+        M.room(count * 4, count * 12);
+        for (let i = 0; i < count; i++) {
+          const q = hash2(i, seed + 31), g = hash2(i + 91, seed) * TAU, ny = 1 - q * 1.6, l = Math.sqrt(Math.max(0, 1 - ny * ny));
+          M.leaf(x + Math.cos(g) * l * r * .74, y + ny * h * .78, z + Math.sin(g) * l * r * .74, Math.cos(g) * l, ny, Math.sin(g) * l, size * (.8 + .5 * hash2(i, seed + 5)), rgbOf(colors[Math.min(3, Math.floor((ny + 1) * 1.6 + .7 * hash2(i, 8)))]), i * 7 + seed);
+        }
+        r *= .6; h *= .6;
+      }
       const n = far ? 5 : 9, f = M.n;
       M.room(2 * n + 2, n * 12);
       const vertex = (x, y, z, shade, k) => {
+        if (malta) k *= .45;
         const c = rgbOf(colors[shade]);
         M.v(x, y, z, c[0] * k, c[1] * k, c[2] * k, 6, 48 + 95 * clamp(y / H, 0, 1));
       };
@@ -246,10 +258,10 @@ const islandPlant = (() => {
   return (name, x, z, far, s, y, ry) => {
     if (!Object.hasOwn(species, name)) return null;
     const variant = Math.floor(4 * hash2((Math.round(x * 19) ^ ISLAND_SEED), Math.round(z * 19)));
-    const key = name + variant + (far ? "far" : "near");
-    if (!forms.has(key)) forms.set(key, grow(name, variant, far));
+    const malta = x > 8000, key = name + variant + (far ? "far" : "near") + (malta ? "malta" : "");
+    if (!forms.has(key)) forms.set(key, grow(name, variant, far, malta));
     const form = forms.get(key);
-    if (!far && form.sprays.length) {
+    if (!far && !malta && form.sprays.length) {
       const c = chunkAt(x, z);
       if (c) register(c, x + "," + z, form.sprays, x, y, z, s, ry);
     }

@@ -32,6 +32,22 @@ The [Malta guide](MALTA.md) filters the existing pins and destination buttons in
 - The React hero draws 72 petals as one instanced mesh, caps pixel ratio at 1 on compact displays and 1.5 elsewhere, and switches to on-demand rendering off screen or with reduced motion.
 - See [World rendering](WORLD.md#how-the-picture-is-drawn) for adaptive resolution, near and far mesh quantization, visibility, post-processing, texture compression and the direct-render fallback.
 
+### Cost of the December 2026 look
+
+Median time for one frame on an Apple M4 Pro, 1512 × 860 window at double pixel density, Chrome, measured with every frame finished before the next one starts:
+
+| Place | Best, before | Best, now | Third step, before | Third step, now |
+| --- | --- | --- | --- | --- |
+| Valletta | 6.5 ms | 7.7 ms | 3.3 ms | 4.4 ms |
+| Paceville | 8.1 ms | 9.2 ms | 4.7 ms | 5.6 ms |
+| Swieqi | 7.8 ms | 8.6 ms | 4.0 ms | 5.2 ms |
+| Spinola | 6.1 ms | 8.1 ms | 3.3 ms | 4.0 ms |
+| Mdina | 6.4 ms | 7.3 ms | 3.0 ms | 4.0 ms |
+
+60 frames a second need 16.7 ms. The larger costs are the half-float picture and its two-sample edge smoothing (about 1.5 ms each). The best step draws at 1.4 pixels per CSS pixel instead of 1.5, and the last pass sharpens. The sea copies the picture for refraction only within 29 m of the shore in Malta. The shore map stops at 30 m there, so the earlier 42 m test copied it everywhere.
+
+St John's Square loads `malta/stjohns/` when the player comes near it. Phones take the smaller files.
+
 ## Runtime Optimizations
 - **React.memo**: Consider wrapping frequently rendered components
 - **useCallback**: Memoize callback functions to prevent unnecessary re-renders

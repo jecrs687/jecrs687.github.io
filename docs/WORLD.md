@@ -108,6 +108,12 @@ Phones held sideways get a tighter lens and their own layout (`max-height: 500px
 - At load, `bakeContacts` shades solid footprints and `islandSurfaces.bake` projects building shadows onto the ground beyond the dynamic shadow region. A generated trim sheet stores colour, slopes and roughness for masonry, timber, plaster and roof tiles. Ground paving reuses the masonry strip. Levels 0–2 also use a generated normal and roughness tile, 8 KiB in BC1 on S3TC hardware or 64 KiB in RGBA.
 - Both near and far scenery can use signed 16-bit positions. Chunk-local units are powers of two with at least 1024 steps per metre near Emma and 128 in the distance. Oversized and moving geometry retain floating-point positions. Culling uses the scaled bounds.
 
+- Colours stay in linear light until the last pass on the best levels, then follow the AgX film curve. The other levels apply the same curve in the material. The eye adapts to the average brightness of the picture.
+- In Malta `daylight.js` builds a height map of the 400 m around the player once per arrival. Walls and streets read from it their share of open sky, the shade of distant roofs and the warm light that sunlit stone returns.
+- Ground corners carry a slope (`lie`), so hills and shores in Malta and Campania are shaded smoothly. Steep ground adds ledges and hollows in the shader. The home island keeps its faceted ground.
+- Bare rock uses surface tag 29 (`trim: 3.625` or `glow: 29`): beds, hollows, rain streaks and strong relief. Dressed stone keeps tags 8 and 24.
+- Haze in Malta follows distance through clear air (about 12% at 200 m, half its maximum near 700 m) instead of the edge of the detailed area.
+
 To check a release, open `/#hills`, `/#city` and `/#tokyo` in the production preview. Switch between Best, Light and Auto in Pause, resize the window and check a photo. Check the console for shader errors on localhost. `gl.info.render.calls` includes all passes for the frame.
 
 ### The 30 techniques on the island

@@ -549,8 +549,8 @@ const maltaStreets = (() => {
   function build(row) {
     steps(); clubs(row); approaches(row); swieqi(); stUrsula();
     for(let j=0;j<5;j++) {
-      const depth=4.16-j*.48, [x,z]=turn(0,depth/2,-.9075);
-      W3D.plat(42685.25+x,22475.1+z,16.6-j*.5,depth,-.9075,49.165+j*.158);
+      const depth=4.4-j*.56, [x,z]=turn(0,depth/2,-.9075);
+      W3D.plat(42685.25+x,22475.1+z,14.4-j*.8,depth,-.9075,49.165+j*.16);
     }
   }
   return {level, arrivalY, overSteps, build, populate, paving, ursulaLane};

@@ -18,7 +18,7 @@ The arrival faces the main bridge from the Floriana side. The old coordinates le
 
 ## The co-cathedral and St Ursula Street · `#valletta` and `#ursula`
 
-Compare the twin belfries, clock group, triangular pediment, ironwork, fanlight and balcony with the [front elevation of St John’s Co-Cathedral](https://commons.wikimedia.org/wiki/File:Facade_of_St._John%27s_Co-Cathedral,_Valletta,_Malta.jpg). The central lunette has a narrower reveal above the balcony. Projecting nosings separate the entry steps. Ornament and clock faces are schematic. The [St Ursula Street crossing](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.897675,14.5156232&heading=232&pitch=12) and [Archbishop Street photograph](https://commons.wikimedia.org/wiki/File:Malta_-_Valletta_-_Archbishop%27s_Street_-_At_St._Ursula_Street.jpg) informed the dark timber and ochre galleries, brackets, louvres and ground-floor openings opposite the church. Neighbouring blocks still use the general façade generator.
+Compare the twin belfries, clock group, triangular pediment, ironwork, fanlight and balcony with the [front elevation of St John’s Co-Cathedral](https://commons.wikimedia.org/wiki/File:Facade_of_St._John%27s_Co-Cathedral,_Valletta,_Malta.jpg). Within 170 m of the square the game loads a detailed model of the church with scanned stone and light calculated in advance (`st-johns.js`, built by `tools/cathedral`). The plain facade stands in until then and further away. The central lunette has a narrower reveal above the balcony. Projecting nosings separate the entry steps. Ornament and clock faces are schematic. The [St Ursula Street crossing](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.897675,14.5156232&heading=232&pitch=12) and [Archbishop Street photograph](https://commons.wikimedia.org/wiki/File:Malta_-_Valletta_-_Archbishop%27s_Street_-_At_St._Ursula_Street.jpg) informed the dark timber and ochre galleries, brackets, louvres and ground-floor openings opposite the church. Neighbouring blocks still use the general façade generator.
 
 ## Casa Rocca Piccola · `#rocca`
 
@@ -29,6 +29,15 @@ The mapped palace occupies an L-shaped footprint. The arrival looks along Republ
 Walk to the arches or fly above the terrace to see the [Saluting Battery](https://www.salutingbattery.com/). Its eight guns follow the central row of mapped cannon points. The two tiers of [terraced arches](https://commons.wikimedia.org/wiki/File:Malta_-_Valletta_-_Upper_Barrakka_Gardens_17_Terraced_Arches_1661_-_Saluting_Battery.jpg) have individually built stone joints. The terrace levels are adjusted for the coarse elevation grid. Branches and irregular canopies spread out from the low hedges. The guns are decorative.
 
 At Lower Barrakka, an axial path and pool lead to the [Alexander Ball monument](https://timesofmalta.com/article/one-world-protecting-the-most-significant-buildings-monuments-and.240537). The monument follows the orientation of the mapped four corners. A coursed plinth supports four columns on each side around a square cella with four simplified allegorical figures. The fence, planting, pediment and garden pool have estimated proportions.
+
+## The city beyond the landmarks
+
+- **Bastions** (`valletta-walls.js`): the perimeter walls between the ring road and the streets above, along the `city_wall` lines of OpenStreetMap. Battered masonry, cordon, parapet, wall walk and sentry boxes. `level()` steps the coarse terrain inside the wall walk and flattens the harbour road below Upper Barrakka. City Gate, Upper and Lower Barrakka and Fort St Elmo have their own models.
+- **Stepped streets** (`malta-stairs.js`): the mapped `highway=steps` ways of Valletta, Paceville, St Julian's and Swieqi. Where the number of steps was surveyed it sets their height. Treads reach from house to house in the city and are walkable platforms. A flight is left out where a landmark already placed its own.
+- **Skyline** (`valletta-churches.js`): the oval dome of Our Lady of Mount Carmel and the spire of St Paul's Anglican Cathedral with its portico on Independence Square. Both are also drawn from up to 1.9 km away.
+- Inside the walls there are no front gardens. Cobbles use their own paving code, `#ff3080`; rose brick uses `#ff5080`.
+
+Terrain heights come from a coarse map. Triq Sant' Ursola therefore dips where the real street climbs steadily, so it shows fewer than its 142 steps.
 
 ## Street View walk
 

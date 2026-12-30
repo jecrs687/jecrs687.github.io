@@ -4,7 +4,7 @@
 
 The scene uses the existing collision rings for mapped buildings. Unmapped curtain walls and gate openings use separate collision boxes. Their heights follow the terrain in short spans. Historic sites show exterior landmarks, with approximate footprints for missing walls and no underground rooms.
 
-The coarse elevation grid blends some paved areas into adjacent hills. The parade ground, the gates of St Elmo and St Angelo, the Portomaso forecourt, Balluta church and the Spinola waterfront use local terraces blended into the surrounding terrain. St George’s beach slopes towards the water. These grades are estimates. The shoreline still follows the Malta atlas.
+The coarse elevation grid blends some paved areas into adjacent hills. The parade ground, the gate of St Angelo, the Portomaso forecourt, Balluta church and the Spinola waterfront use local terraces blended into the surrounding terrain. St George’s beach slopes towards the water. These grades are estimates. The shoreline still follows the Malta atlas.
 
 The arrival at Balluta sits inland from the quay so the camera clears the shore. The church has a layered rose window, framed portal and louvres below the spires. The Senglea lookout and approach now share a terrace. The three harbour gates have stone crests and a folded flag, while the entrance at Rinella has a lower grass-covered profile. The crests suggest the stonework without reproducing individual coats of arms.
 
@@ -44,7 +44,7 @@ The central paved area is cleared of a surplus building outline. A chapel with a
 
 ## Fort St Elmo (`elmo`)
 
-An arched passage and two angular lines of masonry define the approach. Battered flanks with slotted parapets rise above the gate. The approach still lacks the full depth of the defensive ditch and the interior casemates are simplified. The [Heritage Malta visitor guide](https://heritagemalta.mt/app/uploads/2022/10/Access-Statement-Fort-St-Elmo-and-the-National-War-Museum-nov-2025-FV-Proofread-UPDATED.pdf) provides wider context. [Visual reference](https://commons.wikimedia.org/wiki/File:Land_front_Ditch_%28Fort_St._Elmo%29%2C_Valletta%2C_Malta.01.jpg).
+The arrival is on the Granaries, the paved square in front of the fort, facing the entrance: two stone piers with ball finials and iron gates in a low loopholed wall, with the ramparts behind (`valletta-sights.js`). The square has the round stone lids of the underground grain stores. An earlier version had an invented arch about 165 m further south; it has been removed. The defensive ditch and the interior are simplified.
 
 ## Fort St Angelo (`birgu`)
 

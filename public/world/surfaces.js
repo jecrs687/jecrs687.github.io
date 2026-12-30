@@ -136,7 +136,7 @@ const islandSurfaces = (() => {
     }`;
 
   const finishes = `
-    uniform sampler2D uStone, uStoneN, uRoofs;
+    uniform sampler2D uStone, uStoneN, uRoofs, uFloor, uLeaves;
     uniform float uStoneReady, uStoneNReady;
     uniform vec4 uBox;
     float salt(vec2 p) {
@@ -199,8 +199,9 @@ const islandSurfaces = (() => {
           if(p.y<building.g*318.75-.3) return asphalt;
           vec2 wall=vec2((p.x+p.z*.57)*.36+building.b,y*.297);
           vec2 pane=abs(fract(wall)-.5);
-          float glass=(1.-smoothstep(.18,.26,pane.x))*(1.-smoothstep(.22,.32,pane.y));
-          vec3 facade=mix(vec3(.19,.14,.094),vec3(.54,.45,.32),building.b);
+          float soft=.05+.012*inside;
+          float glass=.72*(1.-smoothstep(.2-soft,.24+soft,pane.x))*(1.-smoothstep(.26-soft,.3+soft,pane.y));
+          vec3 facade=mix(vec3(.3,.235,.16),vec3(.5,.42,.31),building.b)*mix(.62,1.,smoothstep(0.,9.,p.y-building.g*318.75));
           vec3 lit=mix(vec3(.035,.058,.082),vec3(1.,.51,.16),night*step(.6,salt(floor(wall))));
           light=mix(sky,mix(facade*(1.-.9*night),lit,glass),.86*smoothstep(0.,.5,y));
           break;
@@ -247,6 +248,7 @@ const islandSurfaces = (() => {
         if(tag==10.) vC.rgb=col.rgb;
         vL=vec3(0.);
       }
+      if (tag >= 33. && tag <= 36.) vSurface.xy = vec2(mod(tag - 33., 2.), floor((tag - 33.) * .5));
       if ((tag >= 40. && tag <= 47.) || (tag >= 96. && tag <= 103.)) {
         float corner = mod(tag, 4.);
         vSurface.xy = vec2(mod(corner, 2.), floor(corner * .5));
@@ -259,6 +261,8 @@ const islandSurfaces = (() => {
         // the carved pool wall receives turquoise light from the basin.
         bool reliefStone=tag==25.,coping=tag==26.,undercut=tag==27.;
         if(reliefStone || coping) tag=24.;
+        bool louvres = tag==22.;                       // slatted shutters: painted timber, no extra triangles
+        if(louvres) tag=16.;
         bool curved = tag==9. || tag==10.;
         if(curved) {
           normal=normalize(mat3(viewMatrix)*vSurface.xyz);
@@ -270,7 +274,13 @@ const islandSurfaces = (() => {
         bool maltaRegion = uBox.x > 8000.;
         float reliefAmount = maltaRegion ? 1.-smoothstep(28.,82.,vViewPosition.z) : 1.-smoothstep(10.,34.,vViewPosition.z);
         vec3 location = sceneEye() - vViewPosition * mat3(viewMatrix);
-        if (windowGlass) {
+        if (tag >= 33. && tag <= 36.) {
+          vec4 spray = texture2D(uLeaves, vSurface.xy);
+          if (spray.a < .4) discard;
+          diffuseColor.rgb *= spray.rgb * spray.rgb * 1.7;
+          // Leaves of a crown share its light: lean every spray towards the sky.
+          normal = normalize(mix(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz, .5));
+        } else if (windowGlass) {
           vec2 panel = vSurface.xy;
           vec2 edge = min(panel, 1. - panel);
           frame = smoothstep(.008, .062, min(edge.x, edge.y));
@@ -288,11 +298,32 @@ const islandSurfaces = (() => {
             vec3 side=normalize(vec3(toward.z,0.,-toward.x)+vec3(.0001,0.,0.));
             vec3 viewRay=eye*mat3(viewMatrix);
             vec2 behind=panel-vec2(dot(viewRay,side),viewRay.y)*.16/max(.18,dot(eye,normal));
-            float fold=.84+.16*cos(behind.x*82.);
-            float curtain=smoothstep(.34,.42,abs(behind.x-.5));
-            float inset=step(.0,min(min(behind.x,behind.y),min(1.-behind.x,1.-behind.y)));
-            vec3 cloth=vec3(.28,.246,.208)*fold;
-            diffuseColor.rgb=mix(diffuseColor.rgb*.53,cloth,curtain*.56)*mix(.23,1.,inset);
+            // Follow the eye through the pane to the wall, floor or ceiling
+            // it would meet in a room about four metres deep.
+            vec3 id=floor((location+toward*.4)/vec3(2.3,3.1,2.3));
+            vec4 dice=fract(sin(dot(id,vec3(12.99,78.23,37.7)))*vec4(43758.5,22578.1,19642.3,9631.7));
+            vec3 into=vec3(-dot(viewRay,side),-viewRay.y,max(.05,dot(eye,normal)));
+            vec3 from=vec3((panel.x-.5)*1.15+(dice.y-.5)*1.3,panel.y*1.45+.85,0.), size=vec3(1.9,2.9,3.4+dice.z);
+            vec3 reach=vec3(((into.x>0.?1.:-1.)*size.x-from.x)/(abs(into.x)<.001?.001:into.x),((into.y>0.?size.y:0.)-from.y)/(abs(into.y)<.001?.001:into.y),size.z/into.z);
+            float hit=min(reach.x,min(reach.y,reach.z)); vec3 spot=from+into*hit;
+            vec3 paint=hit==reach.y?(into.y>0.?vec3(.62):mix(vec3(.2,.105,.055),vec3(.34,.29,.24),dice.x)):mix(vec3(.5,.45,.36),vec3(.33,.4,.42),dice.x);
+            if(hit==reach.z) {
+              vec2 item=abs(vec2(spot.x-(dice.w-.5)*1.7,spot.y-1.02))-vec2(.44,1.02);
+              if(max(item.x,item.y)<0.) paint*=.3;                                   // a door or wardrobe
+              vec2 art=abs(vec2(spot.x+(dice.w-.5)*1.9,spot.y-1.65))-vec2(.33,.24);
+              if(max(art.x,art.y)<0.) paint=mix(vec3(.12,.17,.2),vec3(.4,.23,.13),dice.y);   // a picture
+            } else if(hit==reach.x && spot.y<.86 && spot.z>.8) paint*=.42;             // furniture along the side
+            float deep=exp(-spot.z*.52)*(.72+.28*smoothstep(0.,.5,size.x-abs(spot.x)));
+            float lamp=uNight*step(.52,dice.z);
+            vec3 inner=paint*(deep*.42*(1.-.93*uNight)+.012);
+            totalEmissiveRadiance+=paint*lamp*vec3(1.,.66,.34)*(.55+.4*exp(-length(spot-vec3(0.,2.4,1.7))));
+            float fold=.72+.2*sin(behind.x*71.+2.6*sin(behind.x*19.))+.08*sin(behind.x*160.);
+            float curtain=smoothstep(mix(.47,.2,dice.w),mix(.49,.215,dice.w),abs(behind.x-.5))*step(.35,dice.y);
+            float net=step(.72,dice.x)*.62;
+            vec3 cloth=mix(vec3(.46,.43,.37),vec3(.36,.27,.19),step(.8,dice.y))*fold;
+            float jamb=step(.0,min(min(behind.x,behind.y),min(1.-behind.x,1.-behind.y)));
+            vec3 seen=mix(inner,cloth*(.62*(1.-.9*uNight)),max(curtain*.92,net));
+            diffuseColor.rgb=mix(seen*mix(.3,1.,jamb),diffuseColor.rgb,blind);
           }
           diffuseColor.rgb *= mix(.29, 1., frame);
         } else if (tag == 1. || tag == 2.) {
@@ -348,6 +379,21 @@ const islandSurfaces = (() => {
           diffuseColor.rgb*=(.77+.32*grit.r)*mix(1.,.78+.42*wear-.36*grout,fade);
           normal=normalize(normal+mat3(viewMatrix)*vec3(grit.g-.5,0.,grit.b-.5)*.24*fade);
           finish=.17*reliefAmount;
+        } else if(tag==29. && uStoneReady>.5) {
+          // Weathered limestone cliff: soft and hard beds, hollows and rain
+          // streaks. The relief is strong enough to hide the facets below.
+          vec3 nw=inverseTransformDirection(normal,viewMatrix);
+          float up=smoothstep(.62,.93,nw.y), far=1.-smoothstep(70.,190.,vViewPosition.z);
+          vec2 wall=mix(vec2(location.x*.77+location.z*.64,location.y+.35*sin(location.x*.13+location.z*.09)),location.xz,step(.5,up));
+          #define ROCK(q) (texture2D(uStone,(q)*vec2(.045,.21)).g*.95*(1.-up)+texture2D(uStone,(q)*.115+.37).g*.85+texture2D(uStone,(q)*.43+.11).g*.42)
+          float here=ROCK(wall), e=.05+.004*vViewPosition.z;
+          vec2 rise=(vec2(ROCK(wall+vec2(e,0.)),ROCK(wall+vec2(0.,e)))-here)/e;
+          vec3 along=normalize(mix(vec3(.77,0.,.64),vec3(1.,0.,0.),step(.5,up))), over=mix(vec3(0.,1.,0.),vec3(0.,0.,1.),step(.5,up));
+          normal=normalize(normal-mat3(viewMatrix)*clamp(rise.x*along+rise.y*over,-1.6,1.6)*.42*far);
+          float body=here/mix(1.15,.68,up), streak=texture2D(uStone,wall*vec2(.31,.024)+.6).r;
+          diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.6,.56,.52),vec3(1.16,1.12,1.06),smoothstep(.62,1.25,body)),.55+.45*far);
+          diffuseColor.rgb*=1.-.3*(1.-up)*smoothstep(.52,.78,streak);
+          #undef ROCK
         } else if (tag == 11.) {
           // Worn paint shares the aggregate and weathering of the road.
           float wear=texture2D(uLandColor,vec2(.51,.01)+abs(fract(location.xz*.0575)*2.-1.)*.48).g;
@@ -408,6 +454,11 @@ const islandSurfaces = (() => {
           } else {
             applyFinish(sampleMat, across, along, reliefAmount, normal, diffuseColor.rgb);
           }
+          if (louvres && abs(nw.y)<.5) {
+            float slat=vSurface.y/.058, seen=1.-smoothstep(.25,.7,fwidth(slat)); slat=fract(slat);
+            diffuseColor.rgb*=mix(.74,mix(.24,1.12,smoothstep(.06,.5,slat))*(1.-.3*smoothstep(.86,1.,slat)),seen);
+            normal=normalize(normal+mat3(viewMatrix)*vec3(0.,.55*seen,0.));
+          }
           if (uDetail > .5) {
             vec4 wear = trimAt(uv * vec2(.29, .148), 2., dist * .21);
             float patina = (wear.r - .67) * reliefAmount;
@@ -417,8 +468,17 @@ const islandSurfaces = (() => {
               // Mineral streaks beneath ledges and larger patches of old render.
               vec4 stain=trimAt(uv*vec2(.76,.074),2.,dist*.32);
               float salt=smoothstep(.47,.84,wear.r+.32*(stain.r-.6));
-              diffuseColor.rgb*=mix(vec3(.68,.64,.58),vec3(1.09,1.08,1.04),salt);
+              diffuseColor.rgb*=mix(vec3(.83,.79,.72),vec3(1.07,1.06,1.03),salt);
               finish*=.44+.46*salt;
+              // Beds of the quarry differ: broad warm, cool and pale areas.
+              float broad=trimAt(uv*vec2(.061,.083)+.17,2.,dist*.09).r, runs=trimAt(uv*vec2(.31,.021)+.4,2.,dist*.1).r;
+              diffuseColor.rgb*=mix(vec3(.93,.9,.85),vec3(1.09,1.06,1.),smoothstep(.45,.85,broad));
+              // Rain leaves dark runs where the wall sees little sky from above.
+              float drip=smoothstep(.6,.86,runs+.16*(wear.r-.6))*smoothstep(1.5,5.,location.y-texture2D(uFloor,(location.xz-uBox.xy)/400.).r);
+              diffuseColor.rgb*=1.-vec3(.3,.31,.33)*drip;
+              // Sun-bleached globigerina: pale cream with honey only in the joints and stains.
+              float grey=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+              diffuseColor.rgb=mix(vec3(grey),diffuseColor.rgb,.76)*vec3(1.42,1.4,1.38);
             }
           }
         }

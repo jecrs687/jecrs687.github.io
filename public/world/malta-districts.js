@@ -225,28 +225,17 @@ const maltaDistricts=(()=>{
     }
   }
   function westin(m,solid) {
-    const x=40838,z=19506,y=groundH(x,z),stone="#dfcfa8";
-    m.at(x,y,z,-1.52);
+    // The arch itself is in st-julians-sights.js. These are its garden walls.
+    const x=40838,z=19503,y=groundH(x,z),stone="#dfcfa8",ry=Math.atan2(22,-11);
+    m.at(x,y,z,ry);
     for(const s of [-1,1]){
-      const [dx,dz]=turn(s*6.35,0,-1.52);
-      solid({x:x+dx,z:z+dz,w:2.31,d:1.31,c:Math.cos(-1.52),s:Math.sin(-1.52),y0:y-1,y1:y+5.65,cam:true});
-      for(const t of [5,7.7]){
-        const u=s*t;
-        m.box(1.86,5.8,2.2,stone,u,-.68,0,{trim:1});
-        for(const h of [.22,.58,4.69,5.1])m.box(2.12,.21,2.49,"#f3e4be",u,h,0);
-        m.cyl(.41,.32,4.08,12,"#f1e1bd",u,.68,1.22);
-        for(const h of [.56,4.58])m.cyl(.52,.52,.22,12,stone,u,h,1.22);
-      }
-      m.box(14,3.4,1.12,"#cdb88c",s*15,-.53,0,{trim:1});
-      m.box(14,.28,1.37,stone,s*15,2.87,0);
-      m.box(4.78,.32,2.85,stone,s*6.39,5.3,0);
+      const [dx,dz]=turn(s*13,0,ry);
+      solid({x:x+dx,z:z+dz,w:7,d:.6,c:Math.cos(ry),s:Math.sin(ry),y0:y-1,y1:y+3.1,cam:true});
+      m.box(14,6.4,1.12,"#cdb88c",s*13,-3.53,0,{trim:1});
+      m.box(14,.28,1.37,stone,s*13,2.87,0);
       maltaRoads.palm(m,s*9.7,0,-2.75,s+19);
     }
-    for(let i=0;i<22;i++){
-      const a=i*Math.PI/22,b=(i+1)*Math.PI/22;
-      m.beam([4.96*Math.cos(a),4.51+2.61*Math.sin(a),0],[4.96*Math.cos(b),4.51+2.61*Math.sin(b),0],.43,stone);
-    }
-    m.at(x-1.5,y,z+6.17,Math.PI-1.52);
+    m.at(x-5.2,y,z-1.6,ry+Math.PI);
     m.cyl(.035,.035,2.26,7,"#595751");
     m.blob(.38,.38,.052,"#ab2a27",0,2.36,0,{rough:0});
     m.box(.54,.113,.03,"#fff8e8",0,2.304,-.055);

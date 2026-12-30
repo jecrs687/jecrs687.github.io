@@ -31,7 +31,7 @@ Every stop has its own arrival position and camera target. The last column ident
 | 12 | Valletta City Gate | `#citygate` | Bridge arches, railings, stone cut, masts and broad stairs |
 | 13 | Upper Barrakka Gardens | `#upper` | Two tiers of arches, garden pool, terrace and eight saluting guns |
 | 14 | Lower Barrakka Gardens | `#lower` | Fluted Doric columns, niches, ironwork, fountain and planting |
-| 15 | Fort St Elmo | `#elmo` | Arched passage, dressed portal and angular masonry |
+| 15 | Fort St Elmo | `#elmo` | Granaries square, gate piers with stone balls and loopholed ramparts |
 | 16 | Casa Rocca Piccola | `#rocca` | Carved entrance, timber galleries, shutters and hanging banner |
 | 17 | Birgu · Fort St Angelo | `#birgu` | Stepped gateway, finials, railings and battery walls |
 | 18 | Gardjola Gardens | `#gardjola` | Domed guardhouse and relief carvings among planted paths |
@@ -92,6 +92,8 @@ The local overlay defines 91 footprints for the east-side lots, nightlife buildi
 The curved junction, faceted hotel cladding and terrace heights follow [201 St George’s Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9241272,14.4889677&heading=300&pitch=6). The palms, bollards and open hotel balconies follow [the view from 173 St George’s Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9237716,14.4893785&heading=309&pitch=8). These September 2016 views predate some venues. More recent photos and the [Bay Street directory](https://baystreet.com.mt/outlets/), [voco hotel information](https://www.ihg.com/voco/hotels/gb/en/malta/mlamt/hoteldetail/amenities) and [InterContinental gallery](https://www.ihg.com/intercontinental/hotels/us/en/malta/malha/hoteldetail/gallery) informed the storefronts, colour schemes and hotel terraces. Google photos and panoramas are visual references only.
 
 ## Photo comparisons
+
+In December 2026 49 of the 50 stops were remodelled against openly licensed photographs. The Hypogeum kept its earlier street front, because no open photograph of it was found. [Photo coverage](MALTA-PHOTOS.md) names the photographers and the streets for which no open photograph exists.
 
 The [visual review](MALTA-REVIEW.md) links each stop to its reference and lists the differences visible at arrival. The street comparisons cover 24 cameras across four samples. See [the map build notes](WORLD.md#rebuilding-the-malta-data) for sources and reproduction steps.
 

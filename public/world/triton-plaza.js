@@ -38,53 +38,49 @@ const tritonPlaza=(()=>{
     }
   }
   function relief(m,near) {
-    // From the middle of a water outlet to the centre of the adjacent
-    // shell. The narrow channel turns underneath the nozzle in a U.
-    // The paired petals curl out towards the viewer and overhang below
-    // the cornice. Taper the central crease as it approaches the crown.
-    const columns=near?12:5;
-    const rows=near?[
-      [1.015,0,.67],[1.099,.77,.83],[1.152,.98,.98],[1.206,1,1],
-      [1.282,1,1],[1.399,1,1],[1.84,1,.99],[2.126,.94,.99],
-      [2.214,.92,.96],[2.263,.95,.98],[2.313,1,1],[2.368,.93,1],
-      [2.41,.47,.96],[2.477,0,.84],[2.794,0,.72]
-    ]:[[1.015,0,.68],[1.265,.98,.94],[1.97,1,1],[2.364,.88,.97],[2.48,0,.81],[2.794,0,.68]];
+    // One sector runs from the middle of a water outlet to the centre of
+    // the adjacent leaf. A tongue lies in a U-shaped channel under each
+    // nozzle. The leaf is a tall dome with a rolled lip that dips in two
+    // scallops, a hollow field and a stem that flares towards the foot.
+    const columns=near?13:6, half=.835, wide=.62, spring=1.98, rise=.48;
+    const rows=near?[1.015,1.1,1.17,1.24,1.36,1.55,1.75,1.92,2.03,2.11,2.16,2.21,2.26,2.31,2.36,2.41,2.45,2.49,2.55,2.64,2.794]
+      :[1.015,1.25,1.8,2.12,2.24,2.36,2.48,2.794];
     surface(m,64*columns,rows.length,(i,a,s,c)=>{
-      const u=1-Math.abs(i%(2*columns)-columns)/columns;
-      const nozzle=1-smooth(.06,.18,u),petal=smooth(.19,.79,u);
-      const fold=smooth(.822,1,u),slab=.953+.047*hash2(Math.floor(i/(2*columns)),325);
-      for(const [y,bulge,ao] of rows) {
-        const foot=1-smooth(1.16,1.85,y),tip=smooth(2.067,2.384,y);
-        // Use the distance to a rounded rectangle for the double groove
-        // curving under each outlet. Its bottom lies above the waterline.
-        const d=Math.hypot(.833*u,Math.max(0,1.324-y));
-        const groove=(1-smooth(.012,.065,Math.abs(d-.142)))*(1-tip*.71);
-        const ridge=(1-smooth(.007,.059,Math.abs(d-.208)))*(1-tip*.84);
-        const crease=fold*(1-smooth(1.639,2.28,y));
-        const bead=smooth(2.145,2.313,y)*(1-smooth(2.315,2.418,y));
-        const crown=smooth(2.252,2.32,y)*(1-smooth(2.313,2.481,y));
-        const lift=(.184*petal+.049*nozzle)*tip*(1-smooth(2.48,2.79,y));
-        const depth=bulge*(.208+.056*petal-.043*groove+.021*ridge-.117*crease
-          +crown*(.065+.126*petal)+.063*foot*(1-nozzle));
-        const r=8.306+depth;
-        const h=y+lift-.089*fold*bead+.042*fold*foot;
-        const shade=slab*ao*(1-.481*groove-.326*crease+.034*ridge)
-          *(.992+.029*hash2(i,y*90));
-        m.v(s*r,h,c*r,Math.min(254,251*shade),218*shade,177*shade,25);
+      const u=1-Math.abs(i%(2*columns)-columns)/columns, x=half*u, dx=half-x;
+      const slab=.953+.047*hash2(Math.floor(i/(2*columns)),325);
+      for(const y of rows) {
+        const e=1-Math.hypot(dx/wide,Math.max(0,y-spring)/rise), leaf=smooth(-.03,.05,e);
+        const lipY=2.31-.15*(1-smooth(0,.27,dx))+.07*smooth(.3,.5,dx);
+        const lip=leaf*smooth(lipY-.035,lipY+.03,y);
+        const hollow=leaf*(1-lip)*smooth(.03,.34,e)*smooth(1.12,1.95,y);
+        const w=.03+.19*Math.pow(1-smooth(1,1.95,y),1.6);
+        const stem=(1-smooth(w-.035,w,dx))*(1-lip), crease=(1-smooth(.01,.05,Math.abs(dx-w)))*(1-lip);
+        // Under the channel the wall is whole again.
+        const d=Math.hypot(x,Math.max(0,1.36-y)), channel=(1-smooth(.17,.21,d))*(1-smooth(2.38,2.5,y));
+        const tongue=channel*(1-smooth(.09,.15,d))*(1-smooth(2.27,2.36,y));
+        const wall=.2*(1-smooth(2.02,2.62,y));
+        const face=.215+.17*lip*Math.sqrt(Math.max(.1,Math.min(1,e*3.4)))-.125*hollow+.075*stem*(1-.4*hollow)-.035*crease;
+        const solid=Math.max(leaf,y<1.98?1-smooth(.2,.24,d)<.5?1:0:0);
+        const depth=(wall+(face-wall)*solid)*(1-channel)+channel*(.07+.1*tongue);
+        const under=(1-lip)*leaf*smooth(lipY-.24,lipY-.03,y);
+        const shade=slab*(1-.17*hollow-.3*crease-.22*under-.36*(channel-tongue)-.1*tongue-.2*(1-solid)*(1-channel))
+          *(y<1.05||y>2.7?.78:1)*(.992+.029*hash2(i,y*90));
+        const r=8.306+Math.max(0,depth)*(y>2.75?0:1);
+        m.v(s*r,y,c*r,Math.min(254,251*shade),218*shade,177*shade,25);
       }
     });
     if(!near)return;
-    // Curl the narrow moulding back up both sides of the channel. The
-    // trough casts a deep contact shadow beneath the two cusp returns.
+    // One continuous moulding follows the channel and the dome of the leaf.
     const path=[];
     for(let i=0;i<=8;i++) {
       const a=i*Math.PI/8;
-      path.push([-.175*Math.cos(a),1.348-.174*Math.sin(a),8.539]);
+      path.push([-.2*Math.cos(a),1.36-.2*Math.sin(a),8.535]);
     }
-    path.push([.17,1.83,8.53],[.186,2.118,8.521],[.201,2.253,8.52],
-      [.257,2.331,8.561],[.315,2.397,8.607],[.427,2.452,8.684],
-      [.526,2.47,8.732],[.626,2.451,8.755],[.731,2.422,8.766],
-      [TAU*8.522/64,2.406,8.776]);
+    path.push([.205,1.7,8.535],[.213,1.96,8.54]);
+    for(let i=1;i<=6;i++) {
+      const a=i*Math.PI/12;
+      path.push([i===6?TAU*8.522/64:half-wide*Math.cos(a),spring+rise*Math.sin(a),8.545+.12*Math.sin(a)]);
+    }
     const span=TAU*8.522/32;
     for(let i=path.length-2;i>8;i--) {
       const [u,y,r]=path[i];

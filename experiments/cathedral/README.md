@@ -35,6 +35,13 @@ Needs Blender, `cwebp` and the original scans in `source/`. That folder is 47 MB
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/cathedral/build.py -- bake 1
 ```
 
+The game uses the church too. This command bakes it alone, in the light and street plan of the game, and the script keeps the files the game loads (`public/world/malta/stjohns/`, drawn by `public/world/st-johns.js`):
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/cathedral/build.py -- game 1 <folder>
+tools/cathedral/pack-game.sh <folder>
+```
+
 ## Accuracy
 
 The church follows a photo of the real facade. The houses, trees and café furniture are typical of Valletta, not copied from the actual square. The bronze bust in the pediment stands in for the real figure of Christ.

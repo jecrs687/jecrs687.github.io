@@ -389,3 +389,26 @@ def everything():
     nave(); tower(-1); tower(1); square()
     # the body of the church behind the facade, so that light and shadow behave
     box(.5, 20, 34, -13.2, 0, -17.6, "wall", bevel=0, imp=.3); box(.5, 20, 34, 13.2, 0, -17.6, "wall", bevel=0, imp=.3)
+
+
+def game():
+    """The church and the furniture of its square for the game. The houses around are plain blocks on the footprints of the
+    game's own street plan: they shade the church and reflect light, but are not exported."""
+    nave(); tower(-1); tower(1)
+    box(.5, 20, 34, -13.2, 0, -17.6, "wall", "oc", 0); box(.5, 20, 34, 13.2, 0, -17.6, "wall", "oc", 0)
+    for x0, x1, z0, z1, h in ((-60, -21.8, -30, .5, 15), (21.8, 36, -30, .5, 15), (-60, -11, 19.5, 41, 17), (-60, 1, 41, 70, 17), (19.5, 60, 21.5, 70, 15), (5.5, 19.5, 44, 70, 16)):
+        box(x1 - x0, h, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, "wall", "oc", 0)
+    box(160, .2, 140, 0, -.22, 30, "paving", "oc", 0)
+    for s in (-1, 1):
+        u = s * 11.4; z = 6.2; lathe([(.36, 0), (.36, .1), (.24, .2), (.2, .5), (.13, .62), (.1, .9), (.07, 1.1), (.06, 2.9), (.09, 2.95), (.06, 3.05), (.05, 3.6)], 14, u, 0, z, "iron"); lantern(u, 3.75, z, 1.05)
+        for d in (-1, 1): tube([(u, 3.0, z), (u + d * .25, 2.95, z), (u + d * .55, 3.1, z), (u + d * .62, 3.3, z)], .025, "iron", n=6); tube([(u, 3.3, z), (u + d * .2, 3.45, z), (u + d * .34, 3.32, z), (u + d * .26, 3.2, z)], .014, "iron", n=5); lantern(u + d * .62, 3.33, z, .8)
+        for j in range(4):
+            x = s * (5.4 + j * 2.35); lathe([(.2, 0), (.2, .12), (.16, .16), (.14, .7), (.17, .74), (.17, .8), (.12, .9), (.001, .96)], 14, x, 0, 5.4, "trim", "lm")
+            if j < 3: tube(sag((x, .74, 5.4), (x + s * 2.35, .74, 5.4), .22, 14), .02, "iron", n=5)
+    for x, z, h, r, k in GAME_TREES: tree(x, z, h, r, k)
+    for x, z, a in GAME_TABLES: parasol(x, z, 1.55, a)
+
+
+GAME_TREES = ((-17.8, 14.5, 3.7, 1.75, 1), (-13.4, 16.4, 3.9, 1.8, 2), (19.8, 11.4, 3.8, 1.8, 4))
+GAME_TABLES = ((14.6, 13.6, .2), (18.0, 16.4, .5), (14.4, 17.6, .9), (17.6, 20.0, .1))
+GAME_PROPS = {"outdoor_table_chair_set_01": [(x, z, a * 3 + .4) for x, z, a in GAME_TABLES], "metal_trash_can": [(-12.6, 9.3, .3)], "standing_chalkboard_01": [(11.9, 12.2, -.5)]}

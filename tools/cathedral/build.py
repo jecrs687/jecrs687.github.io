@@ -2,8 +2,10 @@
 
   Blender -b --factory-startup --python-exit-code 1 --python tools/cathedral/build.py -- preview out.png [samples]
   Blender -b --factory-startup --python-exit-code 1 --python tools/cathedral/build.py -- bake [quality 0..1]
+  Blender -b --factory-startup --python-exit-code 1 --python tools/cathedral/build.py -- game [quality 0..1] [folder]
 
 preview renders the reference photo's view in Cycles. bake calculates the light and writes experiments/cathedral/assets.
+game does the same for the church alone, in the light and street plan of the game; tools/cathedral/pack-game.sh keeps the files the game loads.
 Sources are CC0 files from polyhaven.com in experiments/cathedral/source."""
 import sys, os, json, gzip, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -14,7 +16,8 @@ import model
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC, OUT = ROOT + "/experiments/cathedral/source", ROOT + "/experiments/cathedral/assets"
 ARGS = sys.argv[sys.argv.index("--") + 1:]
-SUN = np.array([-.53, .7415, .41]); SUN /= np.linalg.norm(SUN)          # towards the sun, game axes; as in the reference photo
+GAME = ARGS[0] == "game"; GAME_OUT = ROOT + "/public/world/malta/stjohns"
+SUN = np.array([.359, .66, .661] if GAME else [-.53, .7415, .41]); SUN /= np.linalg.norm(SUN)          # towards the sun, game axes; as in the reference photo
 SUN_E = np.array([4.75, 4.45, 3.85])                                    # irradiance measured from the sky photograph, slightly warmed
 t0 = time.time(); say = lambda *a: print("[%5.1f]" % (time.time() - t0), *a, flush=True)
 
@@ -85,6 +88,7 @@ TINT, PROP = {}, {}
 def props():
     """Scanned CC0 props, each with its own texture. Joined into the vertex-lit soup as ordinary faces."""
     P = {"outdoor_table_chair_set_01": [(16.6, 13.2, .4), (17.4, 17.2, 1.4), (14.2, 16.0, 2.2), (18.6, 21.0, 3.0)], "metal_trash_can": [(-12.6, 9.3, .3)], "water_manhole_cover": [(3.4, 15.2, .4), (-9, 24, 1.2)], "standing_chalkboard_01": [(12.6, 12.0, -.35)], "marble_bust_01": [(0, .16, 0)]}
+    if GAME: P = model.GAME_PROPS
     for name, where in P.items():
         before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f"{SRC}/{name}/{name}.gltf"); new = [o for o in bpy.data.objects if o not in before]; bpy.context.view_layer.update()
         parts = []; clean = lambda n: "prop:" + n.split(".")[0] if name != "marble_bust_01" else "bronze"
@@ -134,10 +138,11 @@ def cycles(samples):
 MODE = ARGS[0]
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 SKY = sky(); LC = leaves(); LEAF = image("leafimg", np.dstack([np.where(LC[..., :3] <= .0031308, LC[..., :3] * 12.92, 1.055 * np.maximum(LC[..., :3], 1e-6) ** (1 / 2.4) - .055), LC[..., 3]]), False)
-model.everything(); say("modelled"); props(); mats = materials()
+(model.game if GAME else model.everything)(); say("modelled"); props(); mats = materials()
 for m in MATS:
     if m.startswith("prop:"): mats[m] = PROP[m]
 LM, VC = mesh("lm", mats), mesh("vc", mats); sun, world = light()
+if GAME: mesh("oc", mats); OUT = ARGS[2] if len(ARGS) > 2 else GAME_OUT
 
 if MODE == "preview":
     sc = cycles(int(ARGS[2]) if len(ARGS) > 2 else 48); c = bpy.data.cameras.new("cam"); o = bpy.data.objects.new("cam", c); bpy.context.collection.objects.link(o); sc.camera = o; sc.render.resolution_x, sc.render.resolution_y = 1440, 960

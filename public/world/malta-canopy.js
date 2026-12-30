@@ -16,10 +16,14 @@ const maltaCanopy = (()=>{
     }
   }
 
+  let drawn;
+  function picture() { leaves(); return drawn; }
   function leaves() {
+    if(material) return material;
     const canvas=document.createElement("canvas");
-    canvas.width=canvas.height=512;
+    canvas.width=canvas.height=LOW?512:1024;
     const g=canvas.getContext("2d"), rng=mulberry32(61104);
+    g.scale(canvas.width/512,canvas.width/512);
     // A forked branch and smaller sprays with curled, two-tone leaf blades.
     function branch(x,y,angle,length,level) {
       const u=x+length*Math.sin(angle), v=y-length*Math.cos(angle);
@@ -32,8 +36,8 @@ const maltaCanopy = (()=>{
           branch(x+(u-x)*a,y+(v-y)*a,angle+turn,length*(.52+.32*rng()),level-1);
         }
       } else {
-        for(let i=0;i<15;i++) {
-          const d=.16+rng(), size=7+rng()*11, shade=112+Math.floor(rng()*134);
+        for(let i=0;i<34;i++) {
+          const d=.1+1.15*rng(), size=4+rng()*6.4, shade=92+Math.floor(rng()*150);
           g.save();
           g.translate(x+(u-x)*d,y+(v-y)*d);
           g.rotate(angle+(i%2?1:-1)*(.4+1.35*rng()));
@@ -48,9 +52,24 @@ const maltaCanopy = (()=>{
       }
     }
     for(let i=-2;i<=2;i++) branch(256,493,i*.366,i===0?143:121,3);
-    const map=new THREE.CanvasTexture(canvas);
-    map.anisotropy=2;
-    return new THREE.MeshLambertMaterial({map,alphaTest:.37,side:THREE.DoubleSide,vertexColors:true});
+    const map=drawn=new THREE.CanvasTexture(canvas);
+    map.anisotropy=LOW?2:4;
+    const m=new THREE.MeshLambertMaterial({map,alphaTest:.37,side:THREE.DoubleSide,vertexColors:true,alphaToCoverage:!LOW});
+    m.onBeforeCompile=s=>{
+      islandDaylight.light(s);
+      s.uniforms.uSunCol=U.uSunCol;
+      // Cutout edges stay crisp at any distance, and backlit leaves glow.
+      s.fragmentShader="uniform vec3 uSunCol;\n"+s.fragmentShader
+        .replace("#include <alphatest_fragment>",`
+          float edge=max(fwidth(diffuseColor.a),.0001);
+          diffuseColor.a=clamp((diffuseColor.a-.37)/edge+.5,0.,1.);
+          if(diffuseColor.a<.02) discard;`)
+        .replace("#include <lights_fragment_begin>".length?"#include <lights_fragment_end>":"",`#include <lights_fragment_end>
+          vec3 toSun=mat3(viewMatrix)*uSun;
+          float back=max(0.,-dot(normal,toSun))*.8+.12, along=pow(max(0.,dot(-toSun,normalize(vViewPosition))),4.);
+          totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.25,1.32,.42)*uSunCol*back*(.42+1.5*along)*day.z*(1.-uNight);`);
+    };
+    return material=m;
   }
   function begin(x,z) {
     if(mesh) {scene.remove(mesh);mesh.geometry.dispose();mesh=null;}
@@ -63,7 +82,7 @@ const maltaCanopy = (()=>{
     for(const [name,array,n] of [["position",pts,3],["normal",normals,3],["color",colors,3],["uv",uv,2]])
       geo.setAttribute(name,new THREE.Float32BufferAttribute(array,n));
     geo.setIndex(faces);
-    mesh=new THREE.Mesh(geo,material ||= leaves());
+    mesh=new THREE.Mesh(geo,leaves());
     mesh.receiveShadow=mesh.castShadow=true;
     scene.add(mesh);
   }
@@ -94,7 +113,7 @@ const maltaCanopy = (()=>{
     const crown=spire?Math.min(1.66,h*.18):Math.min(5.9,h*(.42+.12*r()));
     const trunk=Math.max(1.32,h*(spire?.23:.46)), twist=r()*TAU;
     const pine=kind==="pine";
-    const tint=[[.165,.214,.068],[.19,.236,.09],[.225,.252,.105],[.118,.171,.042]][Math.floor(r()*4)];
+    const tint=[[.112,.15,.052],[.13,.162,.066],[.158,.172,.084],[.082,.121,.036]][Math.floor(r()*4)];
     m.cyl(trunk*.066,trunk*.033,trunk+.21,7,"#6a604b",x,y-.18,z,{shade:.48});
     if(spire) {
       // Dense tapering foliage down the entire stem of an Italian cypress.
@@ -161,6 +180,6 @@ const maltaCanopy = (()=>{
     }
     g.restore();
   }
-  return {load,begin,tree,spray,populate,end};
+  return {picture,load,begin,tree,spray,populate,end};
 })();
 const streetTree = maltaCanopy.tree;

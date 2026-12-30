@@ -48,3 +48,7 @@ Havana has tiered steps and polished hoop rails. Farther along, timber entry bay
 Private game comparisons use a level camera 1.65 m above the walkable surface. The stair pair `pv-after-1.jpg` and `pv-after-14.jpg` use game X/Z (40544.43, 19502.41) and (40569.29, 19520.85). The street view `pv-after-2.jpg` uses (40579.73, 19529.22). A contributed panorama can be displaced from the pavement, especially by a doorway.
 
 An initial walk produced empty scenes around the piazza. A second pass recovered Google’s September 2016 street sequence. Review `pv-after-4.jpg` at (40598.25, 19547.38) facing 221° and `pv-after-6.jpg` / `pv-after-7.jpg` at (40630.93, 19577.21) facing 315° / 93°. In the old panorama, a white entrance with columns faces a black tiled return with raised orange letters. Paired palms frame the low bar and red fascia on Triq il-Wilġa. The 2016 clubfront shows a different tenant mix. Use the newer views to check the shopfronts and the older views for the street layout. Street parking, advertising and individual shop logos differ.
+
+## Portomaso marina and the seafront
+
+`st-julians-sights.js` models the marina basin with its quays, yachts and berths, the terraced Portomaso flats, the Hilton, the roundabout with its fountain, the seafront row, the police station, the college, the palace and the barracks. Outlines are from OpenStreetMap. `level()` keeps the quays and the roundabout flat on the coarse terrain. The red dragon in two of the marina photographs belonged to a conference and is left out.

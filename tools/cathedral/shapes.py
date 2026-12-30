@@ -23,7 +23,7 @@ class Soup:
             self.uv.append(uvs[i] if uvs else None)
 
 
-SOUP = {"lm": Soup(), "vc": Soup()}
+SOUP = {"lm": Soup(), "vc": Soup(), "oc": Soup()}      # "oc" only blocks and reflects light while baking
 STACK = [Matrix.Identity(4)]                           # current placement, in game axes
 
 

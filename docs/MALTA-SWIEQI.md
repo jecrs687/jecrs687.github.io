@@ -22,6 +22,10 @@ The first station also provided `junction` at 333°, `lane` at 55° and `corner`
 
 The [shops near the crossing](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9204952,14.4845088&heading=144&pitch=0) appear at 35.9204952, 14.4845088 in Malta Streets panoramas from April 2015. The views are `s5` at 48°, `shopfront` at 144°, `shopnorth` at 331° and `shopwest` at 236°. The game adds an ochre canopy and two produce racks. The shopfront comparison uses 40172, 19922 in game.
 
+## The other streets
+
+Houses in the rest of Swieqi follow types seen in openly licensed photographs: arched loggias with stone balusters, bowed iron balconies, long balustraded balconies, stepped doors, garages, parapets and roof rooms (`suburbs` in `maltese.js`). Front walls are low, with balusters, railings or plain stone, capped piers and globe lamps (`villa` in `streetscape.js`). The type is chosen by plot. It is not a record of the individual house. [Photo coverage](MALTA-PHOTOS.md) lists the streets without any open photograph.
+
 ## Limits
 
 The panorama positions do not line up precisely with the road centrelines. The crossing is nearer the camera in game at q42, where the mapped crossing position takes precedence. Vehicle spacing, overhead services, the garden and works are estimates. The 2015 storefront and 2023 scaffolding may have changed. New terraces have exterior walls and collision volumes. The underlying map still lacks individual parcels and the full roof outlines. These stations cover two streets and do not establish accuracy throughout Swieqi.

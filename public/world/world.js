@@ -23,7 +23,7 @@ key.castShadow = true; key.shadow.bias = -.0006; key.shadow.normalBias = .02; ke
 const RIG = new THREE.Group(); RIG.add(EMMA.root); scene.add(RIG);
 
 // quality: starts at a level that suits the device and steps down by itself when frames take too long
-const LEVELS = [{ px: 2, near: 46, far: 150, map: 2048, half: 20 }, { px: 1.5, near: 38, far: 118, map: 1536, half: 16 }, { px: 1.25, near: 34, far: 104, map: 1024, half: 13 }, { px: 1.05, near: 30, far: 90, map: 1024, half: 11 }, { px: .9, near: 26, far: 78, map: 768, half: 9 }, { px: .75, near: 24, far: 66, map: 0, half: 9 }];
+const LEVELS = [{ px: 1.4, near: 46, far: 150, map: 2048, half: 20 }, { px: 1.35, near: 38, far: 118, map: 1536, half: 16 }, { px: 1.25, near: 34, far: 104, map: 1024, half: 13 }, { px: 1.05, near: 30, far: 90, map: 1024, half: 11 }, { px: .9, near: 26, far: 78, map: 768, half: 9 }, { px: .75, near: 24, far: 66, map: 0, half: 9 }];
 const HOME = LOW ? 1 : 0; let level = chosenLevel();
 function setLevel(n) {
   level = clamp(n, 0, LEVELS.length - 1); const L = LEVELS[level]; RN = L.near; RF = L.far; scene.fog.near = RF * .42; scene.fog.far = RF * .96; MAT_SIGN.uniforms.fogNear.value = scene.fog.near; MAT_SIGN.uniforms.fogFar.value = sea.material.uniforms.fogFar.value = scene.fog.far;
@@ -77,6 +77,9 @@ function light(x, z) {
     const plaza=1-smooth(100,480,Math.hypot(x-42316.3,z-22686.4));
     gl.toneMappingExposure-=.49*day*(1-smooth(55,178,Math.hypot(x-42316.3,z-22686.4)));
     env.sun=env.sun.map((v,i)=>lerp(v,lerp([.44,.86,.38][i],[-.46,.56,.704][i],plaza),day));
+    // The light stored with St John's was traced for this afternoon sun.
+    const square=day*(1-smooth(70,190,Math.hypot(x-stJohns.at[0],z-stJohns.at[2])));
+    if(square>0) env.sun=env.sun.map((v,i)=>lerp(v,stJohns.SUN[i],square));
     const grove=day*(1-smooth(95,315,Math.hypot(x-36893,z-21652)));
     if(grove>0) env.sun=env.sun.map((v,i)=>lerp(v,[.637,.747,-.195][i],grove));
   }
@@ -120,7 +123,7 @@ function lampLight(m) {
   const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.uniforms.uLamp = LAMP; s.fragmentShader = "uniform vec3 uLamp;\n" + s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLamp;"); }; const k = m.type + Math.random(); m.customProgramCacheKey = () => k; }
 
 // things that would hide Emma from the camera get a soft hole; only the chunks in between use this material
-const MAT_HOLE = worldMaterial(function hole(s) { s.uniforms.uHole = uHole; s.fragmentShader = "uniform vec4 uHole;\n" + s.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n" + HOLE("vViewPosition.z")); });
+const MAT_HOLE = worldMaterial(function hole(s) { s.uniforms.uHole = uHole; s.uniforms.uFeet = uFeet; s.fragmentShader = "uniform vec4 uHole; uniform float uFeet;\n" + s.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n" + "if (cameraPosition.y - dot(vec3(viewMatrix[1]), vViewPosition) > uFeet) {" + HOLE("vViewPosition.z") + "}"); });
 
 // ---------- people: one mesh drawn many times, legs and arms swung by the graphics card ----------
 const MAXP = 48;

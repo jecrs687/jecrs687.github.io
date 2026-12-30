@@ -4,7 +4,6 @@
 const islandOptics = (() => {
   const mirrorCam = new THREE.PerspectiveCamera(), up = new THREE.Vector3(0, 1, 0);
   const dir = new THREE.Vector3(), plane = new THREE.Plane(), clip = new THREE.Vector4(), corner = new THREE.Vector4();
-  const zero = new THREE.Vector2();
   U.uMirror = { value: null };
   U.uMirrorOn = { value: 0 };
   U.uPoolMirror = { value: 0 };
@@ -31,19 +30,29 @@ const islandOptics = (() => {
     }
     // Downsample glossy reflections. The framebuffer copy for water must
     // match the source exactly and is only made near a shoreline.
-    mirror ??= new THREE.WebGLRenderTarget(1, 1);
+    mirror ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
     mirror.setSize(Math.ceil(w / 3), Math.ceil(h / 3));
-    if (bottom?.image.width === w && bottom.image.height === h) return;
+    if (bottom?.width === w && bottom.height === h) return;
     bottom?.dispose();
-    bottom = new THREE.FramebufferTexture(w, h, THREE.RGBAFormat);
-    bottom.magFilter = bottom.minFilter = THREE.LinearFilter;
+    bottom = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
     water.uPixel.value.set(1 / w, 1 / h);
-    water.uBottom.value = bottom;
+    water.uBottom.value = bottom.texture;
   }
   sea.onBeforeRender = renderer => {
     water.uLightMap.value = key.shadow.map?.texture || null;
     water.uHasShadow.value = key.shadow.radius && water.uLightMap.value ? 1 : 0;
-    if (water.uRefract.value) renderer.copyFramebufferToTexture(zero, bottom);
+    // The picture has several samples per pixel. Resolve what is drawn so far
+    // straight into the copy that the water bends.
+    const target = renderer.getRenderTarget();
+    if (!water.uRefract.value || !target) return;
+    const c = renderer.getContext(), from = renderer.properties.get(target);
+    let to = renderer.properties.get(bottom).__webglFramebuffer;
+    if (!to) { renderer.setRenderTarget(bottom); renderer.setRenderTarget(target); to = renderer.properties.get(bottom).__webglFramebuffer; }
+    renderer.state.bindFramebuffer(c.READ_FRAMEBUFFER, from.__webglMultisampledFramebuffer || from.__webglFramebuffer);
+    renderer.state.bindFramebuffer(c.DRAW_FRAMEBUFFER, to);
+    c.blitFramebuffer(0, 0, target.width, target.height, 0, 0, target.width, target.height, c.COLOR_BUFFER_BIT, c.NEAREST);
+    renderer.state.bindFramebuffer(c.READ_FRAMEBUFFER, null);
+    renderer.state.bindFramebuffer(c.DRAW_FRAMEBUFFER, from.__webglMultisampledFramebuffer || from.__webglFramebuffer);
   };
 
   // Use at most one reflected view per frame. Give the water priority at
@@ -51,7 +60,8 @@ const islandOptics = (() => {
   function reflectScene() {
     const eye = cam.position;
     const shore = bottom ? landDist(eye.x, eye.z) : Infinity;
-    water.uRefract.value = shore < 42 ? 1 : 0;
+    // The Maltese shore map stops at 30 m. Further inland nothing is copied.
+    water.uRefract.value = shore < (eye.x > 8000 ? 29 : 42) ? 1 : 0;
     U.uPoolMirror.value = U.uMirrorOn.value = water.uWaterMirror.value = 0;
     const plaza = (eye.x-42316.3)**2+(eye.z-22686.4)**2 < 44**2 && eye.y < 65;
     if (!mirror || room || eye.y > 26 && !plaza) return;
@@ -117,24 +127,29 @@ const islandOptics = (() => {
       vec4 p = invProj * vec4(uv * 2. - 1., texture2D(depth, uv).r * 2. - 1., 1.);
       return p.xyz / p.w;
     }
+    float speck(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+    // How open the horizon is along two slices through each point.
     float ambient(vec3 p) {
-      if (p.z < -35.) return 1.;
-      vec3 right = viewAt(at + vec2(pixel.x, 0.)) - p;
-      vec3 left = p - viewAt(at - vec2(pixel.x, 0.));
-      vec3 top = viewAt(at + vec2(0., pixel.y)) - p;
-      vec3 bottom = p - viewAt(at - vec2(0., pixel.y));
-      vec3 n = normalize(cross(abs(right.z) < abs(left.z) ? right : left,
-                               abs(top.z) < abs(bottom.z) ? top : bottom));
-      float ao = 0.;
-      vec2 radius = .26 / (-p.z * vec2(invProj[0][0], invProj[1][1]));
-      vec2 axis = vec2(.92, .392);
-      for (int i = 0; i < 10; ++i) {
-        vec3 diff = viewAt(at + axis * radius * (.13 + float(i) * .093)) - p;
-        float d = length(diff);
-        ao += max(0., dot(n, diff) / max(.001, d) - .11) * (1. - smoothstep(.12, .82, d));
-        axis = mat2(-.7374, .6755, -.6755, -.7374) * axis;
+      if (p.z < -80.) return 1.;
+      vec3 a = viewAt(at + vec2(pixel.x, 0.)) - p, b = p - viewAt(at - vec2(pixel.x, 0.));
+      vec3 c = viewAt(at + vec2(0., pixel.y)) - p, d = p - viewAt(at - vec2(0., pixel.y));
+      vec3 n = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d)), v = normalize(-p);
+      float turn = speck(gl_FragCoord.xy), jump = fract(turn * 7.13), reach = 1.15, sum = 0.;
+      float R = min(.14, reach * .5 / (invProj[1][1] * -p.z));
+      for (int s = 0; s < 2; s++) {
+        float ang = (float(s) + turn) * 1.5708; vec2 w = vec2(cos(ang), sin(ang));
+        vec3 dir3 = vec3(w, 0.), o = dir3 - dot(dir3, v) * v, ax = normalize(cross(dir3, v)), pn = n - ax * dot(n, ax);
+        float len = length(pn), g = sign(dot(o, pn)) * acos(clamp(dot(pn, v) / max(len, 1e-4), -1., 1.)); vec2 h = vec2(-1.);
+        for (int k = 0; k < 2; k++) for (int i = 0; i < 5; i++) {
+          float t = pow((float(i) + jump + .1) / 5., 1.7) * R;
+          vec3 e = viewAt(at + (k == 0 ? -1. : 1.) * w * t * vec2(pixel.x / pixel.y, 1.)) - p;
+          float l = length(e), hc = mix(-1., dot(e, v) / l, clamp(1.6 - l / reach, 0., 1.));
+          if (k == 0) h.x = max(h.x, hc); else h.y = max(h.y, hc);
+        }
+        float h0 = g + max(-acos(h.x) - g, -1.5708), h1 = g + min(acos(h.y) - g, 1.5708);
+        sum += len * .25 * ((-cos(2. * h0 - g) + cos(g) + 2. * h0 * sin(g)) + (-cos(2. * h1 - g) + cos(g) + 2. * h1 * sin(g)));
       }
-      return 1. - min(.33, ao * .105) * (1. - smoothstep(18., 35., -p.z));
+      return mix(clamp(sum * .5, 0., 1.), 1., smoothstep(55., 80., -p.z));
     }
     float scatter(vec3 p) {
       if (shafts < .001) return 0.;
@@ -157,7 +172,7 @@ const islandOptics = (() => {
     }
     void main() {
       vec3 p = viewAt(at);
-      gl_FragColor = vec4(ambient(p), scatter(p), packDepthToRG(clamp(-p.z / 64., 0., .9999)));
+      gl_FragColor = vec4(ambient(p), scatter(p), clamp(-p.z / 100., 0., 1.), 1.);
     }`;
   return { resize, reflectScene, atmosphere };
 })();
