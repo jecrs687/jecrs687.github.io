@@ -22,6 +22,7 @@ The home page (`/`) starts in central Paceville on St George’s Road. Fresh des
 | `public/world/visibility.js` | Conservative occlusion culling behind closed tower shells |
 | `public/world/flora.js` | Seeded tree and shrub models, leaf clusters, grass, flowers and distant billboards |
 | `public/world/guide.js`, `guide.css` | Map layers, grouped pins, directions and temporary destinations |
+| `public/world/piazza.js` | The Paceville junction: setts, the evacuated block, the Wilġa corner, Mercury House, palms, barriers and building sites |
 | `public/world/paceville.js` | Street blocks, shopfronts, club signs and hotel wings between Bay Street and the eastern side streets |
 | `public/world/malta-districts.js`, `swieqi.js` | [Named streets](STREETS.md), venue frontage, palace courtyards, hotel approaches and Swieqi houses |
 | `public/world/malta-roads.js` | Msida cutting, traffic and Lija cemetery approach |

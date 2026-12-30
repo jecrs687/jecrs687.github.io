@@ -19,6 +19,7 @@ const maltaSites=(()=>{
     // The roof polygon and pitch are part of the mall, not extra buildings.
     if(at(42455.7,21332.7)||at(42466.3,21283.7)) return "omit";
     if(at(40557.9,19608.6)||at(40582.4,19634.4)) return "podium";
+    if(at(40623.5,19600.4)||at(40619.7,19592.2)) return "omit"; // open paving north of Mercury House
     if(at(40594.3,19612.9)) return "house";
     return "";
   }

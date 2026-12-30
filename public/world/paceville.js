@@ -44,8 +44,8 @@ const paceville=(()=>{
   }
   const inLane=(x,z)=>{
     const [u,v]=frame(x-X,z-Z);
-    return (x>40491 && x<40507 && z>19468 && z<19495) ||
-      (u>-5 && u<75 && Math.abs(v)<7) || (x>40611 && x<40662 && z>19563 && z<19594) ||
+    return piazza.open(x,z) || (x>40491 && x<40507 && z>19468 && z<19495) ||
+      (u>-5 && u<75 && Math.abs(v)<7) || (x>40611 && x<40662 && z>19563 && z<19594) || (x>40620 && x<40647 && z>=19594 && z<19600) ||
       (x>=40662 && x<40700 && Math.abs(z-19577.8-(x-40629)*.1)<5.25);
   };
   function blocks(row) {
@@ -88,13 +88,24 @@ const paceville=(()=>{
       }
     }
     // Piazza, Triq id-Dragunara, Wilġa and Ball. Retain the splayed corners.
-    add([[149,68],[160,43],[177,52],[168,78],[151,75]],2,8,"corner");
-    parade([160,43],[197,21],[177,52],[199,49],[3,5,4],[8,2,1]);
-    parade([168,78],[203,81],[177,52],[199,49],[7,6,8],[4,2,4]);
-    add([[135,86.6],[160,85.7],[165,119],[144,119]],5,8,"seaview");
+    add([[146.4,66.2],[160,42.6],[177,52],[168,76.9],[149.6,75.1]],2.62,8,"corner");
+    parade([160,43],[197,21],[177,52],[199,49],[5,5,4],[8,2,1]);
+    parade([168,76.9],[203,80.6],[177,52],[199,49],[4,5,6],[2,2,4]);
+    // The block over the old Burger King turns its long face to the square.
+    add([[145.9,84.9],[160,85.7],[165,119],[143.6,119],[137.4,98],[144.6,86.1]],5,8,"seaview");
     parade([160,85.7],[204,90.6],[165,119],[206,121],[5,6,4,7],[8,1,2]);
+    const estilo=id;
     parade([144,120],[206,122],[149,143],[208,150],[4,5,7,4,6],[2,4,1]);
+    const funland=id;
     parade([155,157],[208,157],[177,218],[211,219],[4,5,4,6],[2,1,8]);
+    // Two plots opposite Mercury are building sites. The shop at no. 123
+    // stands between them; piazza.js fences off the ground they leave.
+    for(const [lot,pts] of [[estilo,[[146.4,131.4],[157.3,131.8],[159.7,144.2],[149,143]]],[funland,[[160,173],[172.4,173],[185.4,218.3],[177,218]]]]) {
+      const f=row.find(f=>f.id===lot);
+      f.pts=pts.map(pos);
+      const xs=f.pts.map(p=>p[0]),zs=f.pts.map(p=>p[1]);
+      Object.assign(f,{x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)});
+    }
     parade([177,218],[211,219],[183,239],[212,240],[4,6,5],[1,8,2]);
     parade([209,24],[231,20],[213,82],[237,85],[4,5],[8,2]);
     parade([232,20],[260,18],[235,49],[259,48],[6,4,5],[2,8,1]);
@@ -177,12 +188,14 @@ const paceville=(()=>{
   // The near and far shells share an outline. One local frame per edge
   // keeps balconies and transoms parallel to the actual street.
   function draw(f,m,near,base,top) {
+    if(f.site==="house") return piazza.house(f,m,near,base,top);
     if(!f.pv) return false;
     const before=[m.x+m.ox,m.y,m.z+m.oz,m.ry],p=f.pts;
     const faces=THREE.ShapeUtils.triangulateShape(p.map(([x,z])=>new THREE.Vector2(x,z)),[]);
     const area=p.reduce((a,[x,z],i)=>a+x*p[(i+1)%p.length][1]-z*p[(i+1)%p.length][0],0);
     const sign=area<0?1:-1;
-    const skin=mirrored.has(f.pv)||nightclubs.has(f.pv)?black:f.pv==="park"?"#bf956d":"#cec5b6";
+    const wedge=f.pv==="corner" && f.x0>X+120;
+    const skin=wedge?"#b3b8bb":f.pv==="seaview"?"#cdbf9f":mirrored.has(f.pv)||nightclubs.has(f.pv)?black:f.pv==="park"?"#bf956d":"#cec5b6";
     m.at(p[0][0],top,p[0][1],0);
     const k=m.n;
     m.room(p.length,faces.length*3);
@@ -197,18 +210,12 @@ const paceville=(()=>{
       m.box(w+.008,top-base+1,.14,skin,0,base-bottom-1,-.084,{trim:3});
       if(w<1.41) continue;
       if(f.pv==="park" && i===3) continue;
-      if(f.pv==="seaview" && i===0){
-        const pitch=(top-bottom-4.34)/4;
-        for(let j=0;j<4;j++){
-          const y=4.34+pitch*j;
-          m.box(w,pitch,.62,"#d0bf9f",0,y,.21,{trim:3});
-          m.pane(w-.22,pitch-1,"#5c5b55",0,y+.17,.55,{trim:5});
-          m.box(w,.145,.81,cream,0,y,.32);
-          for(let i=-8;i<=8;i++){
-            m.box(.071,pitch-1,.09,silver,i*1.44,y+.17,.57);
-            if(hash2(i,j)<.38)m.box(1.32,pitch-1.18,.04,"#b7b0a3",i*1.44+.7,y+.22,.58);
-          }
-        }
+      if(f.pv==="seaview") {
+        if(i===0 || i>2) piazza.seaview(m,w,top-bottom,near,["wilga","","","george","front","turn"][i],f.id+i*19);
+        continue;
+      }
+      if(wedge) {
+        if(i===0 || i>2) piazza.corner(m,w,top-bottom,near,i===4?"chamfer":i?"wilga":"dragunara");
         continue;
       }
       if(f.pv==="seven") {
@@ -217,11 +224,12 @@ const paceville=(()=>{
       }
       // Avoid facing windows into the next party wall on the strip.
       // The two lots beyond the strip face the square on several sides.
-      const piazza=f.pv==="corner" && (f.x0>X+120 || f.z0>Z+61 || i===1);
-      if(!piazza && nightclubs.has(f.pv) && i!==0 && i!==2) continue;
-      curtain(m,w,top-bottom,piazza?"parade":f.pv,f.id+i*19,near,!piazza && i===0);
-      if(piazza && w>4 && near) arcade(m,w,f.id+i,top-bottom,f.x0>X+120);
+      const square=f.pv==="corner" && (f.z0>Z+61 || i===1);
+      if(!square && nightclubs.has(f.pv) && i!==0 && i!==2) continue;
+      curtain(m,w,top-bottom,square?"parade":f.pv,f.id+i*19,near,!square && i===0);
+      if(square && w>4 && near) arcade(m,w,f.id+i,top-bottom);
     }
+    if(wedge) piazza.cornerRoof(m,near,top);
     if(f.pv==="infinity") {
       m.at(40541,top,19440,1.36);
       pool(m,19.81,5.3,near);
@@ -255,8 +263,8 @@ const paceville=(()=>{
   }
   // Lit bar returns at the square. Fit the counter and window heads to the
   // slope at each bay rather than burying one end of the shop in the road.
-  function arcade(m,w,id,h,low) {
-    const n=Math.ceil(w/3),gap=w/n,ink=low?"#22212a":id%2?"#163a39":"#422331";
+  function arcade(m,w,id,h) {
+    const n=Math.ceil(w/3),gap=w/n,ink=id%2?"#163a39":"#422331";
     const ox=m.ox+m.x,oz=m.oz+m.z;
     const grade=x=>groundH(ox+m.c*x,oz-m.s*x)-m.y;
     const lintel=3.36+Math.max(grade(-w/2),grade(w/2));
@@ -280,17 +288,12 @@ const paceville=(()=>{
           m.box(.042,.103,.04,trim,dx,y+1.29+.16*hash2(j,k),.43);
         }
       }else for(const s of [-1,1])m.box(.05,.73,.14,brass,x+s*.13,y+1.09,.4);
-      if(!low)for(let k=0;k<6;k++){
+      for(let k=0;k<6;k++){
         const u=x+gap*((k+.5)/6-.5),col=k%2?ink:cream;
         m.box(gap/6,.14,1.29,col,u,lintel,.73);
         m.box(gap/6,.26,.062,col,u,lintel-.21,1.35);
       }
       m.cyl(.13,.22,.16,7,"#ffcc77",x,lintel-.31,.95,{glow:NIGHT});
-    }
-    if(low){
-      m.box(w,h-lintel+.22,.37,white,0,lintel-.12,.1,{trim:1});
-      m.box(w,.33,.79,black,0,lintel-.15,.35);
-      m.box(w,.21,.65,silver,0,h,.21);
     }
     for(let y=lintel+2.8;y<h-.5;y+=3.15){
       m.box(w,.21,.63,cream,0,y,.24);
@@ -654,7 +657,7 @@ const paceville=(()=>{
           m.box(2.91,5.63,.97,wood,0,-1.06,.46,{trim:2});
           m.pane(2.58,2.23,"#43342b",0,.94,.963,{trim:5,glow:NIGHT});
           for(let j=-3;j<=3;j++)m.box(.051,2.33,.087,oak,j*.416,.92,1.01);
-          m.box(2.91,.17,1.34,shade,0,3.24,.63);
+          m.box(2.91,.09,1.5,"#17171a",0,3.3,.72);m.box(2.91,.3,.05,"#17171a",0,3.02,1.46);
           m.box(2.91,.21,1.18,oak,0,4.4,.56);
           m.box(2.9,.055,.32,oak,0,.92,1.1);
           if(i===1)m.sign(hall,2.57,.74,0,3.54,.98);
@@ -691,105 +694,19 @@ const paceville=(()=>{
         m.box(1.38,.53,.23,i>0?"#87432d":"#ffb832",x,2.87,.16);
         m.box(1.38,.131,1.05,black,x,3.4,.51);
       }
-      m.sign(smash,2.54,.51,-1.32,2.9,.299);
+      m.sign(myWay,2.54,.51,-1.32,2.9,.299);
     },null,{ry:angle+Math.PI});
-    // Low return overlooking Wilġa. Keep the earlier red club billboard
-    // off this elevation. Extend the black glazing around the splay.
-    W3D.put(40650,19571.5,m=>{
-      m.box(7.32,2.82,.28,"#3c3a40",0,3.56,.46,{trim:3});
-      for(let j=-4;j<=4;j++)m.box(.042,2.85,.054,black,j*.81,3.56,.621);
-      m.box(7.47,.14,.75,shade,0,6.34,.33);
-      m.sign(myWay,4.11,1.56,0,4.16,.649);
-    },null,{ry:-1.2925});
-    for(const [x,z,seed] of [[40648,19576.35,4],[40648.4,19584.1,9],[40640,19569,1]]){
-      W3D.put(x,z,m=>{
-        m.cyl(.61,.69,.48,12,"#786a61",0,-.14);
-        m.cyl(.63,.63,.07,12,cream,0,.31);
-        m.cyl(.32,.32,1.59,10,"#64523e",0,.34,0,{trim:2});
-        maltaRoads.palm(m,0,1.88,0,seed);
-      },m=>m.cyl(.29,.36,6,8,"#655442"));
-    }
-    // Seaview's shuttered ground floor, with barriers on the property side
-    // of the kerb. The adjacent through street and crossing stay open.
-    W3D.put(40647.5,19586.15,m=>{
-      m.box(23.7,5.4,.49,"#7e7367",0,-1,.22,{trim:1});
-      for(let i=-3;i<=3;i++){
-        const x=i*3.33;
-        m.box(3.16,3.41,.16,"#565557",x,-.34,.56);
-        for(let j=0;j<23;j++)m.box(3.14,.034,.043,"#807f7e",x,.14+j*.127,.66);
-        m.box(2.99,.84,.21,"#c1b4a0",x,3.15,.58);
-        m.box(3.18,.72,.68,"#aaa59c",x,-.24,1.38,{trim:1});
-        m.box(3.18,.51,.34,"#b9b7b0",x,.47,1.38,{trim:1});
-        for(const s of [-1,1])m.box(.24,.14,.036,"#d87749",x+s*1.2,.68,1.56);
-      }
-      // The old entrance remains recessed under the faded fascia.
-      m.box(9.97,.95,.45,"#522e2a",0,3.04,.84,{trim:3});
-      m.box(10.24,.137,1.42,"#3b3938",0,3.97,.68);
-      for(const s of [-1,1]) {
-        m.box(.6,3.19,.84,"#514744",s*4.7,-.15,.77,{trim:1});
-        m.box(.073,3.19,.31,silver,s*4.32,-.15,.84);
-      }
-      for(let j=0;j<4;j++)m.box(7.9,.22,.95-j*.18,"#9f9689",0,.19*j,.64,{trim:1});
-      for(let j=-7;j<=7;j++)m.box(.02,.91,.021,"#6a4c44",j*.65,3.05,1.078);
-      m.box(23.7,.19,1.16,cream,0,4.06,.48);
-    },null,{ry:Math.PI+.036});
-    W3D.block(40647.45,19584.77,23.22,.65,Math.PI+.036,28,30.44,false);
-    // Follow the terrain's diagonal exactly. Dark setts continue across
-    // the square, blending into the two kerbs where the paving narrows.
-    for(const x of [40618,40638,40658])for(const z of [19576,19596]){
-      W3D.put(x,z,m=>{
-        m.room(441,2400);
-        for(let j=-10;j<=10;j++)for(let i=-10;i<=10;i++){
-          const a=x+i,b=z+j;
-          const d=Math.min(a-40612,40665-a,b-19566,19592-b,(a+b-60197)*.7);
-          const fade=smooth(-1,3,d),k=hash2(a,b)*17;
-          const p=m.v(i,groundH(a,b)+.051-.19*(1-fade),j,98+k,94+k,89+k,28);
-          if(j>-10 && i>-10 && d>-2){m.t(p,p-21,p-1);m.t(p-1,p-21,p-22);}
-        }
-      },null,{y:0});
-    }
-    // Two short ranks along the edges of the square. The first car on
-    // either side of Wilġa sits clear of the five metre carriageway.
+    // Cars nose in on the Elija Zammit side; the bays in front of the
+    // empty block are fenced off.
     for(const [x,z,seed,ry,paint] of [
-      [40639.3,19574.14,7,1.69,"#b3bbc0"],[40643.98,19575.16,11,1.61,"#733637"],
-      [40639.9,19582.22,11,1.96,"#bbbdb9"],[40644.42,19582.05,30,1.99,"#dfdfd5"],
-      [40625.09,19571.03,11,2.18,"#373e3d"]
+      [40615.4,19581.6,7,.62,"#b3bbc0"],[40618.2,19584.9,11,.62,"#8d7f92"]
     ]){
       const car={...maltaCars.spec(seed),paint};
       W3D.put(x,z,m=>maltaCars.draw(m,car),m=>maltaCars.draw(m,car,true),{ry});
       W3D.block(x,z,car.length,1.65,ry,groundH(x,z)-.13,groundH(x,z)+1.46);
     }
-    // Curved granite gutter at the junction. Set the iron grilles flush
-    // with the stone and carry the parking paint over the change in grade.
-    W3D.put(40631,19579,m=>{
-      const p=(a,b,h=.048)=>[a,groundH(40631+a,19579+b)-m.y+h,b];
-      const line=([a,b],[c,d],r,tint)=>{
-        const t=r/Math.hypot(c-a,d-b),dx=(b-d)*t,dz=(c-a)*t;
-        const k=m.n,rgb=rgbOf(tint);
-        m.room(4,6);
-        for(const [x,z] of [[a,b],[c,d]])for(const side of [-1,1])
-          m.v(...p(x+dx*side,z+dz*side,.062),...rgb,11);
-        m.t(k,k+1,k+2);m.t(k+1,k+3,k+2);
-      };
-      const path=[[-11.9,-11.9],[-9.5,-9.5],[-7,-7],[-5,-4.6],[-4,-2.5],[-3.1,-.9],[-1.6,.12],[0,.59],[2,.83],[5,1.12],[8,1.42],[11,1.72],[14,2.02],[17,2.32],[20,2.62],[23,2.92]];
-      for(let i=1;i<path.length;i++) {
-        const [a,b]=path[i-1],[c,d]=path[i],length=Math.hypot(c-a,d-b);
-        const n=Math.ceil(length/.31);
-        for(let j=0;j<n;j++){
-          const q=k=>[lerp(a,c,k/n),lerp(b,d,k/n)];
-          line(q(j+.024),q(j+.976),.047,j%3?"#6e6760":"#786e69");
-        }
-      }
-      for(const [x,z] of [[-2.5,1.65],[5.42,-2.79],[13.63,1.53]]){
-        m.box(.55,.042,.38,"#29282b",x,p(x,z,.05)[1],z);
-        for(let i=-4;i<=4;i++)m.box(.027,.024,.34,"#6b635b",x+i*.058,p(x,z,.077)[1],z);
-      }
-      const bay=[[6,2.42],[6.6,5.29],[10.9,5.79],[15.8,6.24],[16.1,3.43],[11,2.91],[6,2.42]];
-      for(let i=1;i<bay.length;i++)line(bay[i-1],bay[i],.079,"#d7a34a");
-      for(let i=0;i<7;i++)line([6.66+i*.43,5.26],[6.01+i*.43,2.55],.055,"#c29959");
-    });
-    for(const side of [-1,1])for(let i=0;i<13;i++){
-      const x=40650+i*2.89,z=19577.8+.1*(x-40629)+side*2.62;
+    for(const side of [-1,1])for(let i=0;i<12;i++){
+      const x=40653+i*2.89,z=19577.8+.1*(x-40629)+side*2.62;
       W3D.put(x,z,m=>{
         m.cyl(.074,.062,.93,8,"#56555a");
         m.cyl(.069,.068,.071,8,"#e6dcc1",0,.72);
@@ -797,7 +714,7 @@ const paceville=(()=>{
       });
     }
     // Ground-floor shops turn towards one another along the narrow lane.
-    for(const side of [-1,1])for(let i=0;i<5;i++){
+    for(const side of [-1,1])for(let i=side<0?1:0;i<5;i++){
       const x=40664+i*8,z=19577.8+.1*(x-40629)+side*4.87;
       W3D.put(x,z,m=>{
         const ink=["#7d322b","#334e47","#453531","#725544","#30343e"][(i+side+5)%5];
@@ -809,7 +726,6 @@ const paceville=(()=>{
           m.box(.085,2.64,.148,ink,j*1.57+.737,-.04,.168);
         }
         for(let j=-5;j<=5;j++)m.box(.7,.198,.97,j%2?ink:cream,j*.698,2.48,.62);
-        if(!i && side===-1)m.sign(myWay,3.85,.76,0,2.68,.553);
       },null,{ry:-.1+(side>0?Math.PI:0)});
     }
   }
@@ -1704,13 +1620,13 @@ const paceville=(()=>{
     W3D.round(40477.22,19518.29,1.91,3);
   }
   function build(row) {
-    blocks(row); nightlife(); square(); stairTerraces(); bayStreet();
+    blocks(row); nightlife(); square(); piazza.build(); stairTerraces(); bayStreet();
   }
   function paving(g,x,z) {
     if(Math.hypot(x-X-110,z-Z-52)>340) return;
     g.save();g.translate(...pos(origin));g.rotate(-angle);
     g.fillStyle="#ff0080";g.fillRect(-4,-6.1,82,12.2);
-    g.restore();
+    g.restore();piazza.paving(g);
   }
   function populate(stand) {
     for(const [x,z,ry] of [[40617.4,19575,.84],[40618.6,19575.4,4.24],[40636,19568.7,1.87],[40647,19578,-1.52],[40657,19582,1.4]])
