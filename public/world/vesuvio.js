@@ -91,13 +91,14 @@ const vesuvio = (() => {
   const places = [
     stop("Pompei · Foro", 0, 10, Math.PI, "The Forum was Pompeii’s civic heart. Look past the Temple of Jupiter to Mount Vesuvius."),
     stop("Via dell’Abbondanza", 28, 13, quarter, "Follow the basalt street past raised pavements, shop counters and the courtyards of Roman houses."),
-    stop("Anfiteatro", 143, 44, Math.PI, "Stone seating rises around the oval arena at the eastern end of the ancient city."),
+    stop("Anfiteatro", 137, 44, Math.PI - .36, "Stone seating rises around the oval arena at the eastern end of the ancient city."),
     { name: "Vesuvio · Gran Cono", x: VX, z: VZ + 49, yaw: Math.PI, about: "The crater is elliptical. Beyond it rises Monte Somma, the remnant of an older volcano." },
     { name: "Monte Somma", x: VX - 28, z: VZ - 378, yaw: .07, about: "The Valle del Gigante separates Monte Somma’s broken ridge from the younger cone of Vesuvius." },
   ];
-  const stone = ["#cbb79c", "#d6c6ac", "#b8a689", "#dfccb0", "#bdad97"];
-  const tuff = ["#976d55", "#93664c", "#74594b", "#af8361", "#aa7658", "#927d66"];
-  const basalt = ["#6a6663", "#847a70", "#746d67", "#79736c", "#615d5b"];
+  const stone = ["#bdae96", "#cfc1a9", "#ac9f8e", "#d9cdb4", "#b5afa3"];
+  const tuff = ["#88664d", "#916145", "#6c584e", "#a9856c", "#a56b4d", "#917764"];
+  const lava = ["#75675c", "#615852", "#807269", "#665f56", "#98816c", "#59534e"];
+  const basalt = ["#625e5c", "#746e68", "#67615f", "#777067", "#585556"];
   const cream = "#e4d2ae", rust = "#ab5132", ochre = "#d79751", ink = "#453735";
   const pick = (p, i, j) => p[Math.floor(hash2(i, j) * p.length)];
   function place(u, v, near, far, y = 0, angle = 0) {
@@ -118,21 +119,39 @@ const vesuvio = (() => {
   function wall(u, v, w, h, sideways = false, y = 0, d = .57) {
     const a = sideways ? quarter : 0, seed = Math.round(u * 123 + v * 457);
     block(u, v, w, d, h, y, a);
-    const mass = M => M.box(w, h, d, "#937861", 0, 0, 0, { trim: 3 });
+    const dark = hash2(seed,54)<.46, palette=dark?lava:tuff;
+    const mass = M => M.box(w, h, d, dark?"#776659":"#95705a", 0, 0, 0, { trim: 1 });
     place(u, v, M => {
-      mass(M);
-      const n = Math.ceil(w / 1.06), rows = Math.max(1, Math.round(h / .34)), step = h / rows;
+      const n = Math.ceil(w / .92), rows = Math.max(1, Math.round(h / .37)), step = h / rows;
+      M.box(w,h-step*.53,d,"#a08a71",0,0,0,{trim:3});
       for (let j = 0; j < rows; j++) {
         const shift = j % 2 ? .44 : 0;
+        const edge=i=>clamp(i-shift+(i>0&&i<n ? .41*(hash2(i+seed,j+19)-.5):0),0,n);
         for (let i = 0; i < n + (j % 2); i++) {
-          const lo = Math.max(0, i - shift), hi = Math.min(n, i + 1 - shift);
+          const lo = edge(i), hi = edge(i+1);
           const b = (hi - lo) * w / n - .024, x = (lo + hi - n) * .5 * w / n;
-          const c = pick(tuff, seed + i, j), dy = j * step + .012;
-          if (j === rows - 1) M.box(b, step * (.88 + .7 * hash2(i + seed, j)), d + .058, c, x, dy, 0, { tx: .96 });
-          else for (const s of [-1, 1]) M.pane(b, step - .024, c, x, dy, s * (d / 2 + .012), { ry: s < 0 ? Math.PI : 0, trim: 3 });
+          const c = pick(palette, seed + i, j), dy = j * step + .012;
+          if (j===rows-1) {
+            const top=step*(.51+1.12*hash2(i+seed,j));
+            M.box(b,top,d+.058,c,x,dy,0,{tx:.77+.21*hash2(i+11,seed),tz:.9,trim:3});
+            if(hash2(i,seed)<.19) M.tuft(x,dy+top-.035,.04,.22,"#626239","#999c50");
+          } else for(const s of [-1,1]){
+            // Broken corners and differently sized facing stones expose the mortar.
+            const f=M.n,rgb=rgbOf(c),slip=.061*hash2(i,j+seed);
+            M.room(4,6);
+            for(const [a,k] of [[-1,0],[1,0],[1,1],[-1,1]]){
+              const t=k?1:.82;
+              M.v(x+a*(b*.5-(k?slip:0)),dy+k*(step-.024),s*(d*.5+.014+k*.017),rgb[0]*t,rgb[1]*t,rgb[2]*t,24);
+            }
+            if(s>0){M.t(f,f+1,f+2);M.t(f,f+2,f+3);}
+            else {M.t(f,f+2,f+1);M.t(f,f+3,f+2);}
+          }
         }
       }
-      if (h > 1.7) for (const s of [-1, 1]) M.box(w + .012, .07, .06, rust, 0, h * .67, s * d / 2);
+      if(h>1.7)for(const s of [-1,1]){
+        const span=w*(.54+.42*hash2(seed,s));
+        for(let k=0;k<2;k++) M.pane(span,.072,k?rust:"#874930",s*(w-span)/2,h*.58+k*.09,s*(d/2+.04),{ry:s<0?Math.PI:0});
+      }
     }, mass, y, a);
   }
   // Stacked drums with vertical flutes. Short shafts deliberately lack capitals.
@@ -153,7 +172,8 @@ const vesuvio = (() => {
           for (let k = 0; k < 2; k++) {
             const t = (j + k) / rings, radius = rad * (1 - .16 * t) * (k ? .982 : 1);
             const tint = (k ? 1 : .85) * (i % 2 ? .93 : 1);
-            M.v(Math.sin(a) * radius, .32 + t * len, Math.cos(a) * radius, rgb[0] * tint, rgb[1] * tint, rgb[2] * tint, brick ? 8 : 24);
+            const breakage=!intact && k && j===rings-1 ? r*(.37*Math.sin(a+u)+.2*hash2(i,v)) : 0;
+            M.v(Math.sin(a) * radius, .32 + t * len+breakage, Math.cos(a) * radius, rgb[0] * tint, rgb[1] * tint, rgb[2] * tint, brick ? 8 : 24);
           }
         }
         const top = M.v(0, .32 + (j + 1) * len / rings, 0, ...rgb);
@@ -166,7 +186,10 @@ const vesuvio = (() => {
         M.cyl(r * .91, r * 1.25, .2, 12, c, 0, h - .41, 0);
         M.box(r * 2.75, .21, r * 2.75, cream, 0, h - .21, 0);
       }
-    }, M => M.cyl(r, .84 * r, h, 7, c), y);
+    }, M => {
+      M.cyl(r,.84*r,h,8,c);
+      if(intact)M.box(r*2.73,.21,r*2.73,cream,0,h-.21,0);
+    }, y);
   }
 
   function arch(u, v, a = 0, radius = 1.55, spring = 2.9, depth = 1.22) {
@@ -209,13 +232,14 @@ const vesuvio = (() => {
   }
   // Pavers are split into small chunks so the near mesh never spans the whole city.
   function paving(u, v, w, d, stonework, cols, rows, h = .055) {
-    const bed = M => M.floor(w, d, stonework === basalt ? "#494541" : "#a89578", 0, 0, 0);
+    const bed = M => M.floor(w, d, stonework === basalt ? "#494541" : "#a89578", 0, 0, 0,{trim:3});
     place(u, v, M => {
       bed(M);
       for (let j = 0; j < rows; j++) {
         const shift = j % 2 ? .5 : 0;
         for (let i = 0; i < cols + (j % 2); i++) {
-          const a = Math.max(0, i - shift), b = Math.min(cols, i + 1 - shift);
+          const edge=k=>clamp(k-shift+(stonework===basalt && k>0 && k<cols ? .47*(hash2(k+u,j+v)-.5) : 0),0,cols);
+          const a = edge(i), b = edge(i+1);
           const x = (a + b - cols) * w / cols / 2, z = (j + .5) * d / rows - d / 2;
           const c = pick(stonework, i + u, j + v), half = (b - a) * w / cols * .5 - .012, span = d / rows * .5 - .013;
           if (stonework !== basalt) {
@@ -223,11 +247,38 @@ const vesuvio = (() => {
             if (missing < .034) {
               M.floor(half * 2, span * 2, "#957e63", x, .012, z, { trim: 3 });
               for (let q = -1; q <= 1; q++) M.tuft(x + q * half * .53, .012, z + q * .095, .13, "#767044", "#b6ae73");
-            } else M.floor(half * 2, span * 2, c, x, .013, z, { ry: (hash2(i, j) - .5) * .023, trim: 3 });
+            } else {
+              M.floor(half * 2, span * 2, c, x, .013, z, { ry: (hash2(i, j) - .5) * .023, trim: 3 });
+              if(missing>.943) {
+                const t=(hash2(i+14,j)-.5)*.67;
+                M.floor(.019,span*1.1,"#736b60",x+.09,.018,z-span*.47,{ry:t});
+                M.floor(.017,span*1.04,"#847e70",x+.09,.018,z+span*.48,{ry:-t});
+              }
+            }
             continue;
           }
           // Each lava block is worn in the middle and chipped at the corners.
           const rgb = rgbOf(c), f = M.n;
+          if(v===13 && (j===2||j===5)){
+            // Carve a shallow rut into the road mesh. The channel follows
+            // the same curve at neighbouring block edges and stops at joints.
+            const sign=Math.sign(z);
+            M.room(10,24);
+            for(let row=0;row<5;row++){
+              const end=row===0||row===4,low=row===2;
+              const tint=end ? .83 : low ? .61+.21*hash2(i+u,j) : 1;
+              for(const s of [-1,1]){
+                const X=x+s*half*(end ? .71+.23*hash2(i+u,j+s) : 1);
+                const Z=end ? z+(row===0?-span:span) : sign*.883+.037*Math.sin((X+u)*.41)+(row-2)*.084;
+                M.v(X,end ? .008 : low ? .009 : .032,Z,rgb[0]*tint,rgb[1]*tint,rgb[2]*tint,7);
+              }
+              if(row){
+                const a=f+(row-1)*2;
+                M.t(a,a+2,a+1);M.t(a+1,a+2,a+3);
+              }
+            }
+            continue;
+          }
           M.room(9, 24);
           M.v(x, .024 + .012 * hash2(j + u, i), z, ...rgb, 7);
           for (let k = 0; k < 8; k++) {
@@ -241,6 +292,27 @@ const vesuvio = (() => {
         }
       }
     }, bed, h);
+  }
+  // Fragments of the upper order and its dentilled cornice survive above
+  // the lower colonnade. Keep the missing bays open to the western precinct.
+  function upperOrder(x,z,count) {
+    const profile=(M,near)=>{
+      const w=3.15*(count-1)+1.03;
+      M.box(w, .46, 1.13,"#a7937b",0,5.08,0,{trim:3});
+      M.box(w+.28,.18,1.39,cream,0,5.54,0);
+      if(near)for(let j=0;j<Math.floor(w/.31);j++)
+        M.box(.16,.23,1.24,stone[j%5],.19+j*.31-w/2,5.29,0);
+      for(let i=0;i<count;i++){
+        const u=(i-(count-1)/2)*3.15,h=i===count-1?1.17:2.91;
+        M.box(.72,.19,.72,cream,u,5.72,0);
+        M.cyl(.239,.218,h,near?12:7,stone[i%5],u,5.91,0);
+        if(h>2){
+          M.cyl(.241,.36,.18,9,cream,u,5.91+h,0);
+          M.box(.78,.146,.75,cream,u,6.09+h,0);
+        }
+      }
+    };
+    place(x,z,M=>profile(M,true),M=>profile(M,false),0,quarter);
   }
   function forum() {
     for (let i = -1; i <= 1; i++) for (let j = -2; j <= 2; j++) paving(i * 8, j * 10, 8, 10, stone, 6, 10);
@@ -287,30 +359,150 @@ const vesuvio = (() => {
         slab(s * 8, v, 1.42, 1.58, .14, cream, 1.07);
       }
       arch(s * 10.1, -22.5);
+      upperOrder(s*10.4,-13.275,4);
+      // Curb and remaining retaining masonry on either side of the podium.
+      wall(s*7.29,-24.68,3.2,1.15,true);
+      for(const v of [-16.7,-8.1,1.35,16.84]){
+        const x=s*9.12;
+        place(x,v,M=>{
+          for(let j=0;j<5;j++){
+            const a=hash2(v,j)*TAU;
+            M.box(.36+.48*hash2(j,x),.14+.15*hash2(x,j),.45,pick(stone,x,j),.42*Math.sin(a),.067,(j-2)*.49,{ry:a,tx:.84,trim:3});
+          }
+        });
+      }
     }
+    upperOrder(-10.4,4.05,3);
     // High podium and ruined cella of the Temple of Jupiter.
     slab(0, -29, 13.1, 14, 1.86, "#ad8263");
     slab(0, -29, 13.48, 14.18, .19, cream, 1.86);
-    for (let j = 0; j < 10; j++) slab(0, -21.81 + .38 * j, 10.8, .381, 2.05 - .2 * j, stone[j % 4]);
+    for(let j=0;j<10;j++)block(0,-21.81+.38*j,10.8,.381,2.05-.2*j);
+    const risers=(M,near)=>{
+      for(let j=0;j<10;j++){
+        const h=2.05-j*.2,z=j*.38;
+        M.box(10.8,h-.022,.381,"#82715e",0,0,z,{trim:3});
+        for(let k=0;k<9;k++){
+          const x=1.2*(k-4),chipped=hash2(j,k)<.16;
+          const c=pick(stone,j,k);
+          if(near)M.box(1.178,chipped ? .082 : .135,chipped ? .363 : .42,c,x,h-(chipped ? .081 : .123),z+.018,{trim:3});
+          else {
+            M.pane(1.178,.161,c,x,h-.175,z+.206,{trim:3});
+            M.floor(1.178,.38,c,x,h,z,{trim:3});
+          }
+        }
+      }
+    };
+    place(0,-21.81,M=>risers(M,true),M=>risers(M,false));
+    // Facing and crest of the cella remain visible through the front row
+    // of stumps, even when the back of the podium falls in a distant cell.
+    const cella=M=>{
+      for(let j=0;j<9;j++){
+        const x=(j-4)*1.25, top=2.32+.59*hash2(j,53);
+        M.box(1.237,top,.71,pick(lava,j,43),x,0,0,{trim:1,tx:.96});
+        M.box(1.04,.17,.64,pick(tuff,16,j),x-.09,top,0,{tx:.82,trim:3});
+        for(let k=0;k<4;k++)M.pane(1.19,.097,pick(tuff,j,k),x,.27+k*.51,.373);
+      }
+    };
+    place(0,-35.67,cella,cella,2.05);
     for (const s of [-1, 1]) {
       wall(s * 6, -30.7, 10.1, 2.15, true, 2.05);
+      // Dark lava and tile-facing beneath the surviving cream surface.
+      place(s*5.98,-21.96,M=>{
+        for(let j=0;j<5;j++){
+          M.box(1.18,.324,1.04,pick(lava,s,j),0,j*.348,0,{trim:1});
+          M.box(1.22,.05,1.097,rust,0,.315+j*.348,0);
+        }
+        M.box(1.41,.24,1.24,cream,0,1.73,0);
+        for(let j=0;j<10;j++)M.box(.472,.19,.416,stone[j%5],-.38*s,1.9-j*.2,.12+j*.38,{trim:3});
+      });
       for (let i = 0; i < 3; i++) column(s * (1.02 + 2.02 * i), -23.4, [.88, 1.64, 3.92][i] + (s < 0 ? .36 : 0), 2.05, .43);
       column(5.06 * s, -26.5, s > 0 ? 2.8 : 4.3, 2.05, .44);
       wall(s * 3.25, -31.4, 6.6, 1.22, true, 2.05);
     }
-    wall(0, -35.67, 11.5, 2.32, false, 2.05);
-    // Sanctuary of Apollo west of the Forum. The basilica's brick columns lie to the south.
+    block(0,-35.67,11.5,.71,2.32,2.05);
+    // Sanctuary of Apollo west of the Forum.
     for (let i = 0; i < 9; i++) for (const s of [-1, 1]) {
       column(-27 + 8 * s, -22 + i * 3.5, i % 4 === 2 ? 3.91 : 1.12 + hash2(i, s) * 2.4);
-      column(-27 + s * 6, 21 + i * 3, .88 + 2.48 * hash2(s, i + 3), 0, .47, true);
     }
     for (const v of [-1, -11, -21]) paving(-27, v, 18, 10, stone, 10, 8);
     slab(-27, -14, 9, 10, 1.43, "#b09579");
     for (let i = 0; i < 7; i++) slab(-27, -8.8 + i * .4, 6, .401, 1.4 - i * .2, stone[i % 4]);
     for (const x of [-30, -28, -26, -24]) column(x, -10, x === -26 ? 1.2 : 4, 1.43);
-    for (const u of [-37, -17]) for (let i = 0; i < 3; i++) wall(u, 23 + i * 10, 9.94, 1.28 + i * .36, true);
-    wall(-27, 48, 20, 3.45);
-    paving(-27, 33, 18, 29, stone, 12, 22);
+    for(const s of [-1,1]){
+      wall(-27+s*9.34,-7.4,30,1.19,true);
+      for(let i=0;i<3;i++)column(-27+s*3.17,-12.5-i*2.57,1.1+hash2(s,i)*1.75,1.43);
+    }
+    // Travertine altar and the sundial column stand before the temple steps.
+    slab(-27,-3.41,2.34,1.23,1.02,"#bba181");
+    slab(-27,-3.41,2.58,1.48,.17,cream,1.02);
+    column(-31.1,-6.5,3.92,0,.26);
+    place(-31.1,-6.5,M=>{
+      M.box(.64,.31,.59,stone[2],0,3.92,0,{tx:.75});
+      M.beam([0,4.14,.24],[0,4.53,.53],.024,ink);
+    });
+    for(let i=0;i<5;i++)paving(-16-i*8,13,8,5.6,basalt,10,8);
+    basilica();
+    macellum();
+  }
+
+  function basilica(){
+    // Enter from the Forum in the east and look along the nave to the tribunal.
+    for(let i=0;i<4;i++)paving(-18.6-i*7.64,26,7.64,16.82,stone,5,13);
+    for(const s of [-1,1]){
+      for(let i=0;i<4;i++)wall(-18.6-i*7.64,26+s*8.46,7.6,1.08+hash2(i,s)*2.34);
+      for(let i=0;i<9;i++)column(-17.4-i*2.7,26+5.25*s,.79+hash2(i,s+4)*2.55,0,.465,true);
+      for(let j=0;j<2;j++)column(-14.8,26+s*(2.21+j*3.2),1.35+1.23*j);
+    }
+    wall(-45,26,16.97,6.58,true);
+    slab(-42.76,26,4.36,12.92,1.38,"#877968");
+    for(let j=-2.5;j<=2.5;j++)column(-41.2,26+j*2.16,4.58,1.38,.41);
+    const court=(M,fine)=>{
+      M.box(12.86,.59,1.2,stone[0],0,5.96,0,{trim:3});
+      M.box(13.26,.21,1.46,cream,0,6.54,0);
+      M.box(4.47,.55,1.05,stone[2],2.37,8.8,0,{trim:3});
+      for(const x of [.58,4.16])M.box(.91,2.21,1.04,"#8d7664",x,6.72,0,{trim:1});
+      if(fine)for(let i=0;i<6;i++){
+        M.pane(.83,.93,ink,i*1.75-4.38,.27,.643);
+        M.box(1.13,.14,.22,stone[0],i*1.75-4.38,1.08,.662);
+      }
+    };
+    place(-41.2,26,M=>court(M,true),M=>court(M,false),0,quarter);
+  }
+
+  function macellum(){
+    // The market's open court and circular foundation sit northeast of the Forum.
+    for(let i=0;i<3;i++)paving(18.4+i*9.2,-13.3,9.2,19.4,stone,6,13);
+    wall(41.4,-13.3,19.74,4.72,true);
+    for(const s of [-1,1]){
+      wall(14,-13.3+s*6.17,7.32,3.16,true);
+      for(let i=0;i<3;i++)wall(18.53+9.12*i,-13.3+s*9.7,9.12,1.62+1.71*hash2(i,22+s));
+      for(let i=0;i<5;i++)column(17.2+4.13*i,-13.3+s*6.43,i<2?3.91:1.17+hash2(i,s)*2.54,0,.267);
+      if(s>0) for(let i=0;i<5;i++)wall(16.86+i*4.18,-5.49,3.42,1.53,true);
+    }
+    for(let j=0;j<12;j++){
+      const a=TAU*j/12;
+      slab(27.3+3.54*Math.sin(a),-13.3+3.54*Math.cos(a),.88,.88,.69+hash2(27,j)*.45,"#a59c8d",0,a);
+    }
+    place(27.3,-13.3,M=>{
+      M.cyl(3.65,3.65,.104,24,"#78695d");
+      M.cyl(3.14,3.14,.112,24,"#a79277");
+      M.cyl(.61,.61,.21,10,"#77635a");
+      M.cyl(.44,.44,.22,10,"#463f37");
+    });
+    // Fragmentary wall painting and paired marble figures in the east shrine.
+    place(41,-13.3,M=>{
+      M.box(9.6,3.92,.21,"#ab6548",0,.11,0,{trim:3});
+      for(const s of [-1,1]){
+        const x=s*2.43;
+        M.box(1.82,2.71,.28,cream,x,.77,.18);
+        M.pane(1.51,2.43,"#66483b",x,.91,.332);
+        M.box(1.98,.21,.86,stone[1],x,.84,.39);
+        M.cyl(.411,.25,1.02,9,cream,x,1.02,.524);
+        M.blob(.383,.504,.23,stone[3],x,2.19,.527);
+        M.blob(.183,.26,.18,cream,x,2.82,.56);
+        for(const k of [-1,1])M.beam([x+k*.27,2.42,.59],[x+k*.39,1.91,.72],.089,cream);
+      }
+    },null,0,-quarter);
   }
   function vessel(M, x, y, z, c, s) {
     M.cyl(.07 * s, .19 * s, .39 * s, 8, c, x, y, z);
@@ -324,12 +516,30 @@ const vesuvio = (() => {
     }
   }
   function shop(u, v, side, i) {
-    const h = 2.1 + hash2(i, side) * 1.3, tone = [rust, "#963c32", "#ad6b39", "#852f28"][i % 4];
+    const sheltered=i%4===2 || i===3, bakery=i%4===1;
+    const h = sheltered?3.34:2.1 + hash2(i, side) * 1.3, tone = [rust, "#963c32", "#ad6b39", "#852f28"][i % 4];
     wall(u, v - side * 6.8, 8, h);
-    wall(u - 3.8, v - side * 3.4, 6.4, 1.25 + 1.5 * hash2(side, i), true);
-    wall(u - 2.46, v, 2.46, 1.3);
+    wall(u - 3.8, v - side * 3.4, 6.4, sheltered?h:1.25 + 1.5 * hash2(side, i), true);
+    wall(u - 2.46, v, 2.46, sheltered?h:1.3);
     wall(u + 2.58, v, 2.16, h);
     paving(u, v - side * 3.4, 7.5, 6.7, stone, 8, 8);
+    // Lava jambs, a grooved sliding-shutter threshold and remnants of plaster.
+    place(u,v,M=>{
+      for(const s of [-1,1]){
+        const x=s<0?-1.32:1.58, H=s<0&&!sheltered?1.3:h;
+        M.box(.34,H+.14,.76,pick(lava,i,s),x,0,0,{trim:3});
+        M.box(.469,.33,.86,stone[2],x,0,0,{trim:3});
+        for(let j=0;j<H/.39-1;j++) M.pane(.34,.024,ink,x,.389*j+.33,.394*side,{ry:side<0?Math.PI:0});
+      }
+      M.box(2.57,.19,.71,"#797165",.13,0,0,{trim:3});
+      M.floor(2.32,.046,ink,.13,.201,side*.207);
+      if(!sheltered)return;
+      M.box(4.86,.31,.75,"#583e31",.054,2.89,0,{trim:2});
+      for(let k=-3;k<=3;k++)M.box(.182,.178,4.19,"#6e5037",k*1.07,3.31,-1.04*side,{trim:2});
+      M.box(7.62,.096,4,"#8d6b50",0,3.47,-1.04*side,{trim:2});
+      M.roof(7.77,.71,4.24,"#ad6440",0,3.55,-1.04*side);
+      for(let j=-10;j<=10;j++) M.box(.168,.082,.29,"#b97752",j*.37,3.526,1.053*side,{tx:.71});
+    },sheltered?M=>M.roof(7.77,.71,4.24,"#ad6440",0,3.55,-1.04*side):null);
     place(u, v - side * 6.48, M => {
       M.pane(6.88, 1.79, tone, 0, .13, 0);
       M.pane(6.88, .29, ink, 0, .12, .014);
@@ -342,13 +552,48 @@ const vesuvio = (() => {
           M.beam([X, .74, .033], [X + s * .35, 1.12, .033], .018, ochre);
         }
       }
+      if(sheltered){
+        // Miniature architectural frame of the painted household shrine.
+        M.pane(1.57,1.21,"#cf9f63",0,.53,.058);
+        for(const s of [-1,1]){
+          M.box(.116,1.36,.131,cream,s*.819,.5,.11);
+          M.beam([0,2.29,.15],[s*1.07,1.81,.15],.065,cream);
+        }
+        M.box(2.13,.11,.24,cream,0,1.76,.143);
+        for(let i=-1;i<=1;i++) {
+          M.box(.23,.49,.025,i?ink:rust,.46*i,.82,.103,{tx:.61});
+          M.blob(.087,.101,.034,ink,.46*i,1.41,.091);
+        }
+      }
     }, null, 0, side < 0 ? Math.PI : 0);
+    if (bakery) {
+      // Double-cone lava millstones alternate with the food counters.
+      for(const s of [-1,1]){
+        const x=u+1.78*s, z=v-side*(3.47+.62*s);
+        block(x,z,1.33,1.33,1.62);
+        place(x,z,M=>{
+          M.cyl(.97,.91,.29,13,"#8e806a");
+          M.cyl(.691,.334,.66,11,lava[3],0,.29,0);
+          M.cyl(.33,.727,.73,11,lava[5],0,.94,0);
+          M.cyl(.54,.54,.021,11,"#332f2e",0,1.662,0);
+          for(const k of [-1,1]){
+            M.box(.36,.35,.32,lava[0],k*.39,.795,0);
+            M.box(.171,.179,.331,ink,k*.39,.88,0);
+          }
+        },M=>M.cyl(.72,.63,1.64,7,lava[2]));
+      }
+      return;
+    }
     if (i % 3 === 1) return;
     const x = u - 1.75, z = v - side * 1.77;
     block(x, z, 2.86, 1.03, 1);
     place(x, z, M => {
       M.box(2.86, .91, 1.03, tone, 0, 0, 0, { trim: 1 });
       M.box(2.94, .1, 1.11, "#c8b89d", 0, .91, 0);
+      for(let j=0;j<7;j++) for(let k=0;k<2;k++){
+        const c=pick([stone[0],stone[3],lava[3],"#ac6044","#787e64"],i+j,k+3);
+        M.pane(.383,.314,c,(j-3)*.399,.157+k*.354,.535*side,{ry:side<0?Math.PI:0,trim:3});
+      }
       for (let k = 0; k < 3; k++) {
         M.cyl(.31, .3, .05, 10, "#b8734d", k * .72 - 1, 1.01, 0);
         M.cyl(.237, .237, .023, 10, ink, k * .72 - 1, 1.045, 0);
@@ -365,26 +610,37 @@ const vesuvio = (() => {
       const u = 16 + i * 8;
       paving(u, 13, 8, 5.6, basalt, 10, 8);
       for (const s of [-1, 1]) {
-        slab(u, 13 + s * 3.64, 8, 1.72, .235, "#b29e84");
+        if(i===4||i===8||i===12){
+          paving(u,13+s*3.65,5,1.7,basalt,6,2);
+          for(const q of [-1,1])slab(u+3.25*q,13+3.65*s,1.5,1.7,.234,"#ab9c84");
+          continue;
+        }
+        slab(u, 13 + s * 3.64, 8, 1.72, .235, "#a89985");
         place(u, 13 + s * 2.91, M => {
-          for (let j = 0; j < 8; j++) M.box(.977, .29, .22, pick(stone, i, j), -3.5 + j, 0, 0);
-          M.floor(8, .067, "#56504c", 0, .094, -s * 2.11);
+          for (let j = 0; j < 8; j++){
+            M.box(.977,.303+.051*hash2(i+s,j),.275,pick(basalt,i,j),-3.5+j,0,0,{tx:.96,tz:.91,trim:3});
+            M.floor(.975,1.42,pick(stone,j+s,i),j-3.5,.242,s*.877,{trim:3});
+            if(hash2(i,j+s)<.29) M.tuft(j-3.73,.08,-s*.22,.162,"#575933","#909654");
+          }
         });
       }
       if (i % 3 === 1) for (const q of [-1, 0, 1]) {
         const v = 13 + 1.89 * q;
-        block(u, v, 1.08, .94, .32);
-        place(u, v, M => M.cyl(.66, .56, .32, 7, "#968878"));
+        block(u, v, 1.21, .92, .38);
+        place(u,v,M=>{
+          M.box(1.26,.289,.94,"#796e61",0,.042,0,{tx:.91,tz:.89,trim:3});
+          M.box(1.154,.059,.851,"#938371",0,.323,0,{tx:.91,tz:.93,trim:3});
+        },M=>M.box(1.17,.35,.88,"#968878"));
       }
       if (i && i !== 4 && i !== 8 && i !== 12) {
         shop(u, 8.1, 1, i);
         shop(u, 17.9, -1, i + 4);
       }
     }
-    for (const u of [48, 80, 112]) for (const s of [-1, 1]) for (let j = 0; j < 4; j++)
+    for (const u of [48, 80, 112]) for (const s of [-1, 1]) for (let j = 0; j < (u===112&&s>0?1:4); j++)
       paving(u, 13 + s * (9 + j * 9), 5, 9, basalt, 5, 9);
     // Stone water basins at the crossings, each backed by a carved spout.
-    for (const [u, v, side] of [[17, 9.5, 1], [45.6, 16.5, -1], [83, 9.5, 1]]) {
+    for (const [u, v, side] of [[17, 9.5, 1], [42.81, 16.5, -1], [85.1, 9.5, 1]]) {
       block(u, v, 2.08, 1.22, .99);
       place(u, v, M => {
         M.box(2.06, .56, 1.18, "#7c7469", 0, .22, 0, { trim: 3 });
@@ -396,17 +652,38 @@ const vesuvio = (() => {
         M.box(.83, 1.17, .36, "#b0997a", 0, .88, -.51, { tx: .94, trim: 3 });
         M.box(.9, .15, .42, "#cdb795", 0, 2.05, -.51, { tx: .92 });
         M.blob(.27, .29, .12, "#bdaa8c", 0, 1.64, -.32, { rough: .045 });
+        for(const s of [-1,1]){
+          M.blob(.053,.036,.023,ink,s*.104,1.697,-.214);
+          M.beam([s*.037,1.71,-.181],[s*.175,1.765,-.227],.028,cream);
+        }
+        M.box(.076,.141,.113,cream,0,1.576,-.18,{tx:.53});
         M.box(.11, .092, .26, "#536157", 0, 1.51, -.14);
         M.beam([0, 1.55, -.025], [0, .79, .042], .014, "#9bc4b8");
       }, M => M.box(2.06, 1, 1.2, "#94826f"), 0, side > 0 ? 0 : Math.PI);
     }
     // Domestic courtyards with a tiled rainfall basin and garden portico.
-    for (const [u, v] of [[30, -13], [64, -14], [31, 40], [64, 40], [96, -14]]) {
+    for (const [u, v] of [[64, -14], [31, 40], [64, 40], [96, -14]]) {
       paving(u, v, 20, 19, stone, 13, 16);
       for (const s of [-1, 1]) {
         wall(u + s * 10, v, 19, s < 0 ? 1.83 : 2.6, true);
         for (const q of [-1, 1]) wall(u + s * 6, v + q * 9.4, 8, 2.1);
         for (let i = 0; i < 5; i++) column(u + s * 4.5, v - 6 + i * 3, i === 1 ? 1.3 : 3.86, 0, .219);
+      }
+      if(u===31){
+        // The fullery reused a domestic atrium. A large washing tank sits
+        // between two banks of smaller plastered basins.
+        for(const s of [-1,1])for(let j=0;j<3;j++){
+          const x=u+s*6.89,z=v+j*1.94;
+          block(x,z,2.49,1.94,.85);
+          place(x,z,M=>{
+            M.box(2.47,.52,1.94,"#9b6858",0,0,0,{trim:1});
+            M.floor(2.28,1.81,"#567068",0,.533,0);
+            for(const t of [-1,1]){
+              M.box(.18,.35,1.94,"#bfa890",1.14*t,.51,0,{trim:3});
+              M.box(2.14,.36,.145,"#bfa890",0,.51,t*.89,{trim:3});
+            }
+          },M=>M.box(2.47,.85,1.92,"#907562"));
+        }
       }
       place(u, v, M => {
         M.floor(5.2, 7.2, "#674b39", 0, .083, 0);
@@ -422,31 +699,77 @@ const vesuvio = (() => {
     // Broken insulae mark the extent of the excavated neighbourhood.
     for (let i = 0; i < 13; i++) for (let j = 0; j < 7; j++) {
       const u = -62 + 15 * i, v = -64 + 21 * j;
-      if (v > -30 && v < 55 && u > -45 || Math.abs(u) < 17 || hash2(i, j) < .21) continue;
+      if (v > -30 && v < 55 && u > -55 || Math.abs(u) < 17 || hash2(i, j) < .21) continue;
       wall(u, v, 11, .54 + hash2(i, j + 46) * 1.64);
       wall(u + 5.3, v + 4.85, 9.2, .67 + hash2(i + 4, j) * .78, true);
       wall(u - 5.3, v + 3.35, 6.2, .62 + hash2(i + 24, j) * 1.37, true);
     }
   }
 
+  function palaestra(){
+    // The practice ground is on the west side of the amphitheatre. Leave
+    // openings on the north and east and the centre of the pool walkable.
+    const x=96,z=42;
+    for(const s of [-1,1]){
+      for(let i=0;i<2;i++){
+        wall(x+16*s,z-9+i*18,13.95,2.13,true);
+        wall(x-9+i*18,z+16*s,13.96,2.17);
+      }
+      for(let i=-3;i<=3;i++){
+        if(i===0)continue;
+        column(x+12.61*s,z+i*3.91,3.75,0,.246);
+        if(i===-3||i===1)place(x+12.61*s,z+(i+1)*3.91,M=>{
+          M.box(3.86,.18,8.42,"#6a4a36",1.44*s,3.75,0,{trim:2});
+          M.roof(8.54,.73,4,"#aa5d41",1.44*s,3.91,0,{ry:quarter});
+        },M=>M.roof(8.54,.73,4,"#ad7050",1.44*s,3.91,0,{ry:quarter}));
+      }
+      for(const k of [-1,1]){
+        const [tx,tz]=city(x+8*s,z+k*8.6);
+        W3D.kit("tree_oak",tx,tz,{y:floor,s:1.16,ry:k,solid:false});
+      }
+    }
+    const pool=M=>{
+      M.floor(6,8.96,"#89776b",0,.081,0,{trim:3});
+      for(const s of [-1,1]){
+        M.box(.41,.37,9.5,"#cba785",3.12*s,0,0,{trim:3});
+        M.box(5.94,.37,.37,"#cba785",0,0,4.56*s,{trim:3});
+      }
+      for(let i=0;i<3;i++) M.box(1.83,.097*(3-i),.354,stone[i],0,.084,-4.21+i*.34);
+    };
+    place(x,z,pool,pool);
+  }
+
   function amphitheatre() {
     const cx = 143, cz = 30, n = 56, step = TAU / n;
-    const sand = M => {
-      M.room(n + 1, n * 3);
-      const f = M.v(0, .046, 0, 207, 172, 128);
-      for (let i = 0; i < n; i++) {
-        M.v(14 * Math.sin(i * step), .046, 22 * Math.cos(i * step), 178, 143, 104);
-        M.t(f, f + i + 1, f + (i + 1) % n + 1);
+    const sand = (M,bands) => {
+      M.room(n*bands+1,n*6*bands);
+      const f=M.v(0,.046,0,187,154,111,24);
+      for(let j=1;j<=bands;j++)for(let i=0;i<n;i++){
+        const radius=j/bands,tint=.97+.105*hash2(i,j)-.161*radius**4;
+        M.v(14*Math.sin(i*step)*radius,.046,22*Math.cos(i*step)*radius,191*tint,158*tint,119*tint,24);
+        const a=f+1+(j-1)*n+i,b=f+1+(j-1)*n+(i+1)%n;
+        if(j===1)M.t(f,a,b);
+        else{M.t(a-n,a,b);M.t(a-n,b,b-n);}
       }
     };
-    place(cx, cz, sand, sand);
+    place(cx,cz,M=>sand(M,9),M=>sand(M,2));
     // Curved seating made from tangent segments with walkable rises. The
     // two axial breaks continue at ground level under the entrance arches.
     for (let i = 0; i < n; i++) {
       const a = i * step, dx = Math.sin(a), dz = Math.cos(a);
       const x = cx + 23 * dx, z = cz + 31 * dz;
       const angle = Math.atan2(31 * dx, 23 * dz);
-      if (i % (n / 2) === 0) { arch(x, z, angle, 1.28, 2.52, 1.28); continue; }
+      if (i % (n / 2) === 0) {
+        arch(x, z, angle, 1.28, 2.52, 1.28);
+        // The axial passage continues under the seating to the arena wall.
+        for(const s of [-1,1])wall(cx+1.55*s,cz+26.33*dz,8.94,2.38,true,0,.54);
+        arch(cx,cz+22*dz,angle,1.19,1.92,1.01);
+        place(cx,cz+26.42*dz,M=>{
+          M.box(3.91,.53,7.91,"#7e6557",0,3.24,0,{trim:1});
+          for(const s of [-1,1])M.box(.82,.92,8,"#917362",s*1.63,2.34,0,{trim:1});
+        },M=>M.box(3.91,.53,7.91,"#7e6557",0,3.24,0));
+        continue;
+      }
       const stair = i % 7 === 0;
       const tier = (k, radius) => {
         const rx = 13.6 + radius, rz = 21.6 + radius;
@@ -458,24 +781,53 @@ const vesuvio = (() => {
         const [gx, gz] = city(p.u, p.v);
         W3D.plat(gx, gz, p.w + .15, .86, axis + p.a, floor + p.h);
       }
+      if(!stair){
+        // Arena parapet with eroded red plaster. Keep radial stairs open.
+        const p=tier(0,-.13),H=1.34+.09*hash2(i,13);
+        block(p.u,p.v,p.w+.096,.52,H,0,p.a);
+        const rail=M=>{
+          M.box(p.w+.111,H,.52,"#836e60",0,0,0,{trim:1});
+          M.box(p.w+.142,.136,.65,"#baa789",0,H-.075,0,{trim:3});
+        };
+        place(p.u,p.v,M=>{
+          rail(M);
+          M.pane(p.w+.025,.23,"#51463e",0,.097,-.277,{ry:Math.PI});
+          if(hash2(i,6)<.73)for(let j=0;j<4;j++){
+            const h=.27+.6*hash2(i,j);
+            M.pane(p.w*.25,h,j===3?"#9a553e":"#aa614a",(j-1.5)*p.w*.25,.329,-.275,{ry:Math.PI,trim:3});
+          }
+          for(let j=0;j<5;j++) M.tuft((j*.2-.4)*p.w,.025,-.392,.09+.18*hash2(i,j),"#696642","#a49a61");
+        },rail,0,p.a);
+      }
       const w = Math.hypot(23 * dz, 31 * dx) * step;
       block(x, z, w, 1.2, 4, 0, angle);
       place(x, z, M => {
         for (let j = 0; j < 12; j++) {
           const p = tier(j + 1, .39 + j * .78);
-          M.box(p.w + .12, p.h, .82, stair ? "#b59475" : pick(stone, i, j), p.u - x, 0, p.v - z, { ry: p.a });
+          const overgrown=!stair && j>3 && (j>8 || hash2(Math.floor(i/3),Math.floor(j/2))<.35);
+          const tone=overgrown?pick(["#9d9c62","#838951","#918e5a"],i,j):pick(stone,i,j);
+          M.box(p.w+.12,p.h,.82,stair?"#a5886e":tone,p.u-x,0,p.v-z,{ry:p.a,trim:3});
+          if(overgrown && hash2(i,j)>.37)for(let k=-2;k<3;k++){
+            const [du,dv]=turn(k*p.w*.183,.112*Math.sin(k*4),p.a);
+            M.tuft(p.u-x+du,p.h,p.v-z+dv,.13+hash2(i+j,k)*.22,"#586439","#a7a261");
+          }else if(!stair&&j%3===1)M.box(p.w+.056,.064,.92,"#ae9275",p.u-x,p.h-.064,p.v-z,{ry:p.a});
           if (stair) M.box(1.4, .16, .31, "#c3aa8a", p.u - x - .49 * dx, p.h - .32, p.v - z - .49 * dz, { ry: p.a });
         }
       }, M => {
         for (let j = 0; j < 4; j++) {
           const p = tier(3 * j + 3, 1.17 + 2.34 * j);
-          M.box(p.w + .22, p.h, 2.43, "#c7ac90", p.u - x, 0, p.v - z, { ry: p.a });
+          M.box(p.w+.22,p.h,2.43,j>1&&!stair?"#8c8a57":"#bbab91",p.u-x,0,p.v-z,{ry:p.a});
         }
       });
       // Recessed brick arcades on the exterior retaining wall.
       place(x, z, M => {
         M.box(w + .08, 4.03, 1.22, "#976447", 0, 0, 0, { trim: 1 });
         M.box(w + .08, .18, 1.32, "#d0b08d", 0, 3.98, 0);
+        if(i%7!==0) {
+          const height=.31+hash2(i,4)*.69;
+          M.box(w+.03,height,.48,"#987963",0,4.13,.15,{trim:1});
+          M.box(w+.03,.14,.56,"#be9f7c",0,4.13+height,.15,{trim:3});
+        }
         M.pane(w * .72, 2.28, "#574436", 0, 0, .625);
         for (const q of [-1, 1]) M.box(.32, 2.3, .32, "#ae7956", q * w * .398, 0, .68);
         for (let j = 0; j < 8; j++) {
@@ -505,6 +857,34 @@ const vesuvio = (() => {
     W3D.put(x, z, M => form(M, true), M => form(M, false), { y });
     W3D.round(x, z, .24, h, y);
   }
+  // Umbrella pines behind selected rooflines mark the edge of the excavation.
+  function stonePine(u,v){
+    const h=6.47+hash2(u,v)*3.88;
+    const draw=(M,near)=>{
+      const wood="#654330";
+      M.cyl(.312,.157,h*.84,8,wood);
+      if(!near){
+        // Preserve the broad, irregular canopy against the volcano skyline.
+        M.blob(2.64,1.37,2.55,"#3f5730",0,h,0,{rough:.19});
+        for(let j=0;j<5;j++){
+          const a=j*TAU/5+.1*u, x=2.22*Math.cos(a),z=2.22*Math.sin(a);
+          M.beam([0,h*.66,0],[x,h-.51,z],.115,wood);
+          M.blob(1.89,1.18,1.87,j%2?"#465e34":"#526838",x,h-.65+.5*hash2(j,v),z,{rough:.22});
+        }
+        return;
+      }
+      M.blob(2.8,1.24,2.57,"#3e5933",0,h,0,{rough:.16});
+      for(let i=0;i<7;i++){
+        const a=i*2.4+.1*u,r=2.1+1.06*hash2(v,i);
+        const x=r*Math.cos(a),z=r*Math.sin(a),y=h+.7*hash2(i,v)-.81;
+        M.beam([0,h*.66,0],[x*.68,y-.71,z*.68],.105,wood);
+        M.beam([x*.68,y-.71,z*.68],[x,y,z],.072,wood);
+        M.blob(1.69,.97,1.69,i%3?"#465c34":"#546b3e",x,y,z,{rough:.21});
+      }
+    };
+    place(u,v,M=>draw(M,true),M=>draw(M,false));
+    W3D.round(...city(u,v),.29,h,floor);
+  }
   function craterTrail() {
     // A timber safety rail just inside the southern rim. Interpolate the
     // railings between samples on the actual walkable grid.
@@ -522,9 +902,11 @@ const vesuvio = (() => {
     }
   }
   function build() {
-    forum(); streets(); amphitheatre(); craterTrail();
+    forum(); streets(); palaestra(); amphitheatre(); craterTrail();
+    for(const [u,v] of [[-22,-31],[-41,7],[18,-31],[35,-27],[52,27],[76,-7],[86,24.99],[117,8],[124,2],[164,2],[172,36],[151,67]])
+      stonePine(u,v);
     for (const [u, v] of [[-15, -22], [15, -25], [13, 21], [-14, 18], [16, 40], [37, -32],
-      [-40, -24], [-40, 16], [-39, 21], [-42, 44], [111, 52], [107, 55], [178, -3], [176, 26], [163, 66]]) {
+      [-40, -24], [-40, 16], [-48, 21], [-42, 44], [116, 52], [107, 62], [178, -3], [176, 26], [163, 66]]) {
       const [x, z] = city(u, v);
       cypress(x, z, floor, 6 + 3 * hash2(u, v));
     }

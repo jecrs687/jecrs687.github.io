@@ -36,7 +36,7 @@ function placeFriend(id) {
 // come from the cast. The delivery recipients have no walker or wardrobe.
 function faceOf(F) {
   const { id, shirt, hair, skin, pants } = F;
-  const [cut, outfit, glasses] = people.styles[id] || [0, 0, 0];
+  const [cut, outfit, glasses] = F.style || people.styles[id] || [0, 0, 0];
   const ink = "#281c26", ivory = "#fff2d1", gold = "#e8c766";
   const shape = (color, d) => `<path fill="${color}" d="${d}"/>`;
   const line = (color, width, d) => `<path fill="none" stroke="${color}" stroke-width="${width}" d="${d}"/>`;
@@ -202,7 +202,7 @@ function talkLine() { const q = talk.lines[talk.i]; talk.s = q.ask || q; talk.n 
 Object.assign(TALK, {
   open(who, lines, done) {
     if (DRIVE.now) DRIVE.leave(); held.clear(); letGo(); hush(); Object.assign(talk, { who, lines, i: 0, done, pick: 0 }); TALK.on = true; act(null); speed = MV.vx = MV.vz = 0; const p = RIG.position;
-    if (who.x !== undefined) { rotY = heading = Math.atan2(who.x - p.x, who.z - p.z); view.az = rotY + Math.PI + .7; view.el = .16; view.touched = performance.now(); }
+    if (who.x !== undefined) { rotY = heading = Math.atan2(who.x - p.x, who.z - p.z); view.az = rotY + Math.PI + (who.walker ? .84 : .7); view.el = .16; view.touched = performance.now(); }
     $("talkName").textContent = who.name; $("talkFace").innerHTML = who.face; $("talkBox").hidden = $("talkPad").hidden = false; document.body.classList.add("talking"); talkLine();
   },
   next(pick) {

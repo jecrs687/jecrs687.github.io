@@ -2,84 +2,86 @@
 
 Open **Map → Malta → 50 highlights** or choose a region to narrow the list. Select a place, then **Travel**. To visit a stop directly, append its fragment to the game URL, for example `/#paceville`. Fly above The Point for the rooftop pitch and look uphill from the foot of the Santa Rita steps for the nightlife district.
 
+The [street guide](STREETS.md) covers 400 destinations across St Julian’s, Swieqi and Valletta. See the [street comparisons](STREET-SCORES.md) and [landmark review](MALTA-SCORES.md) for photographic scores and remaining gaps.
+
 This selection covers well-known sights across Malta, Gozo and Comino, with suggestions from [Heritage Malta](https://heritagemalta.mt/explore/), [VisitMalta](https://www.visitmalta.com/en/experience-our-identity/) and [Lonely Planet](https://www.lonelyplanet.com/articles/top-things-to-do-in-malta). The numbering follows the in-game order. Popularity varies by visitor and season.
 
-Every stop has its own arrival position and camera target. The last column identifies the most specific scenery available at that stop. **Atlas** means the general terrain, coastline, roads and procedural buildings carry the scene. Named details are artistic approximations. Underground sites are visited at street level. The guide covers outdoor exploration and does not include archaeological interiors.
+Every stop has its own arrival position and camera target. The last column identifies the most specific scenery available at that stop. All 50 highlights have site-specific scenery. Heights, surrounding buildings and fine details remain approximate. See the illustrated sources and limitations for [Valletta](MALTA-VALLETTA.md), [the waterfront and forts](MALTA-HARBOUR.md), [central and southern Malta](MALTA-CENTRAL.md), and [northern Malta, Gozo and Comino](MALTA-NORTH.md). Underground sites are visited at street level. The guide covers outdoor exploration and does not include archaeological interiors.
 
 ## Sliema & St Julian’s
 
 | No. | Place | Fragment | Scenery |
 | --- | --- | --- | --- |
-| 1 | The Point Shopping Mall | `#point` | Custom arcade, shops, roof pitch and solar panels |
-| 2 | Mercury Tower | `#mercury` | Custom twisted tower, façade ribs and roof plant |
-| 3 | Portomaso Business Tower | `#portomaso` | Custom tower |
-| 4 | Paceville | `#paceville` | Custom steps, club fronts, hotels and people |
-| 5 | Spinola Bay | `#spinola` | Boats placed offshore |
-| 6 | Balluta Bay | `#balluta` | Boats placed offshore |
-| 7 | St George’s Bay | `#georges` | Boats placed offshore |
-| 8 | Fort Manoel | `#manoel` | Atlas |
+| 1 | The Point Shopping Mall | `#point` | Limestone arcade, café tables, parasols, shopfronts, rooftop pitch and solar panels |
+| 2 | Mercury Tower | `#mercury` | Twisted tower with pilasters and a pediment on Mercury House |
+| 3 | Portomaso Business Tower | `#portomaso` | Glass podium, stayed canopy and terracotta supports |
+| 4 | Paceville | `#paceville` | Club fronts, steps, hanging lights, street signs and night dancers |
+| 5 | Spinola Bay | `#spinola` | Inverted LOVE letters, jetty, lamps and boats |
+| 6 | Balluta Bay | `#balluta` | Carmelite church with two spires and a rose window |
+| 7 | St George’s Bay | `#georges` | Striped lifeguard chair, sunbeds, parasols and sails |
+| 8 | Fort Manoel | `#manoel` | Parade ground, chapel and twin arcaded wings |
 
 ## Valletta & Grand Harbour
 
 | No. | Place | Fragment | Scenery |
 | --- | --- | --- | --- |
-| 9 | Valletta · St John’s Co-Cathedral | `#valletta` | Custom cathedral façade and square |
-| 10 | St Ursula Street | `#ursula` | Custom streetscape, corner sculpture and parked cars |
-| 11 | Triton Fountain | `#triton` | Custom basin, bronze figures and water jets |
-| 12 | Valletta City Gate | `#citygate` | Atlas |
-| 13 | Upper Barrakka Gardens | `#upper` | Garden planting |
-| 14 | Lower Barrakka Gardens | `#lower` | Doric monument and garden planting |
-| 15 | Fort St Elmo | `#elmo` | Atlas |
-| 16 | Casa Rocca Piccola | `#rocca` | Atlas |
-| 17 | Birgu · Fort St Angelo | `#birgu` | Atlas |
-| 18 | Gardjola Gardens | `#gardjola` | Garden planting |
-| 19 | Fort Rinella | `#rinella` | Atlas |
+| 9 | Valletta · St John’s Co-Cathedral | `#valletta` | Bell towers, clock group, fanlight, balcony and lanterns |
+| 10 | St Ursula Street | `#ursula` | Stepped cornices, dark timber and ochre bays, St Michael and parked cars |
+| 11 | Triton Fountain | `#triton` | Three travertine basins, sculpted Tritons, bronze dish and arcing jets |
+| 12 | Valletta City Gate | `#citygate` | Bridge arches, railings, stone cut, masts and broad stairs |
+| 13 | Upper Barrakka Gardens | `#upper` | Two tiers of arches, garden pool, terrace and eight saluting guns |
+| 14 | Lower Barrakka Gardens | `#lower` | Fluted Doric columns, niches, ironwork, fountain and planting |
+| 15 | Fort St Elmo | `#elmo` | Arched passage, dressed portal and angular masonry |
+| 16 | Casa Rocca Piccola | `#rocca` | Carved entrance, timber galleries, shutters and hanging banner |
+| 17 | Birgu · Fort St Angelo | `#birgu` | Stepped gateway, finials, railings and battery walls |
+| 18 | Gardjola Gardens | `#gardjola` | Domed guardhouse and relief carvings among planted paths |
+| 19 | Fort Rinella | `#rinella` | Circular battery, curved parapet and muzzle-loading gun |
 
 ## Central & southern Malta
 
 | No. | Place | Fragment | Scenery |
 | --- | --- | --- | --- |
-| 20 | Mosta Rotunda | `#mosta` | Custom dome, portico and bell towers |
-| 21 | Mdina Gate | `#mdina` | Atlas |
-| 22 | St Paul’s Cathedral | `#mdinaduomo` | Atlas |
-| 23 | St Paul’s Catacombs | `#catacombs` | Atlas |
-| 24 | San Anton Gardens | `#anton` | Garden planting |
-| 25 | Dingli Cliffs | `#dingli` | Atlas |
-| 26 | Blue Grotto viewpoint | `#grotto` | Atlas |
-| 27 | Ħaġar Qim | `#qim` | Curved shelter and megalith arrangement |
-| 28 | Mnajdra | `#mnajdra` | Curved shelter and megalith arrangement |
-| 29 | Tarxien Temples | `#tarxien` | Curved shelter and megalith arrangement |
-| 30 | Ħal Saflieni Hypogeum | `#hypogeum` | Atlas |
-| 31 | Għar Dalam | `#dalam` | Atlas |
-| 32 | Marsaxlokk | `#marsaxlokk` | Boats placed offshore |
-| 33 | St Peter’s Pool | `#peters` | Atlas |
+| 20 | Mosta Rotunda | `#mosta` | Fluted portico, pediment relief and niches below the dome |
+| 21 | Mdina Gate | `#mdina` | Open arch with shields, lions and a parapet bridge |
+| 22 | St Paul’s Cathedral | `#mdinaduomo` | Three portals, clock faces, open belfries and a ribbed red dome |
+| 23 | St Paul’s Catacombs | `#catacombs` | Rust-coloured shelter, slatted screens and railings |
+| 24 | San Anton Gardens | `#anton` | Planted axis, flowering urns, arch and fountain |
+| 25 | Dingli Cliffs | `#dingli` | Broken upper ledge, exposed limestone beds and a lower terrace |
+| 26 | Blue Grotto viewpoint | `#grotto` | Stratified limestone arch spanning the inlet |
+| 27 | Ħaġar Qim | `#qim` | Shelter, framed opening, altar and side chambers |
+| 28 | Mnajdra | `#mnajdra` | Shelter, curved chambers and carved upright |
+| 29 | Tarxien Temples | `#tarxien` | Shelter, spiral reliefs, apses and statue fragment |
+| 30 | Ħal Saflieni Hypogeum | `#hypogeum` | Lettered limestone wall, heritage emblem and recessed red door |
+| 31 | Għar Dalam | `#dalam` | Museum portico, planting, stepped approach and rails |
+| 32 | Marsaxlokk | `#marsaxlokk` | Quay, fish stalls, crates, mooring posts and painted boats |
+| 33 | St Peter’s Pool | `#peters` | Irregular shelves around the rocky inlet |
 
 ## Northern Malta
 
 | No. | Place | Fragment | Scenery |
 | --- | --- | --- | --- |
-| 34 | Golden Bay | `#golden` | Ochre sand |
-| 35 | Għajn Tuffieħa Bay | `#tuffieha` | Ochre sand |
-| 36 | Popeye Village viewpoint | `#popeye` | Coloured façades and pitched roofs |
-| 37 | Mellieħa Bay | `#mellieha` | Atlas |
-| 38 | St Agatha’s Red Tower | `#redtower` | Red fort and four corner turrets |
-| 39 | Paradise Bay | `#paradise` | Atlas |
-| 40 | Malta National Aquarium | `#aquarium` | Five-lobed canopy and glazed drum |
+| 34 | Golden Bay | `#golden` | Sand, rescue stand, flag, ring and rows of parasols |
+| 35 | Għajn Tuffieħa Bay | `#tuffieha` | Timber approach, layered rock and scrub |
+| 36 | Popeye Village viewpoint | `#popeye` | Gabled wooden cottages, chimneys, galleries, piers and painted boats |
+| 37 | Mellieħa Bay | `#mellieha` | Striped shade rows, loungers and sailing boats |
+| 38 | St Agatha’s Red Tower | `#redtower` | Four turrets, raised stair, contrasting portal and ironwork |
+| 39 | Paradise Bay | `#paradise` | Cove rocks, lido terrace, sunshades and beds |
+| 40 | Malta National Aquarium | `#aquarium` | Five-lobed roof, radial braces, glazed entrance and plaza jets |
 
 ## Gozo & Comino
 
 | No. | Place | Fragment | Scenery |
 | --- | --- | --- | --- |
-| 41 | Gozo · Cittadella | `#gozo` | Atlas |
-| 42 | Ta’ Pinu Basilica | `#pinu` | Bell tower on a generated church |
-| 43 | Xewkija Rotunda | `#xewkija` | Enlarged dome on the mapped rotunda |
-| 44 | Ġgantija Temples | `#ggantija` | Megalith arrangement |
-| 45 | Ta’ Kola Windmill | `#kola` | Custom drum and six timber sails |
-| 46 | Ramla Bay | `#ramla` | Red sand |
-| 47 | Xlendi Bay | `#xlendi` | Boats placed offshore |
-| 48 | Dwejra Tower | `#dwejra` | Tapered watchtower |
-| 49 | Blue Lagoon · Comino | `#comino` | Boats placed offshore |
-| 50 | St Mary’s Tower | `#marytower` | Fortified limestone watchtower |
+| 41 | Gozo · Cittadella | `#gozo` | Cathedral façade, pilasters, bronze figures and broad steps |
+| 42 | Ta’ Pinu Basilica | `#pinu` | Basilica, rose window, cupola and bell tower |
+| 43 | Xewkija Rotunda | `#xewkija` | Niches, belfries, ribbed dome, drum and lantern |
+| 44 | Ġgantija Temples | `#ggantija` | Paired chambers and broken perimeter wall |
+| 45 | Ta’ Kola Windmill | `#kola` | Timber hub, six sails, rigging and shutters |
+| 46 | Ramla Bay | `#ramla` | White statue, stepped pedestal, red sand and dune grass |
+| 47 | Xlendi Bay | `#xlendi` | Waterfront deck, railings and painted boats |
+| 48 | Dwejra Tower | `#dwejra` | Lookout, tower and dressed entrance |
+| 49 | Blue Lagoon · Comino | `#comino` | Rock shelves, timber landing, buoy line and boats |
+| 50 | St Mary’s Tower | `#marytower` | Limestone watchtower, raised stair and plinth |
 
 ## Paceville
 
@@ -88,6 +90,10 @@ The default view on St George’s Road faces Havana and Footloose. Tap the circu
 The local overlay defines 91 footprints for the east-side lots, nightlife buildings and hotel wings. Some replace merged blocks in the underlying data. A footprint can represent a wing or a group of premises. The plot widths, setbacks and unspecified heights are estimates. The atlas does not establish a definitive building count.
 
 The curved junction, faceted hotel cladding and terrace heights follow [201 St George’s Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9241272,14.4889677&heading=300&pitch=6). The palms, bollards and open hotel balconies follow [the view from 173 St George’s Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9237716,14.4893785&heading=309&pitch=8). These September 2016 views predate some venues. More recent photos and the [Bay Street directory](https://baystreet.com.mt/outlets/), [voco hotel information](https://www.ihg.com/voco/hotels/gb/en/malta/mlamt/hoteldetail/amenities) and [InterContinental gallery](https://www.ihg.com/intercontinental/hotels/us/en/malta/malha/hoteldetail/gallery) informed the storefronts, colour schemes and hotel terraces. Google photos and panoramas are visual references only.
+
+## Photo comparisons
+
+The [visual review](MALTA-REVIEW.md) links each stop to its reference and lists the differences visible at arrival. The street comparisons cover 24 cameras across four samples. See [the map build notes](WORLD.md#rebuilding-the-malta-data) for sources and reproduction steps.
 
 ## Reference notes
 

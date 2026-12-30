@@ -42,18 +42,37 @@ const localMap=(()=>{
     if(!compact) {
       ctx.save();ctx.textBaseline="middle";ctx.textAlign="center";
       ctx.font="bold 30px sans-serif";ctx.lineJoin="round";ctx.lineWidth=7;
+      // Prefer a long visible segment near the centre. Keep labels
+      // upright, avoid duplicate names and reserve space for each one.
+      const candidates=[];
+      if(width<400) for(const f of items) if(f.street) {
+        for(let i=1;i<f.pts.length;i++){
+          const [a,b]=f.pts[i-1],[u,v]=f.pts[i],dx=u-a,dz=v-b;
+          const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),.24,.76);
+          const X=a+t*dx,Z=b+t*dz;
+          if(Math.abs(X-x)>width/2 || Math.abs(Z-z)>depth/2)continue;
+          const size=Math.hypot(dx,dz);
+          if(size*s<54)continue;
+          candidates.push([f.street,X,Z,Math.atan2(dz,dx),Math.hypot(X-x,Z-z)-Math.min(size,40)*.4]);
+        }
+      }
+      const used=new Set(),boxes=[];
       for(const [name,a,b,angle] of [
+        ...candidates.sort((a,b)=>a[4]-b[4]),
         ["Bay Street",40461,19465,0],["Santa Rita Steps",40542,19502,.608],
         ["St George’s Road",40604,19552,.785],["Paceville Piazza",40631,19577,0],
-        ["Triq il-Wilġa",40721,19588,.1],["Triq Schreiber",40797,19650,.1],
-        ["Triq Ball",40714,19651,1.5],["Mercury",40592,19645,0],
-        ["St George’s Bay",40541,19312,0],["Triq Santu Wistin",40478,19540,-.84]
+        ["Mercury",40592,19645,0],["St George’s Bay",40541,19312,0]
       ]) {
         const left=w/2+(a-x)*s,top=h/2+(b-z)*h/depth;
-        if(left<0 || left>w || top<0 || top>h || width>400 && name.length>9) continue;
-        ctx.save();ctx.translate(left,top);ctx.rotate(angle);
+        if(used.has(name) || width>400 && name.length>9)continue;
+        const r=Math.min(152,ctx.measureText(name).width/2)+10;
+        const rx=Math.abs(Math.cos(angle))*r+21,ry=Math.abs(Math.sin(angle))*r+21;
+        if(left<rx || left>w-rx || top<ry || top>h-ry)continue;
+        if(boxes.some(([u,v,x,z])=>Math.abs(u-left)<rx+x && Math.abs(v-top)<ry+z))continue;
+        used.add(name);boxes.push([left,top,rx,ry]);
+        ctx.save();ctx.translate(left,top);ctx.rotate(Math.cos(angle)<0?angle+Math.PI:angle);
         ctx.strokeStyle=paper;ctx.fillStyle=ink;
-        ctx.strokeText(name,0,0);ctx.fillText(name,0,0);ctx.restore();
+        ctx.strokeText(name,0,0,304);ctx.fillText(name,0,0,304);ctx.restore();
       }
       ctx.restore();
     }

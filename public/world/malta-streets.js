@@ -10,6 +10,7 @@ const maltaStreets = (() => {
   }
   const grade=u=>15+.116*u;
   function level(x,z,h) {
+    if(x>42232 && x<43205 && z>22170 && z<22864) h=vallettaSights.level(x,z,h);
     // Remove the radar returns from the roofs beside the stair and cathedral.
     if (x>40495 && x<40598 && z>19460 && z<19550) {
       const [u,v]=turn(x-origin[0],z-origin[1],-angle);
@@ -34,57 +35,100 @@ const maltaStreets = (() => {
     return f.type===0 && Math.abs(f.x0-40561.7)<.15 && Math.abs(f.z0-19517.9)<.15 ||
       f.type===0 && Math.abs(f.x0-40563.8)<.15 && Math.abs(f.z0-19512.4)<.15;
   }
+  // Jumping directly onto a flight bypasses normal step-by-step movement.
+  // The treads can be more than a single climbing step above the slope.
+  function arrivalY(x,z,terrain) {
+    const [u,v]=turn(x-origin[0],z-origin[1],-angle);
+    return u>=0 && u<=70 && Math.abs(v)<=2.79 ? floorAt(x,z,grade(u)+1.23) : terrain;
+  }
   function steps() {
-    // Each landing and flight has its own ground contact plane.
+    // Seven flights of equal total rise. The middle flight ends on a short
+    // landing at Tokyo, the upper one begins before the V-shaped light box.
+    const starts=[0,10,20,30,38.78,49.7,58.86,70];
+    const going=[.68,.71,.69,.912,.493,.66,.572];
     for(let i=0;i<7;i++) {
-      const u=i*10, [x,z]=at(u,0), y=grade(u);
-      const treads = Array.from({length:8},(_,k)=>({
-        left:k*.74, width:k===7?4.82:.74, top:(k+1)*.145+.07
-      }));
-      // The shallow landing stays above the sloped terrain up to its far edge.
-      for (const t of treads) {
-        const mid=u+t.left+t.width/2;
-        t.top=Math.max(t.top,.116*(t.left+t.width)+.055);
-        W3D.plat(...at(mid,0),t.width+.015,5.58,angle,y+t.top);
-      }
-      W3D.put(x,z,m=>{
-        for(const t of treads) {
-          const u=t.left+t.width/2;
-          m.box(t.width+.005,.78,5.58,"#777881",u,t.top-.78,0,{trim:3});
-          m.floor(.08,5.55,"#c6bfab",t.left+.046,t.top+.006,0);
-          for(const offset of [-1.8,-.9,0,.9,1.8]) m.floor(t.width,.014,"#383741",u,t.top+.007,offset);
+      const u=i*10, [x,z]=at(u,0), y=grade(u), count=i===4?9:8;
+      const treads=Array.from({length:count},(_,k)=>{
+        const left=starts[i]+k*going[i]-u;
+        const width=k===count-1?starts[i+1]-left-u:going[i];
+        const top=(k+1)*1.16/count+.07;
+        W3D.plat(...at(u+left+width/2,0),width+.012,5.58,angle,y+top);
+        return {left,width,top};
+      });
+      function flight(m,near) {
+        for(const [j,t] of treads.entries()) {
+          const mid=t.left+t.width/2;
+          m.box(t.width,1.24,5.58,"#55535b",mid,t.top-1.24,0,{trim:3});
+          if(!near)continue;
+          // Honed grey treads, darker risers, staggered butt joints. Split
+          // the wide landings so the baked light can vary along the flight.
+          const rows=Math.ceil(t.width/1.22),span=t.width/rows;
+          for(let row=0;row<rows;row++) {
+            const c=t.left+(row+.5)*span;
+            let z=-2.79;
+            for(let k=0;z<2.78;k++) {
+              const w=Math.min(2.79-z,k===0&&(j+row)%2?.68:1.395);
+              // Club canopies cover the upper flight. The treads are
+              // darker here, with warm edge reflections from Passion.
+              const finish=i>4?["#574e55","#544c56","#584e58","#534d56"]:
+                ["#aaa7a5","#a29f9d","#afaaa6","#a8a6a3"];
+              const col=i>4&&z>1.15?"#614d4e":finish[(i+j+row+k)%4];
+              m.floor(span-.009,w-.009,col,c,t.top+.003,z+w/2,{trim:3});
+              z+=w;
+            }
+          }
+          m.box(.042,.023,5.56,i>4?"#736274":"#b6b1ab",t.left+.012,t.top-.019,0);
+          for(const side of [-1,1]) {
+            // Flush circular marker lights face the downhill approach.
+            const z=side*1.015,h=t.top-.077;
+            // Two concentric faces keep the markers flush in the stone.
+            for(const r of [.032,.019]){
+              const k=m.n,inner=r<.03;
+              m.room(8,18);
+              for(let q=0;q<8;q++){
+                const a=q*TAU/8;
+                m.v(t.left-(inner?.008:.004),h+Math.sin(a)*r,z+Math.cos(a)*r,
+                    inner?255:151,inner?233:136,inner?198:115,inner?NIGHT:0);
+              }
+              for(let q=1;q<7;q++)m.t(k,k+q,k+q+1);
+            }
+          }
         }
-        // A raised bar apron flanks each flight. Leave the landings open.
         for(const side of [-1,1]) {
-          if(i===3 && side<0) continue; // lane across to St George's Road
+          if(i===3||i===6)continue;
           const v=side*1.74;
           m.box(5.2,1.52,1.13,"#39303b",2.6,-.29,side*2.27,{trim:2});
           m.box(5.23,.08,1.17,"#766963",2.6,1.16,side*2.27);
+          if(!near||i===4)continue;
           for(const x of [.07,2.6,5.11]) m.cyl(.035,.032,.96,7,"#ada6a2",x,1.22,v);
           for(const h of [1.34,1.63,2.17]) m.beam([.02,h,v],[5.16,h,v],.031,"#d5d7d5");
           m.box(4.97,.05,.045,i%2?"#fa699f":"#99abff",2.6,1.11,v,{glow:NIGHT});
         }
-        // Festoon strings sag between the different levels of the terraces.
-        for(let j=0;j<3;j++) {
-          const h=5.45+.29*j+.46*(i%2), sag=.53+j*.19;
-          m.wire([1,h,-3],[3,h+.38,3],sag,dark,.014,12);
-          if(j===0) for(let k=1;k<12;k++) {
+        if(!near)return;
+        // Fine overhead service wires. The lower pub terraces also carry
+        // a string of lamps. Keep clear air above the rooftop at the top.
+        for(let j=0;j<(i===6?0:2);j++) {
+          const h=6.72+.34*j+.59*(i%2), sag=.53+j*.19;
+          m.wire([1,h,-3],[3,h+.38,3],sag,dark,.012,10);
+          if(i<3&&j===0) for(let k=1;k<12;k++) {
             const t=k/12, y=h+.38*t-4*sag*t*(1-t);
             m.cyl(.047,.029,.14,5,dark,1+2*t,y-.14,6*t-3);
             m.blob(.065,.085,.065,k%3?"#ffefbd":"#f6ac6f",1+2*t,y-.19,6*t-3,{glow:ALWAYS});
           }
         }
-      },null,{y,ry:angle});
-      for(const side of i===3?[1]:[-1,1]) W3D.block(...at(u+2.6,side*2.27),5.19,1.13,angle,y-.32,y+2.18);
+      }
+      W3D.put(x,z,m=>flight(m,true),m=>flight(m,false),{y,ry:angle});
+      if(i!==3&&i!==6) for(const side of [-1,1]) W3D.block(...at(u+2.6,side*2.27),5.19,1.13,angle,y-.32,y+2.18);
     }
   }
-  function populate() {
-    paceville.populate();
+  function populate(stand) {
+    paceville.populate(stand);
     const lines=["We’re meeting at the top of the steps.","Fancy a walk down to St George’s Bay?","I can see the lights from here!","There’s a table upstairs.","We came over from Sliema.","The beach is just down there."];
-    for(const [j,[u,v]] of [[6,-1.31],[8,1.13],[16,1.39],[17,-1.13],[18.4,-1.46],[26,-1.1],[28,1.38],[36,1.24],[38,-1.56],[46,-1.31],[49,1.41],[57,1.18],[67,-1.18]].entries()) {
+    for(const [j,[u,v]] of [[6,-1.31],[8,1.13],[16,1.39],[17,-1.13],[18.4,-1.46],[26,-1.1],[28,1.38],[42,-.91],[43,.78],[46,-1.31],[49,1.41],[54,1.16],[67,-1.18]].entries()) {
       const ry=angle+(v<0?0:Math.PI);
-      stand(...at(u,v),ry+.96,[lines[j%lines.length]],{s:.96+.12*hash2(j,1)});
-      if(j%3===0) stand(...at(u+.95,v*.78),ry-1.26,[lines[(j+1)%lines.length]],{s:1.02});
+      // Start the floor probe above the treads on the steep middle flight.
+      stand(...at(u,v),ry+.96,[lines[j%lines.length]],{s:.96+.12*hash2(j,1),y:grade(u)+1.23});
+      if(j%3===0) stand(...at(u+.95,v*.78),ry-1.26,[lines[(j+1)%lines.length]],{s:1.02,y:grade(u)+1.23});
     }
     const [x,z,ry]=maltaSites.point;
     for(const [u,v] of [[-8,5],[-7,5.6],[16,3],[4,-1.5],[-15,-2]]) {
@@ -118,7 +162,7 @@ const maltaStreets = (() => {
       const w=b-a-.05, u=(a+b)/2, [x,z]=at(u,side*2.85);
       const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);
       const val=floors*3.08;
-      row.push({id:a+600+side,pts,type:8,val,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)});
+      row.push({id:a+600+side,pts,type:8,stairClub:true,val,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)});
       const label=name && sign(name,{w:144,h:48,fg:tint,bg:"#13131e",glow:.95,font:"Arial Black, sans-serif"});
       const y=grade(u);
       W3D.lamp(x,y+2.7,z,5.6,tint,2.4);
@@ -134,10 +178,10 @@ const maltaStreets = (() => {
             m.pane(w/bays-.19,2.48,"#17131d",dx,-.09,.26);
             for (const s of [-1,1]) m.box(.042,2.55,.064,tint,dx+s*(w/bays-.24)/2,-.09,.32,{glow:NIGHT});
             m.box(.043,.61,.08,"#c4b67c",dx+.42,.93,.33);
-          } else if((j+a)%3===0 || !name) {
+          } else if((j+a)%3===0 || !name || a===55) {
             m.pane(w/bays-.15,2.55,"#182131",dx,-.08,.31,{trim:5});
             m.box(.05,2.8,.1,"#777680",dx,-.16,.35);
-            if(j%2) m.sign(posters[(a+j)%3],w/bays-.27,.93,dx,1.2,.43);
+            if(j%2 && a!==55) m.sign(posters[(a+j)%3],w/bays-.27,.93,dx,1.2,.43);
           } else {
             m.box(w/bays-.19,1.64,.09,side>0?"#4a2e30":"#282133",dx,-.78,.31,{trim:2});
             m.box(w/bays,.09,.33,"#584846",dx,.85,.354);
@@ -152,10 +196,10 @@ const maltaStreets = (() => {
             }
           }
         }
-        const reach=a===10?.79:a%3===0?1.27:a%3===1?1.62:.94;
+        const terrace=a>=34,reach=terrace?(a===34?1.09:a===55?.268:.62):a===10?.79:a%3===0?1.27:a%3===1?1.62:.94;
         const canopy=a===21?"#83221a":!name?"#4a3246":"#20202a";
         m.box(w,.17,reach,canopy,0,2.82,reach/2);
-        m.box(w,.061,.072,tint,0,2.78,reach,{glow:ALWAYS});
+        m.box(w,.042,.047,tint,0,2.78,reach,{glow:terrace?NIGHT:ALWAYS});
         for(let i=1;i<w;i++) {
           const dx=i-w/2;
           m.box(.09,.12,reach,"#533f41",dx,2.71,reach/2);
@@ -176,7 +220,7 @@ const maltaStreets = (() => {
             for(const s of [-1,1]) m.sign(label,1.82,.76,dx+s*.065,h+.02,1.07,{ry:s*Math.PI/2});
           }
         }
-        if(side>0 || !name) {
+        if((side>0 || !name)&&!terrace) {
           // Uncovered bar terraces with painted louvres above the awning.
           const col=a<24?"#eededd":"#756573";
           for(let i=0;i<7;i++) m.box(w,.071,.053,col,0,3.19+i*.128,reach);
@@ -294,7 +338,8 @@ const maltaStreets = (() => {
     const [u,v]=turn(x-ux,z-uz,-bearing);
     return u>-4 && u<83 && Math.abs(v)<4.8;
   }
-  const cars=[[8.3,11],[13.6,21],[19.2,19],[24.5,6],[33.4,9],[40.1,30],[46.5,4],[59,7],[65,16]];
+  // Park against the church side. The no-parking edge faces the galleries.
+  const parkedSide=-1.13,cars=[[19.2,19],[24.5,6],[33.4,9],[40.1,30],[46.5,4],[59,7],[65,16]];
   function stUrsula() {
     function point(u,v) {
       const [x,z]=turn(u,v,bearing);
@@ -455,7 +500,7 @@ const maltaStreets = (() => {
                 stripe(j+.763,j+1,v,.064);
               } else stripe(j,j+.998,v,.064);
             }
-            if(start===4 && j===1 && s===1) stripe(1.82,1.89,1.153,1.451);
+            if(start===4 && j===1 && s===-1) stripe(1.82,1.89,-1.153,1.451);
             if(j===1) {
               m.box(.48,.06,.27,"#37332c",j+.5,y-.019,s*1.82);
               for(let i=-4;i<=4;i++) m.floor(.025,.237,"#171514",j+.5+i*.049,y+.049,s*1.82);
@@ -465,13 +510,14 @@ const maltaStreets = (() => {
       },null,{ry:bearing,y:base});
     }
     for(const [u,seed] of cars) {
-      const [x,z]=point(u,1.18), car=maltaCars.spec(seed);
+      const [x,z]=point(u,parkedSide), car=maltaCars.spec(seed);
       W3D.put(x,z,m=>maltaCars.draw(m,car),m=>maltaCars.draw(m,car,true),{ry:bearing});
-      W3D.block(x,z,car.length,1.65,bearing,level(u,1.18)-.19,level(u,1.18)+1.5);
+      W3D.block(x,z,car.length,1.65,bearing,level(u,parkedSide)-.19,level(u,parkedSide)+1.5);
     }
   }
   function paving(g,x,z) {
     paceville.paving(g,x,z);
+    vallettaSights.paving(g,x,z);
     if(Math.hypot(x-40546,z-19504)<310) {
       g.save();g.translate(origin[0],origin[1]);g.rotate(-angle);
       g.fillStyle="#ff0080";g.fillRect(-6,-4,82,8);
@@ -483,7 +529,7 @@ const maltaStreets = (() => {
       g.save(); g.translate(ux,uz); g.rotate(-bearing);
       g.fillStyle="#ff0080"; g.fillRect(3,-3.8,78,7.6);
       g.fillStyle="#ff00ff"; g.fillRect(3,-2,78,4);
-      for(const [u,seed] of cars) maltaCars.shade(g,u,1.18,0,maltaCars.spec(seed));
+      for(const [u,seed] of cars) maltaCars.shade(g,u,parkedSide,0,maltaCars.spec(seed));
       g.restore();
     }
     // The core of Republic Street is pedestrian. Paint after road ribbons
@@ -507,5 +553,5 @@ const maltaStreets = (() => {
       W3D.plat(42685.25+x,22475.1+z,16.6-j*.5,depth,-.9075,49.165+j*.158);
     }
   }
-  return {level, overSteps, build, populate, paving, ursulaLane};
+  return {level, arrivalY, overSteps, build, populate, paving, ursulaLane};
 })();

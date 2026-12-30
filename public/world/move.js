@@ -285,8 +285,8 @@ function bumped(p, hard, nx, nz) {                   // a real knock: Emma bounc
   const k = clamp(hard / 12, .4, 1.2); MV.bump = .34; MV.dashT = MV.skid = 0; MV.vx += nx * hard * .3; MV.vz += nz * hard * .3; squash = Math.max(squash, .5); SFX.bump(clamp(hard / 14, .3, 1), madeOf(p.x - nx * .3, p.y, p.z - nz * .3)); BUZZ(hard > 10 ? 30 : 15); if (hard > 8) FX.shake(.12 * k); FX.puff(p.x - nx * .3, p.y + .6, p.z - nz * .3, { n: 5, size: .2, up: .3 });
 }
 function folks(dt, p) {                              // people step aside for somebody who runs at them, and nobody walks through anybody
-  rideAside({ vx: MV.vx, vz: MV.vz, sp: speed, kind: "skate" }, dt); for (const w of WALKERS) { if (w.x === undefined || Math.abs(w.x - p.x) > 1 || Math.abs(w.z - p.z) > 1 || Math.abs((w.y ?? p.y) - p.y) > 1 || w.stale) continue; const dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz) || .01, R = riding ? .62 : .5; if (d >= R) continue;
-    const nx = dx / d, nz = dz / d, into = -(MV.vx * nx + MV.vz * nz); p.x += nx * (R - d); p.z += nz * (R - d); if (into > 0) { const t = MV.vx * nz - MV.vz * nx < 0 ? -.6 : .6; MV.vx += (nx * .8 + nz * t) * into; MV.vz += (nz * .8 - nx * t) * into; } if (w.pts) { const f = w.ry || 0; w.side = clamp(w.side - (nx * Math.cos(f) - nz * Math.sin(f)) * .12, -1.9, 1.9); w.go = 0; } if (into > 5 && !(w.ouch > performance.now())) { w.ouch = performance.now() + 900; w.wave = 1; SFX.bump(.5, "soft"); BUZZ(15); } }
+  rideAside({ vx: MV.vx, vz: MV.vz, sp: speed, kind: "skate" }, dt); for (const w of p.x>8000 ? maltaPeople.visitors : WALKERS) { if (w.x === undefined || Math.abs(w.x - p.x) > 1 || Math.abs(w.z - p.z) > 1 || Math.abs((w.y ?? p.y) - p.y) > 1 || w.stale) continue; const dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz) || .01, R = riding ? .62 : .5; if (d >= R) continue;
+    const nx = dx / d, nz = dz / d, into = -(MV.vx * nx + MV.vz * nz); p.x += nx * (R - d); p.z += nz * (R - d); if (into > 0) { const t = MV.vx * nz - MV.vz * nx < 0 ? -.6 : .6; MV.vx += (nx * .8 + nz * t) * into; MV.vz += (nz * .8 - nx * t) * into; } if (w.pts && !w.person) { const f = w.ry || 0; w.side = clamp(w.side - (nx * Math.cos(f) - nz * Math.sin(f)) * .12, -1.9, 1.9); w.go = 0; } if (into > 5 && !(w.ouch > performance.now())) { w.ouch = performance.now() + 900; w.wave = 1; SFX.bump(.5, "soft"); BUZZ(15); } }
 }
 const refuel = v => { ENERGY.now = Math.min(ENERGY.max, ENERGY.now + v); if (ENERGY.now > .25) MV.tired = false; };
 
@@ -333,6 +333,7 @@ function around() {                                 // what is close: the room E
   const p = RIG.position;
   room = null; for (const r of ROOMS) { const dx = p.x - r.x, dz = p.z - r.z; if (p.y < r.top - .4 && Math.abs(r.c * dx - r.s * dz) < r.w && Math.abs(r.s * dx + r.c * dz) < r.d) room = r; }
   const g = QUESTS.now(), aim = g && QUESTS.aim(g); let hot = null, near = 9; if (!flying && !race.on) for (const h of HOT) { const d = Math.hypot(p.x - h.x, p.z - h.z) / h.r - (h.run ? .6 : 0); if (d >= (h.run ? .4 : 1) || (speed >= 7 && h !== spotNow) || (h.when && !h.when())) continue; const rank = d - (aim && Math.abs(aim[0] - h.x) + Math.abs(aim[1] - h.z) < .6 ? 2 : 0); if (rank < near) { hot = h; near = rank; } }   // in a crowd, the one the guide names
+  if(p.x>8000 && !flying && !race.on && speed<4) hot=maltaPeople.actionFor(people.local) || hot;
   if (Math.hypot(p.x - ball.x, p.z - ball.z) < 1.05 && Math.abs(ball.y - p.y) < .8) hot = KICK;
   for (const b of PAD.all) if (b.act && (!hot || (b.act > 1 && !(hot.run && speed < 3.5))) && (speed < 3.5 || b.act > 1 || b.spot === spotNow) && b.when()) hot = b.spot || (b.spot = { label: b.text, run: b.down });   // pick up, throw: what is in the hands comes first, but standing next to a person you talk
   if (hot !== spotNow && (hot || spotNow === KICK || (MV.lost += 1) > 12)) { spotNow = hot; label(); } if (hot) MV.lost = 0;   // it stays a moment, so the button doesn't blink
@@ -398,17 +399,48 @@ function sight(az, el, want, h) {                      // how far back the camer
   const c = Math.cos(el), dx = Math.sin(az) * c, dz = Math.cos(az) * c, dy = Math.sin(el); let d = want; for (let s = .3; s <= want; s += .16) { const y = view.y + h + dy * s; if (blocked(view.x + dx * s, y, view.z + dz * s) || (room && y > room.top - .2)) { d = Math.max(.15, s - .3); break; } }
   const free = d; while (d > 2.3 && CROWNS.hit(view.x + dx * d, view.y + h + dy * d, view.z + dz * d)) d -= .3; view.leafy = d <= 2.3 && free > 2.3; return d;
 }
+// Keep small, low subjects visible beside the player on arrival. Fade
+// back to the usual follow camera as soon as the player moves or turns.
+let shoulderTarget=null;
+ON.put.push(place=>{
+  const side={hypogeum:1,triton:1,rinella:-1,gardjola:1,spinola:1,catacombs:1,redtower:1,qim:1,mnajdra:1,tarxien:1,mdina:1,grotto:1,peters:1,dingli:-1}[place.id];
+  shoulderTarget=side ? {x:place.at[0],z:place.at[1],az:view.az,side,fountain:place.id==="triton"} : null;
+});
 function camera(dt, snap) {
   const p = RIG.position, still = calm || OPT.still, k = snap ? 1 : ease(9, dt), fast = view.fast = snap ? 0 : (view.fast || 0) + (smooth(5, 20, speed) - (view.fast || 0)) * ease(3, dt), high = view.high = snap ? 0 : (view.high || 0) + ((MV.mode === "fly" ? 1 : MV.mode === "glide" || MV.mode === "zip" ? .6 : 0) - (view.high || 0)) * ease(2.5, dt);
   const wall = s => blocked(p.x + MV.vx * s, p.y + .9, p.z + MV.vz * s), lead = wall(.08) || wall(.16) ? 0 : .16; view.x += (p.x + MV.vx * lead - view.x) * k; view.z += (p.z + MV.vz * lead - view.z) * k;   // look a little ahead of where Emma runs, but never into a wall
   if (!flying || snap) view.base = p.y; const hop = MV.mode === "air" && p.y > view.base && p.y - view.base < 1.5 ? view.base + (p.y - view.base) * .35 : p.y; view.y += (hop + (high > .1 || vy < -12 || (DRIVE.now && flying) ? vy : flying ? 0 : MV.climb) * .13 - view.y) * (snap ? 1 : ease(8, dt));   // small jumps leave the horizon still
-  const h = DRIVE.now && DRIVE.now.camH || 1.12 + rideW * .42, tall = cam.aspect < 1 ? 1.22 : 1, want = room ? Math.min(view.d, 3.4) : (view.d + (DRIVE.now ? 0 : fast * 1.2) + high * .2) * tall, el0 = room ? clamp(view.el, .2, .5) : view.el + (MV.mode === "glide" ? .1 : 0) * high + high * (.16 * smooth(9, 26, p.y) - .15 * fast);
+  const fountain=shoulderTarget?.fountain && !TALK.on && !DRIVE.now ?
+    (1-smooth(.1,4.5,Math.hypot(p.x-shoulderTarget.x,p.z-shoulderTarget.z)))*
+    (1-smooth(.05,.66,Math.abs(turnTo(shoulderTarget.az,view.az)))) : 0;
+  const h = DRIVE.now && DRIVE.now.camH || 1.12 + rideW * .42 + 1.36*fountain, tall = cam.aspect < 1 ? 1.22 : 1, want = room ? Math.min(view.d, 3.4) : (view.d + (DRIVE.now ? 0 : fast * 1.2) + high * .2) * tall, el0 = room ? clamp(view.el, .2, .5) : view.el + (MV.mode === "glide" ? .1 : 0) * high + high * (.16 * smooth(9, 26, p.y) - .15 * fast);
   // something in the way: look for a better place nearby, a little round or higher up, and glide there. Ten times a second is plenty
   CROWNS.near(p.x, p.z); if (snap || !((view.tick = (view.tick || 0) + 1) % 6)) { const need = Math.min(want, room ? 2.4 : 3.5); let best = -9, pick = 0; for (let i = 0; i < TRIES.length; i += 2) { const a = TRIES[i], e = TRIES[i + 1]; if (fingers.size && a) continue; const d = sight(view.az + a, clamp(el0 + e, -.1, 1.2), need, h), s = Math.min(d, need) / need - (view.leafy ? .3 : 0) - Math.abs(a) * .3 - Math.abs(e) * .3 + (i === view.pick ? .1 : 0); if (s > best) { best = s; pick = i; } if (!i && s > .98 && !view.pick) break; } view.pick = pick; }
   const glide = (v, to, most) => (snap ? to : v + clamp((to - v) * ease(4, dt), -most * dt, most * dt)); view.swing = glide(view.swing, TRIES[view.pick], 1.1); view.up = glide(view.up || 0, TRIES[view.pick + 1], .9);
   const el = clamp(el0 + view.up, p.x>8000 ? -.8 : -.12, 1.25), az = view.az + view.swing, c = Math.cos(el), dx = Math.sin(az) * c, dz = Math.cos(az) * c, dy = Math.sin(el), open = sight(az, el, want, h); let d = Math.max(open, room ? 1.7 : Math.min(want, 2.2));   // in a tight corner it stays back and looks through the wall
-  view.now = snap ? d : view.now + clamp((d - view.now) * ease(d < view.now ? 14 : 3, dt), -18 * dt, 5 * dt); d = view.now; const X = view.x + dx * d, Z = view.z + dz * d, Y = Math.max(view.y + h + dy * d, groundH(X, Z) + .3, -.05); cam.position.set(X, Y, Z); cam.lookAt(view.x, view.y + h + (p.x>8000 ? Math.max(0,Y-view.y-h-dy*d) : 0) + .22 * clamp((d - 1.5) / 4, 0, 1), view.z); if (!still && Math.abs(MV.bank) > .01) cam.rotateZ(-MV.bank * .16 * high); view.kick = (view.kick || 0) * (1 - ease(5, dt)); { const f = (cam.aspect > 1.9 ? 42 : cam.aspect < .7 ? 52 : 46) + (p.x>8000 ? maltaSites.lens(p.x,p.z,cam.aspect) : 0) + (still ? 0 : fast * 16 + view.kick); if (Math.abs(f - cam.fov) > .02) { cam.fov = f; cam.updateProjectionMatrix(); } }   // the lens widens with speed
+  view.now = snap ? d : view.now + clamp((d - view.now) * ease(d < view.now ? 14 : 3, dt), -18 * dt, 5 * dt); d = view.now;
+  let aim=0;
+  if(shoulderTarget && !room && !TALK.on && !DRIVE.now) {
+    const {x,z,az:initial,side}=shoulderTarget;
+    const fade=1-smooth(.05,shoulderTarget.fountain?4.5:1.6,Math.hypot(p.x-x,p.z-z));
+    aim=side*fade*(1+.51*fountain)*(1-smooth(.02,.52,Math.abs(turnTo(initial,az))))*Math.min(.99,.74*cam.aspect,d*.26);
+    if(fade===0) shoulderTarget=null;
+  }
+  // Test the displaced sight line at the same height as the main arm.
+  if(aim) for(let u=.25;u<=1;u+=.125) {
+    if(blocked(view.x+dx*d*u+Math.cos(az)*aim,view.y+h+dy*d*u,view.z+dz*d*u-Math.sin(az)*aim)) {
+      aim=0;break;
+    }
+  }
+  view.shoulder=snap || !aim && !shoulderTarget ? aim : lerp(view.shoulder||0,aim,k);
+  const sx=Math.cos(az)*view.shoulder,sz=-Math.sin(az)*view.shoulder;
+  const X = view.x + dx * d+sx, Z = view.z + dz * d+sz, Y = Math.max(view.y + h + dy * d, groundH(X, Z) + .3, -.05); cam.position.set(X, Y, Z); cam.lookAt(view.x+sx, view.y + h + (p.x>8000 ? Math.max(0,Y-view.y-h-dy*d) : 0) + .22 * clamp((d - 1.5) / 4, 0, 1), view.z+sz); if (!still && Math.abs(MV.bank) > .01) cam.rotateZ(-MV.bank * .16 * high); view.kick = (view.kick || 0) * (1 - ease(5, dt)); { const f = (cam.aspect > 1.9 ? 42 : cam.aspect < .7 ? 52 : 46) + (p.x>8000 ? maltaSites.lens(p.x,p.z,cam.aspect) : 0) + fountain*5 + (still ? 0 : fast * 16 + view.kick); if (Math.abs(f - cam.fov) > .02) { cam.fov = f; cam.updateProjectionMatrix(); } }   // the lens widens with speed
   { const side = dance.on && VW > 700 ? .12 : 0, up = dance.on && VW <= 700 ? .22 : 0; view.ox = (view.ox || 0) + (side - (view.ox || 0)) * k; view.oy = (view.oy || 0) + (up - (view.oy || 0)) * k; if (view.ox + view.oy > .002) cam.setViewOffset(VW, VH, view.ox * VW, view.oy * VH, VW, VH); else if (cam.view && cam.view.enabled) cam.clearViewOffset(); } cam.updateMatrixWorld();
+  if(TALK.on && talk.who.walker) {
+    const w=talk.who.walker;
+    cam.lookAt(lerp(view.x,w.x,.53),lerp(view.y,w.y,.53)+.96,lerp(view.z,w.z,.53));
+    cam.updateMatrixWorld();
+  }
   EMMA.root.visible = d > .85; tmp.set(p.x, p.y + .7, p.z).project(cam); const px = gl.getPixelRatio(), H = VH * px; uHole.value.set((tmp.x + 1) / 2 * VW * px, (tmp.y + 1) / 2 * H, H * clamp(1.5 / d, .16, .6) * (view.see = lerp(view.see || 1, d > open + .3 ? 1.7 : 1, ease(8, dt))), d - .75);
   const near = new Set(); for (let i = 0; i < 4; i++) { const u = .25 + i * .25, a = lerp(p.x, X, u), b = lerp(p.z, Z, u); for (const [i, j] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]]) { const c = chunkAt(a + i, b + j); if (c && c.near && c.near[0]) near.add(c.near[0]); } } for (const m of holed) if (!near.has(m) && m.material === MAT_HOLE) m.material = MAT; holed = [...near].filter(m => m.material === MAT || m.material === MAT_HOLE); for (const m of holed) m.material = MAT_HOLE;
 }

@@ -263,6 +263,9 @@ class Builder {
 const ATLAS = (() => { const c = document.createElement("canvas"); c.width = 2048; c.height = 2048; return { c, y: 0, rows: [], g: c.getContext("2d"), tex: null }; })();
 function paintSign(w, h, draw, glow = 0) {
   const A = ATLAS; let q = A.rows.find(q => h <= q.h && h > q.h * .7 && q.x + w <= 2048);   // signs of about the same height share a row
+  // When no new row fits, use spare width beside taller signs before
+  // wrapping to the top of the sheet and overwriting earlier artwork.
+  if (!q && A.y + h > A.c.height) q = A.rows.find(row => h <= row.h && row.x + w <= A.c.width);
   if (!q) { if (A.y + h > 2048) { console.warn("world: sign sheet is full"); A.y = 0; } A.rows.push(q = { x: 0, y: A.y, h }); A.y += h + 4; }
   const { x, y } = q, g = A.g; q.x += w + 4; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); draw(g, w, h); g.restore();
   return { u0: (x + 1) / 2048, v1: 1 - (y + 1) / 2048, u1: (x + w - 1) / 2048, v0: 1 - (y + h - 1) / 2048, glow };
@@ -305,11 +308,12 @@ function worldMaterial(extra) {
         }`);
     // Use horizontal distance for regional fog. A roof directly beneath a
     // flying player should stay clear, even above Mercury Tower.
-    if(!extra) s.fragmentShader=s.fragmentShader.replace("#include <fog_fragment>", `
+    if(!extra || m===MAT_GROUND) s.fragmentShader=s.fragmentShader.replace("#include <fog_fragment>", `
       #ifdef USE_FOG
         vec3 delta=vViewPosition*mat3(viewMatrix);
         float range=sceneEye().x>8000. ? length(delta.xz):vFogDepth;
         float haze=smoothstep(fogNear,fogFar,range)*.74;
+        if(sceneEye().x>8000.) haze*=.58+.42*smoothstep(fogFar,2.7*fogFar,range);
         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,haze);
       #endif`);
     if (extra) extra(s);
@@ -366,6 +370,26 @@ const MAT_GROUND = worldMaterial(function ground(s) {
       beach = max(shore,beach);
       gc = mix(gc,mix(vec3(.79,.49,.217),vec3(.66,.281,.104),red)*(.81+.28*mottle),shore);
     }
+    if(pos.x>8000.) {
+      // Split dry exposed ground into weathered stone, sage scrub and ochre
+      // soil. Preserve the authored sand colours on the low beach shelves.
+      float beds=sn(pos*.067+.23*macro);
+      float herb=smoothstep(.46,.63,beds+.26*(macro-.5)+.14*(mottle-.5));
+      vec3 tint=mix(vec3(.92,.89,.94),vec3(.39,.53,.58),herb);
+      // The land-use mask distinguishes gardens from maquis and cropped land.
+      float garden=smoothstep(.2,.37,sp.g)*(1.-smoothstep(.48,.6,sp.g));
+      float brush=smoothstep(.5,.67,sp.g)*(1.-smoothstep(.76,.83,sp.g));
+      tint=mix(tint,vec3(.27,.49,.35),garden);
+      tint=mix(tint,mix(vec3(.54,.48,.45),vec3(.19,.32,.23),herb),brush);
+      float axis=(sp.g*255.-220.)*.08976;
+      float row=dot(pos,vec2(-sin(axis),cos(axis)))*1.19+.05*mottle;
+      float furrow=.5+.5*cos(6.283*row)*(1.-smoothstep(.12,.6,fwidth(row)));
+      float crop=smoothstep(.2,.8,beds*.54+furrow*.49+.18*(mottle-.5));
+      tint=mix(tint,mix(vec3(.79,.45,.33),vec3(.18,.43,.24),crop),smoothstep(.83,.86,sp.g));
+      gc*=mix(vec3(1.),tint,smoothstep(1.8,5.5,vW.y));
+      float cliff=1.-smoothstep(78.,132.,length(pos-vec2(30543.,27429.)));
+      gc*=mix(vec3(1.),mix(vec3(.31,.44,.36),vec3(.74,.58,.56),herb),cliff);
+    }
     vec3 dirt = vec3(.31, .177, .091);
     vec3 tar = vec3(.066, .063, .069);
     float visible = uLandColorReady * (1. - smoothstep(26., 70., vViewPosition.z));
@@ -382,7 +406,27 @@ const MAT_GROUND = worldMaterial(function ground(s) {
     if (pos.x > 8000. && uSlabsReady > .5) {
       vec3 scanned = texture2D(uSlabs, slabUV).rgb;
       stone = scanned * scanned * vec3(1.36,1.41,1.5);
-      stone *= .81 + .23 * sn(pos * .45) + .13 * macro;
+      stone *= .76 + .23 * sn(pos * .45) + .13 * macro;
+      // Rose concrete on mixed residential pavements. The joints and the
+      // occasional replacement unit are independent of the underlying scan.
+      if(sp.g>.13 && sp.g<.24 && paving>.5 && road<.1) {
+        vec2 cell=slabUV*vec2(14.,26.);
+        cell.x+=.5*mod(floor(cell.y),2.);
+        vec2 edge=abs(fract(cell)-.5);
+        float wear=1.-smoothstep(4.,13.,vViewPosition.z);
+        float gap=smoothstep(.436,.495,max(edge.x,edge.y))*wear;
+        float tint=h21(floor(cell));
+        stone*=mix(vec3(.76,.42,.42),vec3(.81,.73,.67),smoothstep(.77,.91,tint));
+        stone*=.9+.19*tint-.31*gap;
+      }
+      // Darker small-jointed pavers on roads mapped as setts.
+      if (sp.g>.24 && paving>.5 && road<.1) {
+        vec2 blockUV=slabUV*vec2(12.,19.);
+        blockUV.x+=mod(floor(blockUV.y),2.)*.5;
+        float paver=max(abs(fract(blockUV.x)-.5),abs(fract(blockUV.y)-.5));
+        float joint=smoothstep(.436,.493,paver)*(1.-smoothstep(6.,16.,vViewPosition.z));
+        stone*=vec3(.42,.46,.5)*(.82+.32*h21(floor(blockUV))-.37*joint);
+      }
     }
     if (pos.x>8000. && visible>.01 && road>.01) {
       // Aggregate, infill seams and patched asphalt vary independently of
@@ -392,6 +436,9 @@ const MAT_GROUND = worldMaterial(function ground(s) {
       float seam=(1.-smoothstep(.002,.008+fwidth(split),split))*smoothstep(.43,.68,macro);
       float old=smoothstep(.39,.71,sn(pos*.68)+.13*(grit-.5));
       tar*=1.+visible*(.21*old+.32*(grit-.48)-.36*seam);
+      // Sun-bleached aggregate and irregular bands of newer asphalt.
+      float repair=smoothstep(.56,.59,sn(pos*.23+.06*mottle)+.012*grit);
+      tar=mix(tar,vec3(.175,.171,.163),.28*visible)*(1.-.19*repair*visible);
     }
     // Dark paving and intersecting pale bands along Republic Street.
     if (pos.x > 42404. && pos.x < 42844. && paving > .01 && road < .5) {
@@ -423,6 +470,23 @@ const MAT_GROUND = worldMaterial(function ground(s) {
     float beyond = smoothstep(uShadowReach * .58, uShadowReach + .01, length(vViewPosition));
     if (pos.x > 700.) shade = 0.;
     if (pos.x > 8000.) {
+      // Rock faces need vertical texture coordinates. A horizontal surface
+      // map stretches the shallows up the walls of narrow inlets.
+      // Use camera-relative positions. At Maltese world coordinates adjacent
+      // pixels can round to the same value and falsely appear vertical.
+      vec3 slopeNormal=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)))*mat3(viewMatrix);
+      float wall=(1.-smoothstep(.39,.82,abs(slopeNormal.y)))
+        *smoothstep(-.25,.55,vW.y)*(1.-paving);
+      float legible=1.-smoothstep(.14,.5,fwidth(vW.y));
+      if(wall>.001) {
+        float drift=sn(pos*.036+vW.y*.012);
+        float layer=vW.y*.68+.84*drift+.22*macro+.085*mottle;
+        float stripe=smoothstep(.71,.97,fract(layer))*legible;
+        float side=abs(slopeNormal.x)>.71?pos.y:pos.x;
+        vec2 face=vec2(side*.16,vW.y*.24);
+        float chalk=.68+.29*sn(face*6.)+.36*sn(face*1.6)-.17*stripe;
+        gc=mix(gc,vec3(.51,.367,.222)*chalk,wall);
+      }
       // Wall-foot contact and broad shade from the neighbouring blocks.
       vec2 uv=(pos-uBox.xy)/uBox.zw;
       float cover=0.;
@@ -433,6 +497,18 @@ const MAT_GROUND = worldMaterial(function ground(s) {
         cover+=smoothstep(0.,3.,closeWall-vW.y)*.57 + smoothstep(1.,11.,highWall-vW.y)*.21;
       }
       gc *= max(.36,1.-cover*.57);
+      // Keep cast shade beyond the short real-time shadow frustum.
+      // Heights from the local roof map are quantised to 1.25 metres.
+      if(beyond>0. && uDetail>.5 && uNight<.5) {
+        float occluder=0.;
+        for(int j=1;j<=6;j++) {
+          float height=float(j)*float(j)*.51;
+          vec2 probe=uv+uSun.xz*height/(400.*max(.35,uSun.y));
+          float roof=texture2D(uRoofs,probe).r*318.75;
+          occluder=max(occluder,smoothstep(.1,1.7,roof-vW.y-height));
+        }
+        gc*=1.-vec3(.54,.5,.43)*beyond*occluder*(1.-smoothstep(80.,145.,length(vViewPosition)));
+      }
       // Darken the roadside channel around the transition to stone.
       gc *= 1.-.38*smoothstep(.52,.71,sp.b)*(1.-smoothstep(.77,.99,sp.b));
     }
@@ -454,10 +530,17 @@ const MAT_GROUND = worldMaterial(function ground(s) {
         vec3 ray = reflect(-look, n);
         float fresnel = pow(1. - clamp(dot(n, look), 0., 1.), 3.);
         float gloss = (1. - rough) * (1. - rough);
+        if(pos.x>8000.) gloss*=mix(.34,1.,uNight);
         vec3 sky = mix(uSkyLow, uSkyTop, smoothstep(0., .6, ray.y));
         float sun = pow(max(dot(ray, uSun), 0.), mix(15., 95., gloss));
         outgoingLight += gloss * sp.a * (sky * sky * (.04 + .35 * fresnel)
           + .28 * sun * uSunCol + vL * vL * uNight * (.045 + .23 * fresnel));
+        // Broad grazing reflection from the pale aggregate on Triq il-Mosta.
+        if(road>.5 && abs(pos.x-36893.)<315. && abs(pos.y-21652.)<315.) {
+          float grove=1.-smoothstep(95.,315.,distance(pos,vec2(36893.,21652.)));
+          float shine=pow(max(dot(normalize(vec3(ray.x,.55,ray.z)),uSun),0.),7.);
+          outgoingLight+=grove*road*paving*(1.-uNight)*uSunCol*shine*(.046+.074*fresnel);
+        }
         if (uMirrorOn > .5 && abs(vW.y - 1.) < .035) {
           vec4 clip = uMirrorVP * vec4(vW, 1.);
           vec2 uv = clip.xy / clip.w * .5 + .5 + grain.xy * .009 * detail;
@@ -474,7 +557,7 @@ const HOLE = d => `if (${d} < uHole.w) { float hd = distance(gl_FragCoord.xy, uH
 const MAT_SIGN = new THREE.ShaderMaterial({
   uniforms: { ...U, uHole, map: { value: null }, fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 2 } },
   vertexShader: `attribute float glow; varying vec2 vU; varying float vG, vD; void main(){ vU = uv; vG = glow; vec4 p = modelViewMatrix * vec4(position, 1.); vD = -p.z; gl_Position = projectionMatrix * p; }`,
-  fragmentShader: `uniform sampler2D map; uniform float uDay, fogNear, fogFar; uniform vec3 fogColor; uniform vec4 uHole; varying vec2 vU; varying float vG, vD; void main(){ ${HOLE("vD")} vec3 c = texture2D(map, vU).rgb * mix(uDay, 1.06, vG); gl_FragColor = vec4(mix(c, fogColor, smoothstep(fogNear, fogFar, vD) * .74), 1.); }`,
+  fragmentShader: `uniform sampler2D map; uniform float uDay, fogNear, fogFar; uniform vec3 fogColor; uniform vec4 uHole; varying vec2 vU; varying float vG, vD; void main(){ ${HOLE("vD")} vec4 ink = texture2D(map, vU); if(vG<0. && ink.a<.32) discard; vec3 c = ink.rgb * mix(uDay, 1.06, max(0.,vG)); gl_FragColor = vec4(mix(c, fogColor, smoothstep(fogNear, fogFar, vD) * .74), 1.); }`,
 });
 const MAT_HALO = new THREE.ShaderMaterial({
   uniforms: { ...U, map: { value: null }, fogNear: MAT_SIGN.uniforms.fogNear, fogFar: MAT_SIGN.uniforms.fogFar }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -546,8 +629,10 @@ function haloShape(halos) {
   g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("off", new THREE.BufferAttribute(O, 3)); g.setAttribute("tint", new THREE.BufferAttribute(C, 4)); g.setIndex(I); g.computeBoundingSphere(); g.boundingSphere.radius += 8; return g;
 }
 function drop(list) { if (list) for (const m of list) { scene.remove(m); m.geometry.dispose(); STATS.deleted++; } return null; }
+// At a 150 m draw radius plus the 24 m retention margin, more than 190
+// chunks can survive a move. Keep room for that full disc on every device.
 // all the ground is one mesh, so it is one draw call: every square has the same corners and takes a numbered place in it
-const GV = (CH / STEP + 1) ** 2, GI = (CH / STEP) ** 2 * 6, GMAX = LOW ? 190 : 280, ground = (() => {
+const GV = (CH / STEP + 1) ** 2, GI = (CH / STEP) ** 2 * 6, GMAX = 280, ground = (() => {
   const g = new THREE.BufferGeometry(), I = new Uint16Array(GMAX * GI), N = CH / STEP; let n = 0; for (let s = 0; s < GMAX; s++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = s * GV + j * (N + 1) + i; for (const v of [a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2]) I[n++] = v; }
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(GMAX * GV * 3), 3)); for (const k of ["col", "lit"]) g.setAttribute(k, new THREE.BufferAttribute(new Uint8Array(GMAX * GV * 4), 4, true)); for (const k in g.attributes) g.attributes[k].setUsage(THREE.DynamicDrawUsage); g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(0, 0); return { g, of: [] };
 })();
@@ -641,12 +726,12 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(320, 24, 14), new THREE.Shad
 })); sky.renderOrder = 10; sky.frustumCulled = false; scene.add(sky);   // after everything solid: only the sky that shows is painted
 { const m = ground.mesh = new THREE.Mesh(ground.g, MAT_GROUND); m.receiveShadow = true; m.frustumCulled = m.matrixAutoUpdate = false; m.renderOrder = 1; scene.add(m); }
 const SEA_CELL = LOW ? 6 : 4, sea = new THREE.Mesh(new THREE.PlaneGeometry(480, 480, 480 / SEA_CELL, 480 / SEA_CELL).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-  uniforms: { ...U, fogColor: MAT_SIGN.uniforms.fogColor, fogNear: MAT_SIGN.uniforms.fogNear, fogFar: { value: 200 } }, extensions: { derivatives: true },
+  uniforms: { ...U, uCoast:{value:null}, fogColor: MAT_SIGN.uniforms.fogColor, fogNear: MAT_SIGN.uniforms.fogNear, fogFar: { value: 200 } }, extensions: { derivatives: true },
   vertexShader: `uniform float uTime; varying vec3 vW; varying float vD; void main(){ vec3 p = (modelMatrix * vec4(position, 1.)).xyz; p.y += sin(p.x * .32 + uTime * .9) * .09 + sin(p.z * .41 - uTime * 1.1 + p.x * .13) * .08; vW = p; vec4 m = viewMatrix * vec4(p, 1.); vD = -m.z; gl_Position = projectionMatrix * m; }`,
   fragmentShader: `
   #include <packing>
   uniform mat4 projectionMatrix, uMirrorVP, uLightVP;
-  uniform sampler2D uBottom, uMirror, uWave, uSplat, uLightMap;
+  uniform sampler2D uBottom, uMirror, uWave, uSplat, uLightMap, uCoast;
   uniform vec2 uPixel;
   uniform float uRefract, uWaterMirror, uHasShadow, uDetail, uNight;
   uniform vec3 uWake, uDeep, uShallow, uSkyLow, uSkyTop, uSun, uSunCol, fogColor;
@@ -668,6 +753,12 @@ const SEA_CELL = LOW ? 6 : 4, sea = new THREE.Mesh(new THREE.PlaneGeometry(480, 
     vec2 q = (vW.xz - uBox.xy) / uBox.zw;
     vec2 rim = min(q, 1. - q) * uBox.zw;
     float land = mix(-20., (texture2D(uSplat, clamp(q, 0., 1.)).g - .5) * 40., smoothstep(0., 13., min(rim.x, rim.y)));
+    // Malta uses green for land cover. The distance field has its own
+    // sampler, including the seaward side of rock shelves and harbour walls.
+    if(uBox.x>8000.) {
+      float coast = (texture2D(uCoast,clamp(q,0.,1.)).r-.5)*40.;
+      land=mix(-20.,coast,smoothstep(0.,13.,min(rim.x,rim.y)));
+    }
     vec3 v = normalize(cameraPosition - vW);
     // Analytic derivatives of the same two swells that carry the jet ski.
     float a = cos(vW.x * .32 + uTime * .9);
@@ -713,7 +804,13 @@ const SEA_CELL = LOW ? 6 : 4, sea = new THREE.Mesh(new THREE.PlaneGeometry(480, 
       vec3 reflected = texture2D(uMirror, clamp(uv, .001, .999)).rgb;
       skyLight = mix(skyLight, reflected, smoothstep(0., .07, min(edge.x, edge.y)));
     }
-    c = mix(c, skyLight, .17 + .77 * sqrt(fr));
+    if(uBox.x>8000.) {
+      float pale=1.-smoothstep(32.,105.,length(vW.xz-vec2(25676.,9452.)));
+      float deep=smoothstep(1.,15.,-land)*(1.-pale);
+      c=mix(c,vec3(.018,.19,.24)*uDay,.32*deep);
+      c=mix(c,vec3(.09,.78,.78)*(.8+.33*swell.z)*uDay,.74*pale);
+      c=mix(c,skyLight,.11+.76*fr);
+    } else c = mix(c, skyLight, .17 + .77 * sqrt(fr));
     float sparkle = max(dot(mirror, uSun), 0.);
     c += uSunCol * direct * (.12 * pow(sparkle, 32.) + 1.45 * pow(sparkle, 520.)) * uDay;
     // Foam breaks up over shallows, close to the zero contour of the coast.
@@ -722,7 +819,9 @@ const SEA_CELL = LOW ? 6 : 4, sea = new THREE.Mesh(new THREE.PlaneGeometry(480, 
     float foam = (1. - smoothstep(.15, 1.56, abs(front - .19))) * (.24 + .76 * lace);
     foam += .32 * smoothstep(.52, .86, wake) * lace;
     c = mix(c, vec3(.88, .94, .93) * (.43 + .57 * direct) * uDay, foam);
-    gl_FragColor = vec4(mix(c, fogColor, smoothstep(fogNear * .84, fogFar, vD)), 1.);
+    float veil=smoothstep(fogNear * .84, fogFar, vD);
+    if(uBox.x>8000.) veil*=.34+.66*smoothstep(fogFar,5.5*fogFar,vD);
+    gl_FragColor = vec4(mix(c, fogColor, veil), 1.);
   }
   `,
 })); sea.position.y = -.42; sea.frustumCulled = false; sea.renderOrder = 2; scene.add(sea);

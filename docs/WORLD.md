@@ -23,14 +23,20 @@ The home page (`/`) starts in central Paceville on St George’s Road. Fresh des
 | `public/world/flora.js` | Seeded tree and shrub models, leaf clusters, grass, flowers and distant billboards |
 | `public/world/guide.js`, `guide.css` | Map layers, grouped pins, directions and temporary destinations |
 | `public/world/paceville.js` | Street blocks, shopfronts, club signs and hotel wings between Bay Street and the eastern side streets |
+| `public/world/malta-districts.js`, `swieqi.js` | [Named streets](STREETS.md), venue frontage, palace courtyards, hotel approaches and Swieqi houses |
+| `public/world/malta-roads.js` | Msida cutting, traffic and Lija cemetery approach |
+| `public/world/triton-plaza.js`, `triton-water.js` | Triton Fountain basins, statuary material, plume and jets |
 | `public/world/local-map.js` | Cached Malta minimap, heading arrow, walking waypoint and street-scale map detail |
 | `public/world/journeys.js`, `journeys.css` | Region selector, street map, pins, fast travel and return home |
 | `public/world/malta.js`, `malta/` | Local coordinates, terrain, road and land use masks, building shells and collisions |
+| `public/world/streetscape.js` | Surveyed street furniture, wall segments, planted verges, utility lines, parking, drains and kerbs |
 | `public/world/maltese.js`, `malta-landmarks.js` | Façades, galleries, street furniture, Mosta Rotunda and Portomaso Tower |
 | `public/world/malta-guide.js` | Highlight names, regions, arrivals and camera targets |
 | `public/world/malta-sites.js`, `malta-heritage.js` | The Point, Mercury Tower, selected monuments, temple shelters and coastal details |
 | `public/world/malta-streets.js` | Santa Rita steps and club fronts, Swieqi gardens, Republic Street paving and St John’s Square |
 | `public/world/beggars.js` | Walkable bar, VIP lounge and neighbouring frontage on Triq Schreiber |
+| `public/world/valletta-sights.js`, `harbour-sights.js`, `central-sights.js`, `northern-sights.js` | Regional geometry, terrain, building replacements and site furniture for the 50 highlights |
+| `public/world/malta-people.js` | Visiting friends, residents, walkable routes, conversations and night dancers |
 | `public/world/vesuvio.js` | Pompei, Vesuvius and Monte Somma |
 | `public/world/start.js` | The frame loop, the pause screen and the settings (`OPT`) |
 | `public/world/hills2.js` | Waterfall, treehouses, pier, beach, fort, balloon, islets, animals and the people of the hills |
@@ -98,7 +104,7 @@ Phones held sideways get a tighter lens and their own layout (`max-height: 500px
 - A quarter-resolution pass supplies bloom. A half- or third-resolution pass samples depth for ambient occlusion. On desktop it also samples the shadow map at 12 points along the view ray for light shafts. The final pass combines these with colour grading and depth of field focused on Emma.
 - Camera motion blur reprojects depth into the previous view and rejects samples at depth edges. Independently moving objects have no separate velocity buffer. Less motion disables both blur effects, pollen drift, plant sway and the movement-driven wake.
 - A generated HDR panorama lights physical materials on desktop WebGL2 with floating-point colour buffers. Its contribution to Emma fades at night. Backlit leaves use a thin-surface approximation for subsurface scattering.
-- On the desktop post-processing path, one clipped mirror camera renders either nearby streets or the coast at a third of each dimension. The coast takes priority within 18 m of shore. The sea refracts a copy of the opaque scene and samples the sun shadow map. Other views use analytic sky reflections. The sea, ponds, waterfall and fountain share a periodic wave texture. The island preserves sRGB output for built-in materials both on screen and in render targets.
+- On the desktop post-processing path, one clipped mirror camera renders nearby streets, the coast or the outer basin at Triton Fountain at a third of each dimension. The coast takes priority within 18 m of shore. The sea refracts a copy of the opaque scene and samples the sun shadow map. Other views use analytic sky reflections. The sea, ponds, waterfall and fountain share a periodic wave texture. The island preserves sRGB output for built-in materials both on screen and in render targets.
 - At load, `bakeContacts` shades solid footprints and `islandSurfaces.bake` projects building shadows onto the ground beyond the dynamic shadow region. A generated trim sheet stores colour, slopes and roughness for masonry, timber, plaster and roof tiles. Ground paving reuses the masonry strip. Levels 0–2 also use a generated normal and roughness tile, 8 KiB in BC1 on S3TC hardware or 64 KiB in RGBA.
 - Both near and far scenery can use signed 16-bit positions. Chunk-local units are powers of two with at least 1024 steps per metre near Emma and 128 in the distance. Oversized and moving geometry retain floating-point positions. Culling uses the scaled bounds.
 
@@ -116,7 +122,7 @@ To check a release, open `/#hills`, `/#city` and `/#tokyo` in the production pre
 | 6 | Practical lights | Windows, signs and lamps glow at night. Nearby surfaces receive baked lamp colour. |
 | 7 | Soft shadows | Sampling neighbouring shadow texels softens the outline of a cast shadow. |
 | 8 | Ambient occlusion | Footprint shading and screen-space depth samples darken sheltered corners and contacts. |
-| 9 | Planar reflection | A mirrored camera captures the street or reflections of boats and the pier in the sea. |
+| 9 | Planar reflection | A mirrored camera captures the street, the coast or the Triton Fountain basin. |
 | 10 | Water refraction | Wave normals shift where the water samples the scene underneath. |
 | 11 | Subsurface scattering | A thin-leaf approximation adds warm transmitted light when the sun is behind foliage. |
 | 12 | Particles | Dust, splashes, sparks and leaves react to movement. |
@@ -228,7 +234,19 @@ On the first visit to Malta, the game loads colour and normal maps for [Sandston
 
 The St Ursula Street stop uses the [view up St Ursula Street](https://commons.wikimedia.org/wiki/File:Malta_-_Valletta_-_St._Ursula_Street_-_At_Archbishop%27s_Street.jpg) and [view along Archbishop Street](https://commons.wikimedia.org/wiki/File:Malta_-_Valletta_-_Archbishop%27s_Street_-_At_St._Ursula_Street.jpg). The [St Michael sculpture](https://www.komoot.com/highlight/5181471), corner mouldings, blue street plate, lamp, kerbs and nine parking spaces are modelled by hand. The lane follows an estimated uphill grade with a shallow crown.
 
-Elsewhere in Malta the game places parked cars on selected roads 5 to 7 metres wide. It checks nearby junctions, building edges, steep gradients and existing spaces. Hatchbacks, saloons, estates, crossovers, vans and coupés share a procedural mesh builder. They have collision bounds, fictional plates, simplified distant models and shadows painted into the local pavement map. Locations and colours are generated scenery. These cars are stationary.
+The [visual review](MALTA-REVIEW.md) records photo references for the 50 named stops and the separate street samples. Each street sample uses the same camera position and direction across revisions. Run `python3 tools/sample-malta-streets.py 84639` to reproduce the first six. The other seeds are 29560, 63174, 618405 and 985191. Each row gives the region, camera X and Z and target X and Z. The camera sits 1.65 m over the ground and looks towards a point 2.05 m above the road six metres ahead. The sample favours built-up areas and excludes short road segments. The [Playwright capture helper](../tools/review-malta.mjs) takes an existing Playwright browser, the Vite development URL, a list of six camera rows or up to 16 guide IDs, and an output path. It opens a fresh context with both volume controls at zero and audio contexts disabled. Street sheets use a first-person perspective. Landmark sheets use the regular arrival camera.
+
+At the Hypogeum, Triton Fountain, Fort Rinella, Gardjola Gardens, Spinola Bay, the Catacombs and the Red Tower the arrival camera sits slightly to one side to leave the main feature visible. The camera checks the line of sight and returns to the usual following position on movement or turning. The fountain view also rises and widens on arrival. See the [Triton comparison](TRITON-REVIEW.md) for camera positions and source photographs. For the cliff and museum reference photos see [central and southern Malta](MALTA-CENTRAL.md).
+
+The street layer uses mapped wall and tree lines, crossings, bus stops, post boxes and traffic control points. It splits long lines into short lengths that follow the ground. Some surveyed points move to the nearest kerb. The small signs are illustrative. Generated shrubs, low edges at garden parcels, painted parking spaces, drains and cables fill in missing detail. These visual details do not define navigable routes. Only the surveyed walls add collision bounds. Main street façades receive their doors, balconies and window surrounds before side walls. Smaller homes across northern coastal settlements, village terraces and urban blocks use different fallback heights.
+
+The street overlay distinguishes paved footways, setts, unpaved tracks and roads without pavements. For residential ways without a width label, the builder samples the gaps to nearby footprints at five points along each section. On farmland it infers narrower lanes where the surface and width are unknown. Red and grey paving, lane markings, drains, fences, guardrails, tree placement and facade finishes are approximations. Field rows follow each parcel’s long axis. Irrigated gardens and scrub use separate ground colours.
+
+Building heights are estimates where the base map lacks a value. The [Planning Authority's 2018 Digital Surface Model](https://portal.data.gov.mt/dataset/digital-surface-model-2018) includes roofs and vegetation. The height builder compares roof pixels to ten nearby road samples, excludes steep or inconsistent samples, and fits the differences to existing height labels. One fifth of labelled candidates by record offset are reserved for validation. The labels include floor counts converted to metres. With the 29 cached survey tiles, the overlay contains 43,806 new estimates. The fit used 5,904 existing labels. For the 1,510 reserved labels, mean absolute difference was 1.85 m after calibration, 3.24 m for the raw surface difference and 2.34 m for a constant equal to the median training label. This comparison cannot validate present-day physical dimensions. Authored landmarks, explicit heights and the low northern coastal settlement rule take precedence.
+
+The canopy builder uses the same survey to locate 150,617 possible roadside tree crowns. It filters out mapped structures, roads and low vegetation. The renderer rejects candidates close to buildings, carriageways and guide cameras. Some vegetation is generated from the type of verge, and some unmapped structures can look like crowns in the survey. Heights, species and present-day positions remain approximate.
+
+Elsewhere in Malta the game places cars on selected roads from 4.8 to 8 metres wide and smaller motor scooters on roads down to 4 metres. It checks nearby junctions, building edges, steep gradients and existing spaces. Hatchbacks, saloons, estates, crossovers, vans and coupés share a procedural mesh builder. They have collision bounds, fictional plates, simplified distant models and shadows painted into the local pavement map. Locations and colours are generated scenery. These cars are stationary.
 
 At close range the cars use rounded body sections, separate wheel arches, split spokes and inset headlamps. Material tags 9 and 10 identify smooth paint and glass. The three lamp colour bytes on those vertices store a normal vector, so the lamp pass skips them. The windscreen uses its colour bytes for local coordinates and a front-facing mask. Seats, the dashboard, steering wheel and mirror are shaded silhouettes. They give the impression of depth through glass from outside the car.
 
@@ -242,7 +260,21 @@ The pub's sign, hanging board, tiled canopy and street entrance follow the June 
 
 Other references include [Mosta Rotunda](https://timesofmalta.com/article/the-building-of-the-mosta-rotunda.743304) and [Portomaso Tower](https://tumas.com/industry/the-portomaso-business-tower/).
 
-The Italy region compresses the [Pompeii excavations](https://pompeiisites.org/wp-content/uploads/A-Guide-to-the-Pompeii-Excavations-2.pdf) and [Vesuvius crater](https://www.parconazionaledelvesuvio.it/en/visit-the-park/the-paths/the-great-cono-of-vesuvius/) into a 4 km square with five stops.
+### Street comparisons
+
+The [Paceville Piazza and Schreiber Street notes](PIAZZA.md) describe how the game keeps room approaches clear and how to check both visible geometry and collisions. See [Bay Street and its pedestrian bridge](BAY-STREET.md), the [Santa Rita Steps](ST-JULIANS-PACEVILLE.md), [Spinola Bay and Church Street](ST-JULIANS-BAYS.md) and [Triq il-Mosta](LIJA.md) for camera positions, source dates and remaining differences.
+
+### People in Malta
+
+Glenn and Keith are inside Beggars Inn (`/#beggars`). Walk through the front door and approach Glenn by the bar or Keith opposite him. The action button changes to **Talk to** followed by the person’s name. On a keyboard press **E**. A tap advances the conversation. When two people are close, face the one you want to talk to.
+
+Daniela, Ryo, Camilo, Kenji and Hana are on St George’s Road. The other visiting friends are spread across Malta, Gozo and the beaches. They reuse the island cast’s existing clothing and gestures. Local conversation leaves home missions, shop locations and saved progress unchanged. Resident dialogue is fictional. The name pool includes names from [Malta’s National Statistics Office](https://nso.gov.mt/wp-content/uploads/News2004_89.pdf#page=5).
+
+Each regional refresh tests walking routes against the coastline, grades, walls, parked cars and fixed characters. Where possible, walkers follow a pavement and try the opposite side when the first route is blocked. They avoid the main divided carriageways. The game reuses overlapping routes. Up to 48 people are selected for nearby rendering. The party groups follow the existing Paceville night lighting, which varies with location. Reduced motion removes their bouncing and arm movements. No extra music or effects play with the crowd.
+
+### Pompeii and Vesuvius
+
+See the [ruins and reference photographs](POMPEI.md) for the Forum, Via dell’Abbondanza and amphitheatre. The Italy region compresses the [Pompeii excavations](https://pompeiisites.org/wp-content/uploads/A-Guide-to-the-Pompeii-Excavations-2.pdf) and [Vesuvius crater](https://www.parconazionaledelvesuvio.it/en/visit-the-park/the-paths/the-great-cono-of-vesuvius/) into a 4 km square with five stops.
 
 ### Rebuilding the Malta data
 
@@ -258,7 +290,12 @@ From the project root run the following with Python 3.10 or newer.
 python3 -m venv /tmp/malta-tools
 /tmp/malta-tools/bin/pip install osmium 'shapely>=2' numpy scipy rasterio
 /tmp/malta-tools/bin/python tools/build-malta.py /path/to/inputs
+/tmp/malta-tools/bin/python tools/build-malta-streets.py /path/to/inputs
+/tmp/malta-tools/bin/python tools/build-malta-heights.py /path/to/survey-cache --download
+/tmp/malta-tools/bin/python tools/build-malta-canopy.py /path/to/survey-cache
 ```
+
+Build the street and height overlays after rebuilding the base atlas. The canopy step needs the complete cache of survey tiles selected by the height builder. The height overlay stores metre estimates keyed by footprint offsets and checks the uncompressed atlas length on load. The builder caches reduced two-metre GeoTIFF tiles from the [government WCS](https://malta.coverage.wetransform.eu/dsm_1m_2018/ows?SERVICE=WCS&VERSION=2.1.0&REQUEST=GetCapabilities). Omit `--download` to use an existing cache. Rebuilds with a partial cache will cover fewer areas. Neither the survey tiles nor any reference photographs are shipped with the game.
 
 Keep the [data credits and licence links](../public/world/malta/credits.txt) with the outputs. Bump the data URL version in `malta.js` when refreshing the binary. Check each arrival, including the pub doorway and Mosta square, as updated footprints may change the available space.
 

@@ -205,10 +205,10 @@ function rideShore(v, q, dt) {                       // a jet ski slides back in
   nx /= l; nz /= l; const into = v.vx * nx + v.vz * nz, deep = clamp((g + .72) / .3, 0, 1); if (into < 0) { v.vx -= nx * into * Math.min(1, deep + .3); v.vz -= nz * into * Math.min(1, deep + .3); } v.vx += nx * 9 * deep * dt; v.vz += nz * 9 * deep * dt; rotY += turnTo(rotY, Math.atan2(nx, nz)) * ease(1.6 * deep, dt);
 }
 function rideAside(v, dt) {                          // people hop out of the way, and the vehicle slows down for them
-  const p = RIG.position, vx = v.vx, vz = v.vz, sp = v.sp; for (const w of WALKERS) {
+  const p = RIG.position, vx = v.vx, vz = v.vz, sp = v.sp; for (const w of p.x>8000 ? maltaPeople.visitors : WALKERS) {
     if (w.x === undefined) continue; if (w.side0 === undefined) w.side0 = w.side; const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz); if (d > 9) { if (d < 40 && w.side !== w.side0) w.side += (w.side0 - w.side) * ease(1, dt); continue; }
     if (w.pts) { const [ax, az] = along(w, w.d); w.stale = Math.hypot(ax - w.x, az - w.z) > 4; if (w.stale) continue; } if (sp < 1.5 || flying) continue; const when = (dx * vx + dz * vz) / (sp * sp), miss = (dx * vz - dz * vx) / sp; if (when < 0 || when > 1.1 || Math.abs(miss) > 1.35) continue;
-    const m = miss < 0 ? -1 : 1, ax = vz / sp * m * 4.4 * dt, az = -vx / sp * m * 4.4 * dt; if (w.pts) { const f = w.ry || 0; w.side = clamp(w.side + ax * Math.cos(f) - az * Math.sin(f), -1.9, 1.9); w.d += (ax * Math.sin(f) + az * Math.cos(f)) * w.dir; w.wave = Math.max(w.wave, .9); }
+    const m = miss < 0 ? -1 : 1, ax = vz / sp * m * 4.4 * dt, az = -vx / sp * m * 4.4 * dt; if (w.pts && !w.person) { const f = w.ry || 0; w.side = clamp(w.side + ax * Math.cos(f) - az * Math.sin(f), -1.9, 1.9); w.d += (ax * Math.sin(f) + az * Math.cos(f)) * w.dir; w.wave = Math.max(w.wave, .9); }
     if (when < .5 && Math.abs(miss) < .8 && sp > 3) { const k = 1 - ease(5, dt); v.vx *= k; v.vz *= k; if (!v.beep || v.beep < performance.now()) { v.beep = performance.now() + 1200; if (v.kind !== "skate") { tone(520, .1, { v: .08, type: "square" }); tone(660, .14, { v: .08, type: "square", at: .1 }); } } }
   }
 }

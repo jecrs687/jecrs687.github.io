@@ -114,13 +114,25 @@ const landscape = (() => {
       vec3 d = normalize(vP);
       float y = max(0., d.y), sun = clamp(dot(d, uSun), 0., 1.);
       vec3 base = mix(uSkyLow, uSkyTop, pow(smoothstep(0., .83, y), .49));
-      vec3 photo = texture2D(uPanorama, skyUV(d, uSun)).rgb;
+      // Sample across the atan branch cut using the opposite meridian
+      // to keep implicit mip selection continuous at true north.
+      vec2 opposite=skyUV(vec3(-d.x,d.y,-d.z),uSun)+vec2(.5,0.);
+      vec3 photo=mix(texture2D(uPanorama,opposite).rgb,
+        texture2D(uPanorama,skyUV(d,uSun)).rgb,smoothstep(-.86,-.78,d.z));
       float fair = smoothstep(.28, .75, uSun.y);
       float density = smoothstep(.44, .92, photo.r + .34 * (photo.r - photo.b));
       vec3 day = mix(base * (.69 + .45 * photo.b), photo, .2 + .49 * fair);
       vec3 clouds = mix(vec3(.55, .50, .54), vec3(1., .84, .69), photo.r);
       day = mix(day, clouds, density * (1. - fair));
       vec3 c = mix(base, mix(day, base * (.77 + .43 * photo.r), uNight), uPanoramaReady);
+      if(cameraPosition.x>8000.) {
+        vec3 clearSky=mix(vec3(.86,.904,.96),vec3(.07,.285,.666),pow(y,.5));
+        c=mix(c,clearSky,(.8-.43*density)*(1.-uNight));
+        // The blue sky opposite the light deepens above the open square.
+        float blue=(1.-smoothstep(65.,235.,distance(cameraPosition.xz,vec2(42316.3,22686.4))))
+          *(1.-smoothstep(.2,.73,sun))*(1.-uNight)*smoothstep(.01,.5,y);
+        c*=1.-blue*vec3(.47,.28,.17)*(1.-.72*density);
+      }
       c += uSunCol * (pow(sun, 21.) * .095 + pow(sun, 420.) * .34) * (1. - .8 * uNight);
       c = mix(c, vec3(1., .984, .89), smoothstep(.99985, .99996, sun));
       if (uNight > .05 && y > .02) {

@@ -1,0 +1,59 @@
+# Malta waterfront landmarks
+
+`public/world/harbour-sights.js` adds scenery for twelve guide stops. Locations use the east and south metre coordinates in `malta-guide.js` and the building outlines decoded from the Malta atlas. The links below document visual references. No photographs or extra sign textures are shipped with these models.
+
+The scene uses the existing collision rings for mapped buildings. Unmapped curtain walls and gate openings use separate collision boxes. Their heights follow the terrain in short spans. Historic sites show exterior landmarks, with approximate footprints for missing walls and no underground rooms.
+
+The coarse elevation grid blends some paved areas into adjacent hills. The parade ground, the gates of St Elmo and St Angelo, the Portomaso forecourt, Balluta church and the Spinola waterfront use local terraces blended into the surrounding terrain. St George’s beach slopes towards the water. These grades are estimates. The shoreline still follows the Malta atlas.
+
+The arrival at Balluta sits inland from the quay so the camera clears the shore. The church has a layered rose window, framed portal and louvres below the spires. The Senglea lookout and approach now share a terrace. The three harbour gates have stone crests and a folded flag, while the entrance at Rinella has a lower grass-covered profile. The crests suggest the stonework without reproducing individual coats of arms.
+
+On the waterfront, the Spinola letters have deeper strokes, striated end piers and a timber apron. The beach floats, café furniture, Paceville sign fittings, Mercury House fanlights and tower glazing use estimated colours and spacing. The lights and window occupancy are illustrative.
+
+## The Point (`point`)
+
+Arcade railings and café seating with canvas parasols flank the open route in [Pjazza Tigné](https://tignepoint.com/pjazza-tigne/). Dark paving and metal drainage slots run along the arcade. Trees in planters flank the entrance. The café placements and paving dimensions are illustrative. [Visual reference](https://commons.wikimedia.org/wiki/File:Malta_-_Sliema_-_Tign%C3%A9_Point_-_Pjazza_Tign%C3%A9%2BThe_Point_01_ies.jpg).
+
+## Mercury Tower (`mercury`)
+
+The north-facing Mercury House frontage adds pilasters, arched openings and a pediment in front of the old wing. The bay spacing and relief are estimates. The tower follows the [published twelve-degree rotation above the ninth floor](https://propertymalta.org/wp-content/uploads/2019/10/MPA_2019_Digiedition_lowspreads.pdf#page=16). The ribs separate over the recessed transfer floors. The spacing of the split and the proportions of the end balconies are estimates. [Visual reference](https://timesofmalta.com/article/watch-first-phase-malta-tallest-building-mercury-towers-opens.1066521).
+
+## Portomaso Business Tower (`portomaso`)
+
+A glazed entrance, stays and terracotta supports extend the tower podium. The [tower photograph](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Triq_il-Knisja-Vjal_Portomaso_-_Portomaso_Tower_01_ies.jpg) and the marina view inform the palette. The stepped crown, antenna supports, palms and canopy use estimated dimensions. [Visual reference](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Vjal_Portomaso_-_Entrance_to_Portomaso_Marina_01.jpg).
+
+## Paceville (`paceville`)
+
+Paired no-entry signs mark the junction. The central strip uses fan-shaped rows of granite setts that follow the street grade. They appear at close range. Festoon lights above the street are an artistic addition. Venue positions still come from the Paceville street model. [Visual reference](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Piazza_Paceville_-_St._George%27s_Road.jpg).
+
+## Spinola Bay (`spinola`)
+
+Inverted stone letters, lanterns, end piers and railings mark the western side of the bay. Traditional fishing boats lie offshore. The timber jetty farther east is illustrative. The letters are geometry and their reflection depends on the water renderer. [Visual reference](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_St._George%27s_Road_-_View_on_Love_monument_at_Spinola_Bay.jpg).
+
+## Balluta Bay (`balluta`)
+
+A steep nave, stepped buttresses, clustered stone shafts, pinnacles and a twin-spire façade replace the overlapping church outlines. The small benches and rails along the promenade are approximate. See the [bay photographs](https://commons.wikimedia.org/wiki/Category:Balluta_Bay_Beach) for the skyline. [Visual reference](https://en.wikipedia.org/wiki/Balluta_Buildings).
+
+## St George’s Bay (`georges`)
+
+Overlapping rows of sunbeds with raised backrests, towels and alternating parasols face the water. A striped lifeguard chair and two offshore sailboats complete the seasonal scenery. Dry-land tests determine which sunbed groups appear. [Visual reference](https://malta.com/places/st-georges-bay).
+
+## Fort Manoel (`manoel`)
+
+The central paved area is cleared of a surplus building outline. A chapel with a stepped entrance, rectangular portal, flanking niches and triangular pediment faces the parade ground. The [restoration account](https://www.midimalta.com/en/fort-manoel) informs the layout. A tall western portal and window openings face the two-storey arcade across the chapel façade. The openings are reliefs. [Visual reference](https://commons.wikimedia.org/wiki/File:Fort_Manoel_%28Main_Gate_and_Chapel%29.jpg).
+
+## Fort St Elmo (`elmo`)
+
+An arched passage and two angular lines of masonry define the approach. Battered flanks with slotted parapets rise above the gate. The approach still lacks the full depth of the defensive ditch and the interior casemates are simplified. The [Heritage Malta visitor guide](https://heritagemalta.mt/app/uploads/2022/10/Access-Statement-Fort-St-Elmo-and-the-National-War-Museum-nov-2025-FV-Proofread-UPDATED.pdf) provides wider context. [Visual reference](https://commons.wikimedia.org/wiki/File:Land_front_Ditch_%28Fort_St._Elmo%29%2C_Valletta%2C_Malta.01.jpg).
+
+## Fort St Angelo (`birgu`)
+
+The entrance has a stone arch, incised piers, a raised panel, finials and a short handrail. Three ribs span the covered passage. Higher walls define the inner battery. The real [gate](https://artsandculture.google.com/asset/main-gate-of-fort-st-angelo/MgHYXwX10uJnBg?hl=en) has more elaborate carving. [Visual reference](https://commons.wikimedia.org/wiki/File:Fort_St._Angelo_Gate%2C_Birgu%2C_Malta.01.jpg).
+
+## Gardjola Gardens (`gardjola`)
+
+The square stone guardhouse carries a dome, finial, layered cornice and reliefs inspired by the [eye and ear carvings](https://parksinmalta.mt/park/gardjola-gardens/). The reliefs repeat around the lookout and omit fine sculpture. Ironwork follows the two adjoining walls. [Visual reference](https://commons.wikimedia.org/wiki/File:La_Guardiola%2C_Senglea.jpg).
+
+## Fort Rinella (`rinella`)
+
+The battery includes a circular emplacement, a curved parapet and a stepped muzzle-loading gun on an iron carriage. The orientation, rampart outline and heights are estimates. The stepped reinforcing hoops and open muzzle are visible from the courtyard. The gate partly obscures the carriage from outside. The gun is static. [Visual reference](https://timesofmalta.com/article/malta-100ton-monster-gun-rinella-battery.1122336).

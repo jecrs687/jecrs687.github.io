@@ -1,7 +1,12 @@
 // Landmark shells use the same streamed meshes and surveyed collision rings as
 // the rest of Malta. Match by position, since offsets change on a map rebuild.
 "use strict";
+const maltaDetails=[vallettaSights,centralSights,northernSights,harbourSights];
 function maltaRoof(f,base,standard) {
+  for(const site of maltaDetails) {
+    const height=site.roof?.(f,base,standard);
+    if(height!=null) return height;
+  }
   if(f.monument) return groundH(f.monument.x,f.monument.z)+f.monument.h;
   if(f.site==="point") return 27.2;
   if(f.site==="mercury") return 148;
@@ -12,6 +17,7 @@ function maltaRoof(f,base,standard) {
   return standard;
 }
 function maltaLandmarks(f,m,near,base,top) {
+  for(const site of maltaDetails) if(site.draw?.(f,m,near,base,top)) return true;
   if (f.monument) { maltaHeritage.draw(f,m,near,top); return true; }
   if (maltaSites.draw(f,m,near)) return true;
   if (f.site) return false;
@@ -117,7 +123,7 @@ function mostaRotunda(m,near) {
 
   // Recessed walnut doors behind the six freestanding Ionic columns.
   m.box(36,21.5,8.8,buff,1.8,-3,22.2);
-  for (let j=0;j<6;j++) m.box(36.7-j*.26,.2,11.2-j*.85,j%2?stone:chalk,1.8,-.21+j*.2,28.65-j*.425);
+  for (let j=0;j<6;j++) m.box(36.7-j*.26,.2,13.46-j*.48,j%2?stone:chalk,1.8,-.21+j*.2,29.73-j*.24,{trim:3});
   for (const i of [-1,0,1]) {
     const x=1.8+i*8.8, r=i?1.62:2.48, h=i?6.1:8.5;
     inset(x,.98,26.66,r+.65,h,stone);
@@ -134,28 +140,28 @@ function mostaRotunda(m,near) {
   }
   for (let i=0;i<6;i++) {
     const x=1.8+(i-2.5)*4.4;
-    m.box(2.47,.71,2.47,chalk,x,.99,31.25);
-    m.cyl(1.14,.95,.6,12,buff,x,1.7,31.25);
-    m.cyl(.95,.78,13.5,near?20:10,chalk,x,2.3,31.25);
-    m.cyl(.84,1.21,.88,12,stone,x,15.8,31.25);
-    m.box(2.46,.4,2.46,chalk,x,16.68,31.25);
+    m.box(2.47,.71,2.47,chalk,x,.99,32.48);
+    m.cyl(1.14,.95,.6,12,buff,x,1.7,32.48);
+    m.cyl(.95,.78,13.5,near?20:10,chalk,x,2.3,32.48);
+    m.cyl(.84,1.21,.88,12,stone,x,15.8,32.48);
+    m.box(2.46,.4,2.46,chalk,x,16.68,32.48);
     if (near) for (const s of sides) {
-      inset(x+s*.87,16.45,32.32,.41,0,buff);
-      inset(x+s*.87,16.45,32.34,.24,0,chalk);
+      inset(x+s*.87,16.45,33.55,.41,0,buff);
+      inset(x+s*.87,16.45,33.57,.24,0,chalk);
     }
   }
-  m.box(36.3,.59,7.6,shadow,1.8,17.08,28.93);
-  m.box(36.55,1.68,7.74,stone,1.8,17.67,28.93);
-  m.box(37,.55,8.18,chalk,1.8,19.35,28.93);
-  m.roof(8,5.35,24.8,buff,1.8,19.9,28.93,{ry:Math.PI/2,trim:3});
+  m.box(36.3,.59,8.83,shadow,1.8,17.08,29.545);
+  m.box(36.55,1.68,8.97,stone,1.8,17.67,29.545);
+  m.box(37,.55,9.41,chalk,1.8,19.35,29.545);
+  m.roof(9.23,5.35,24.8,buff,1.8,19.9,29.545,{ry:Math.PI/2,trim:3});
   for (const s of sides) {
-    m.beam([1.8,25.25,33.1],[1.8+s*12.6,19.85,33.1],.34,chalk);
-    m.beam([1.8,24.44,33.05],[1.8+s*10.2,20.05,33.05],.14,stone);
+    m.beam([1.8,25.25,34.33],[1.8+s*12.6,19.85,34.33],.34,chalk);
+    m.beam([1.8,24.44,34.28],[1.8+s*10.2,20.05,34.28],.14,stone);
   }
-  inset(1.8,21.99,33.13,1.48,0,stone);
-  inset(1.8,21.99,33.16,1.16,0,shadow);
-  inset(1.8,21.99,33.2,.86,0,chalk);
-  if(near) for(let i=-21;i<=21;i++) m.box(.28,.39,.47,chalk,1.8+i*.79,18.95,32.85);
+  inset(1.8,21.99,34.36,1.48,0,stone);
+  inset(1.8,21.99,34.39,1.16,0,shadow);
+  inset(1.8,21.99,34.43,.86,0,chalk);
+  if(near) for(let i=-21;i<=21;i++) m.box(.28,.39,.47,chalk,1.8+i*.79,18.95,34.08);
 
   // Open belfries with suspended bronze bells and clock faces.
   for (const s of sides) {
@@ -189,24 +195,27 @@ function mostaRotunda(m,near) {
 // Portomaso Business Tower. Use the mapped 97.5 m roof line and the
 // developer's count of 23 floors, including the double-height entrance.
 function portomasoTower(m,near,height) {
-  const slate="#29435c", silver="#c8c8bd", blue="#38668a", sand="#ab623c";
+  const slate="#335269", silver="#c8c8bd", blue="#588cac", sand="#ca8b57";
   m.box(28.6,height+1,14.96,slate,0,96.5-height,0);
   for (let i=0;i<4;i++) {
     const ry=i*Math.PI/2, c=Math.cos(ry), s=Math.sin(ry);
     const w=i%2?14.96:28.6, d=i%2?14.3:7.48;
-    const panel=(u,y,r,width,h,col,glow=0)=>m.pane(width,h,col,c*u+s*r,y,c*r-s*u,{ry,glow,trim:1});
+    const panel=(u,y,r,width,h,col,glow=0)=>m.pane(width,h,col,c*u+s*r,y,c*r-s*u,{ry,glow,trim:3});
     for (let j=0;j<22;j++) {
       const y=7+j*4;
-      panel(0,y,d+.05,w,3.36,j%3?blue:"#4b7b99");
+      panel(0,y,d+.05,w,3.36,j>14?"#769db3":j%3?blue:"#4b7b99");
       panel(0,y+3.36,d+.06,w,.18,silver);
       if(near) for(let k=1;k<Math.floor(w/1.55);k++) {
-        if (hash2(k+8*i,j)>.85) panel(k*1.55-w/2,y+.2,d+.08,1.34,2.76,"#efce93",NIGHT);
+        const f=hash2(k+8*i,j);
+        if(f>.85) panel(k*1.55-w/2,y+.2,d+.08,1.34,2.76,"#efce93",NIGHT);
+        else if(f<.55) panel(k*1.55-w/2,y+.2,d+.08,1.34,2.76,f<.22?"#6991a8":"#496b82",2);
       }
     }
     if (near) for(let k=1;k<=Math.floor(w/1.55);k++) panel(k*1.55-w/2-.775,7,d+.11,.085,88,slate);
     for(const a of [-1,1]) {
       const x=a*(w/2-.78);
       m.box(1.6,height,.6,sand,c*x+s*d,97.5-height,c*d-s*x,{ry});
+      if(near) for(let j=0;j<23;j++) panel(x,6.65+4*j,d+.32,1.58,.083,"#743d2c");
       panel(a*w*.33,7,d+.14,.23,88,silver);
     }
     panel(0,.05,d+.1,w-1,6.75,"#48728b");
@@ -218,7 +227,17 @@ function portomasoTower(m,near,height) {
   m.box(29,.79,15.4,silver,0,6.25,0);
   m.box(29,.66,15.4,silver,0,95,0);
   m.box(25,1.84,13.9,blue,0,95.66,0);
-  m.box(10,1.73,6.5,"#a8acaa",0,97.5,0);
+  // Recessed plant floors and the antenna frame above the roof.
+  m.box(21,2.48,11.2,slate,0,97.5,0);
+  m.box(21.52,.47,11.7,silver,0,99.98,0);
+  m.box(12.2,1.43,7.7,"#a8acaa",0,100.45,0);
+  m.cyl(.35,.11,13.8,8,silver,0,101.88);
+  for(const side of [-1,1]) {
+    m.beam([side*4,101.88,0],[0,108,0],.124,silver);
+    m.beam([0,101.88,side*3],[0,108,0],.124,silver);
+    for(const x of [-8,-4,0,4,8]) m.box(.27,2.44,.28,silver,x,97.5,side*5.62);
+  }
+  m.cyl(.191,.191,.42,8,"#ee402c",0,115.66,0,{glow:NIGHT});
 }
 
 // Local +Z points southwest across Misraħ San Ġwann. The right tower has
@@ -255,7 +274,7 @@ function stJohnsFacade(m,near) {
     m.box(42.5,.27,1.32,pale,0,y,-.27,{trim:3});
     m.box(42.5,.096,1.2,shadow,0,y-.089,-.28);
   }
-  m.box(14.05,3.11,1,gold,0,21.7,.02,{tx:.01});
+  m.roof(1.12,3.04,14.48,gold,0,21.81,.02,{ry:Math.PI/2,trim:1});
   for(const s of sides) {
     m.beam([s*7.29,21.7,.52],[0,24.92,.52],.22,pale);
     const x=s*17.1;
@@ -292,8 +311,8 @@ function stJohnsFacade(m,near) {
   // Carved portal, fanlight, two columns and stone balcony.
   arch(0,0,.55,3.78,5.25,pale);
   arch(0,0,.57,2.94,5.25,dark);
-  arch(0,12.37,.55,5.31,1.18,pale);
-  arch(0,12.37,.59,4.89,1.17,buff);
+  arch(0,12.37,.55,3.38,1.99,pale);
+  arch(0,12.37,.59,2.89,1.99,shadow);
   m.pane(2.34,3.54,"#38423e",0,11.47,.63);
   for(const s of sides) {
     m.cyl(.72,.54,8.67,14,pale,s*4.06,.57,1.44);
@@ -302,13 +321,92 @@ function stJohnsFacade(m,near) {
   }
   for(let j=0;j<4;j++) m.box(11.24+j*.27,.21,2.45+j*.2,j%2?pale:buff,0,9.87+j*.21,1.16);
   if(!near) return;
+  for(const y of [13.13,13.94,18.71,21.53]) {
+    const w=y<19?25.9:13.9;
+    m.box(w,.116,1.11,shadow,0,y,.1);
+    m.box(w+.18,.129,1.36,pale,0,y+.106,.12);
+  }
+  for(const s of sides) {
+    m.box(.49,3.08,.6,gold,s*1.49,11.39,.831,{trim:1});
+    m.box(.78,.28,.86,pale,s*1.49,14.08,.891);
+    for(const u of [13.47,20.71]) for(const y of [13.84,21.97,29.87])
+      m.box(1.08,.26,.82,pale,s*u,y,.665);
+  }
+  // The recessed lunette over the balcony has radiating ribs and a
+  // scalloped stone surround. Leave the pilasters reading as one plane.
+  arch(0,14.44,.689,2.32,.001,"#63523d");
+  m.box(5.26,.25,.89,pale,0,14.26,.381);
+  m.pane(4.84,1.87,buff,0,12.39,.682,{trim:1});
+  m.pane(2.17,2.64,"#354540",0,11.59,.704);
+  for(let j=0;j<15;j++) {
+    const angle=j*Math.PI/14;
+    const ray=(r,z)=>[Math.cos(angle)*r,14.48+Math.sin(angle)*r,z];
+    m.beam(ray(.43,.718),ray(2.29,.718),.039,pale);
+    if(j<14) for(const r of [1.38,2.34,2.61]) {
+      const t=(j+1)*Math.PI/14;
+      m.beam(ray(r,.735),[r*Math.cos(t),14.48+r*Math.sin(t),.735],r>2?.117:.036,r>2?gold:buff);
+    }
+  }
+  m.box(.61,.57,.47,pale,0,16.76,.77,{trim:1});
+  m.cyl(.068,.039,10.3,8,"#746751",0,24.46,-.32);
+  m.blob(.134,.163,.138,"#a57c3c",0,34.76,-.32);
+  // Small bronze bust under the central flagstaff.
+  m.box(2.62,.22,.71,pale,0,21.88,.67);
+  m.cyl(.94,.43,.79,10,"#51635a",0,22.08,.76);
+  m.blob(.37,.49,.36,"#43564d",0,23.16,.76,{rough:.04});
+  m.box(5.6,5.31,.15,"#382724",0,-.06,.677,{trim:2});
+  for(const s of sides) {
+    m.beam([s*6.27,21.77,.72],[0,24.43,.72],.093,buff);
+    for(let j=0;j<3;j++) for(let i=0;i<2;i++)
+      m.box(1.13,1.43,.087,"#4e372f",s*(.708+1.38*i),.24+1.65*j,.779,{trim:2});
+    m.blob(.115,.154,.092,"#bb945e",s*.42,1.74,.912);
+    for(let j=0;j<4;j++) {
+      const u=s*(5.92+j*2.42);
+      m.cyl(.197,.146,.91,9,buff,u,0,5.13);
+      m.cyl(.183,.187,.11,9,pale,u,.81,5.13);
+      if(j<3) m.wire([u,.72,5.13],[u+s*2.42,.72,5.13],.27,dark,.032,8);
+    }
+  }
+  for(const s of sides) {
+    const x=s*17.1;
+    for(let j=0;j<6;j++) {
+      const t=j*Math.PI/6,u=(j+1)*Math.PI/6;
+      m.beam([x+1.96*Math.cos(t),26.53+1.96*Math.sin(t),.94],
+        [x+1.96*Math.cos(u),26.53+1.96*Math.sin(u),.94],.16,pale);
+    }
+    m.box(1.03,.49,.43,pale,x,28.43,.795);
+    m.box(.76,.98,.29,"#50382a",s*6.55,10.77,.644);
+    for(const v of sides) {
+      const u=4.06*s+.565*v;
+      m.cyl(.111,.085,7.37,8,gold,u,1.39,1.73);
+      m.blob(.28,.31,.23,gold,u,9.294,2.04);
+      m.box(.61,.16,.59,pale,u,9.38,2.02);
+    }
+    for(const y of [12.88,20.65,29.75]) for(let j=-7;j<=7;j++)
+      m.box(.263,.264,.29,gold,x+j*.55,y,.8);
+    // The paired iron lanterns frame the forecourt.
+    const u=s*11.18;
+    m.cyl(.37,.18,.97,10,dark,u,0,4.73);
+    m.cyl(.13,.088,3.65,10,dark,u,.93,4.73);
+    for(const d of [-1,0,1]) {
+      const v=u+d*.59,y=d?4.31:4.96;
+      m.beam([u,3.68,4.73],[v,y,4.73],.063,dark);
+      m.cyl(.18,.265,.46,6,"#d8ccaf",v,y,4.73,{glow:NIGHT});
+      m.cyl(.344,.045,.28,6,dark,v,y+.46,4.73);
+      m.cyl(.07,.192,.134,6,dark,v,y-.11,4.73);
+    }
+  }
   for(let i=-15;i<=15;i++) m.cyl(.111,.071,.97,6,pale,i*.38,10.68,2.47);
   m.box(12.06,.21,.41,pale,0,11.63,2.47);
-  for(let i=-3;i<=3;i++) m.box(.037,3.53,.04,shadow,i*.31,11.47,.68);
-  for(let i=0;i<5;i++) m.box(2.28,.041,.04,shadow,0,11.83+i*.69,.68);
+  for(let i=-3;i<=3;i++) m.box(.037,3.53,.04,shadow,i*.31,11.47,.73);
+  for(let i=0;i<5;i++) m.box(2.28,.041,.04,shadow,0,11.83+i*.69,.73);
   for(const s of sides) for(let j=0;j<3;j++) {
     m.pane(2.26,1.27,"#593c2d",s*1.38,1.18+j*1.44,.607,{trim:2});
     m.pane(1.96,1.04,"#402a24",s*1.38,1.3+j*1.44,.628,{trim:2});
   }
-  for(let j=0;j<5;j++) m.box(16.6-j*.5,.165,4.16-j*.48,pale,0,j*.158,(4.16-j*.48)/2,{trim:3});
+  for(let j=0;j<5;j++) {
+    const depth=5.17-j*.61;
+    m.box(16.6-j*.68,.165,depth,gold,0,j*.158,depth/2,{trim:1});
+    m.box(16.71-j*.68,.063,depth+.09,pale,0,j*.158+.113,depth/2);
+  }
 }
