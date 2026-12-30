@@ -1393,40 +1393,6 @@ const harbourSights=(()=>{
     },null,{ry,y:15.2});
   }
 
-  function mercury() {
-    // Historic entrance to Mercury House, on the shorter, north-facing
-    // return of the surveyed L-shaped building.
-    put(40604,19614.82,Math.PI+.214,(m,near)=>{
-      m.box(19.76,10.13,1.52,stone,0,-1,.145,{trim:1});
-      for(const h of [.28,4.6,8.97]) m.box(20.11,.37,2.03,pale,0,h,.28);
-      for(let j=-3;j<=3;j++) {
-        const x=j*2.73;
-        m.box(.59,8.93,.58,pale,x+1.33,0,.87);
-        m.pane(1.35,2.04,blue,x,5.85,.942,{trim:5});
-        m.box(1.64,.21,.37,pale,x,7.94,1.05);
-        m.box(1.87,2.64,.084,dark,x,.16,.931);
-        if(!near) continue;
-        arch(m,x,2.79,1.053,.94,.115);
-        m.blob(.928,.924,.074,dark,x,2.792,.933,{rough:0});
-        m.box(.074,2.1,.11,pale,x,5.85,.998);
-        m.box(1.51,.19,.44,pale,x,5.64,1.07);
-        m.box(1.36,.06,.09,iron,x,6.97,1.018);
-        m.pane(1.69,2.54,"#40586a",x,.21,.989,{trim:5,glow:j%3?0:NIGHT});
-        m.box(.057,2.59,.103,iron,x,.21,1.037);
-        m.box(1.86,.083,.11,iron,x,2.66,1.058);
-        for(const s of sides) {
-          m.box(.166,2.63,.217,pale,x+s*.977,.149,1.019);
-          m.box(.36,.17,.44,pale,x+s*.977,2.66,1.051);
-          m.box(.13,2.26,.17,pale,x+s*.718,5.7,1.017);
-        }
-        for(let k=1;k<6;k++) m.beam([x,2.73,1.067],
-          [x+.86*Math.cos(k*Math.PI/6),2.73+.87*Math.sin(k*Math.PI/6),1.067],.027,iron);
-      }
-      m.box(5.8,.21,1.11,pale,0,9.34,.631);
-      m.roof(.92,1.19,5.58,stone,0,9.47,.62,{ry:Math.PI/2,trim:1});
-      for(const s of sides) m.beam([s*2.79,9.47,1.14],[0,10.66,1.14],.18,pale);
-    },26);
-  }
   function portomaso() {
     const ry=-Math.atan2(20.2,20.3);
     // Paired palms in planted strips lead up to the entrance.
@@ -2561,7 +2527,7 @@ const harbourSights=(()=>{
     });
   }
   function build() {
-    forts();point();mercury();portomaso();pace();spinola();oldSpinola();beach();waterfront();
+    forts();point();portomaso();pace();spinola();oldSpinola();beach();waterfront();
   }
   return {build,prepare,draw,level,roof};
 })();

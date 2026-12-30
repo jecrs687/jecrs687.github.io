@@ -364,21 +364,39 @@ const islandSurfaces = (() => {
             diffuseColor.rgb*=mix(vec3(1.),pigment*clamp(rough*rough*vec3(1.62,2.38,3.87),.32,1.49),reliefAmount);
           }
         } else if(tag==28. && reliefAmount>.0) {
-          // Fan-laid granite. Bow the bed joints between adjacent fans,
-          // then stagger the radial joints from one course to the next.
-          vec2 uv=vSurface.xz-vec2(40631.,19579.);
-          vec2 q=mat2(.7071,.7071,-.7071,.7071)*uv;
-          float a=fract(q.x/1.57)-.5;
-          float y=(q.y+1.044-sqrt(1.09-2.464*a*a))/.173;
-          vec2 block=vec2(q.x/.157+.5*mod(floor(y),2.),y);
+          // Dark red setts in the piazza. Double courses follow the centres
+          // of the three roads. Fans lie on either side of Wilga and plain
+          // courses face Triq Elija Zammit.
+          #define TURN(a,b) (a.x*b.y-a.y*b.x)
+          vec2 uv=vSurface.xz-vec2(40629.4,19578.);
+          vec2 e1=vec2(.995,.1),e2=vec2(-.81,-.587),e3=vec2(.15,.989);
+          float r1=dot(uv,e1)>0.?abs(TURN(e1,uv)):9.,r2=dot(uv,e2)>0.?abs(TURN(e2,uv)):9.,r3=dot(uv,e3)>0.?abs(TURN(e3,uv)):9.;
+          float near=min(r1,min(r2,r3));
+          vec2 block;
+          if(near<.25) {
+            vec2 along=near==r1?e1:near==r2?e2:e3;
+            float v=TURN(along,uv)/.125;
+            block=vec2(dot(uv,along)/.22+.5*mod(floor(v),2.),v);
+          } else if(TURN(e3,uv)>0. && TURN(uv,e2)>0.) {
+            float v=uv.x/.118;
+            block=vec2(uv.y/.215+.5*mod(floor(v),2.),v);
+          } else {
+            vec2 q=vec2(TURN(e1,uv),dot(uv,e1));
+            float a=(fract(q.x/2.5)-.5)*2.5;
+            float v=(q.y+sqrt(2.9-a*a))/.113;
+            block=vec2(asin(a/1.71)*8.1+.5*mod(floor(v),2.),v);
+          }
           vec2 joint=abs(fract(block)-.5);
-          float wear=salt(floor(block));
-          float grout=smoothstep(.431,.49,max(joint.x,joint.y));
-          float fade=1.-smoothstep(5.,20.,vViewPosition.z);
+          float wear=salt(floor(block)),kind=salt(floor(block)+71.);
+          float blur=.018*vViewPosition.z;
+          float grout=smoothstep(.40-.5*blur,.47+blur,max(joint.x,joint.y));
+          float fade=1.-smoothstep(9.,30.,vViewPosition.z);
           vec4 grit=trimAt(uv*1.17,2.,vViewPosition.z);
-          diffuseColor.rgb*=(.77+.32*grit.r)*mix(1.,.78+.42*wear-.36*grout,fade);
-          normal=normalize(normal+mat3(viewMatrix)*vec3(grit.g-.5,0.,grit.b-.5)*.24*fade);
-          finish=.17*reliefAmount;
+          vec3 sett=mix(vec3(.74,.61,.58),kind<.42?vec3(.86,.55,.49):kind<.74?vec3(.56,.54,.57):vec3(1.05,.80,.70),fade)*(.68+.55*wear*fade+.2*(1.-fade));
+          sett=mix(sett,vec3(2.5,2.35,2.1),mix(.1,grout*.6,fade));
+          diffuseColor.rgb*=sett*(.8+.34*grit.r);
+          normal=normalize(normal+mat3(viewMatrix)*vec3(grit.g-.5+(wear-.5)*.35,0.,grit.b-.5+(kind-.5)*.35)*.24*fade);
+          finish=.2*reliefAmount;
         } else if(tag==29. && uStoneReady>.5) {
           // Weathered limestone cliff: soft and hard beds, hollows and rain
           // streaks. The relief is strong enough to hide the facets below.

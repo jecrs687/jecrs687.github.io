@@ -603,7 +603,7 @@ const malta = (() => {
     maltaRoads.draw(wide,x,z,g,roadSolid,list);
     swieqi.draw(wide,x,z,list,roadSolid);
     const shops=maltaDistricts.draw(wide,x,z,list,streetIndex,roadSolid);
-    const entry=streetAccess(x,z,shops), access=(u,v,r)=>entry(u,v,r) || maltaStairs.near(u,v,Math.min(r,1)+.4);
+    const entry=streetAccess(x,z,shops), access=(u,v,r)=>piazza.open(u,v) || entry(u,v,r) || maltaStairs.near(u,v,Math.min(r,1)+.4);
     for(const item of streetItems)
       if(!access(item.x,item.z,1.1)) add(objects,item.x,item.z,item);
     maltaStreetFurniture(wide,furniture,streetIndex,x,z,roadSolid,access);
@@ -713,6 +713,7 @@ const malta = (() => {
     maltaStreets.build(row);
     for(const site of maltaDetails) site.build?.(row);
     schreiberStreet(...pub,angle);
+    piazza.lettering(); // last, into the space left on the sign sheet
     ATLAS.tex.needsUpdate=true;
     ready=true;
   }
