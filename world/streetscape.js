@@ -494,7 +494,11 @@ function maltaStreetEdges(m, list, index, cx, cz, pavement, access) {
           const t=clamp(((gx-e.a)*e.dx+(gz-e.b)*e.dz)/(e.len*e.len),0,1);
           return Math.hypot(e.a+e.dx*t-gx,e.b+e.dz*t-gz)<e.road.val*.5+1.3;
         });
-        const boundary=open && !passage && !apron && Math.hypot(gx-42739,gz-22290)>7 && (rural || garden || wide || green || deep || run>.62) &&
+        // In town the houses meet the pavement: only real gardens get a wall.
+        // Inside Valletta's walls there are none: only parapets above the sea.
+        const city=(gx-42788)**2+(gz-22322)**2<785**2;
+        const plot=city ? malta.distance(gx,gz)<22 && !vallettaWalls.near(gx,gz,7) : district==="town" ? garden || green || deep : rural || garden || wide || green || deep || run>.62;
+        const boundary=open && !passage && !apron && Math.hypot(gx-42739,gz-22290)>7 && plot && !stJuliansSights.open(gx,gz) &&
           (connects(mid-step) || connects(mid+step)) &&
           !junction(a,verge) && !junction(b,verge);
         if(boundary && verges<vergeCap) {
@@ -502,8 +506,9 @@ function maltaStreetEdges(m, list, index, cx, cz, pavement, access) {
           const fall=Y(mid,depth)-Y(mid,k);
           const high=(enclosed || wide && (fall>.12 || pairedSide || run>.61)) &&
             connects(mid-step) && connects(mid+step);
-          const h=high?2.18+.7*run:rural?.52+.16*run+.065*noise(gx*.34,gz*.34):deep?1.18+.25*run:.79+.34*run;
-          const face=rural?"#978163":high?"#b7a488":run>.61?"#d8c8ac":"#c0ac89";
+          const villa=!high && !rural && !wide && !city && district==="town";
+          const h=high?2.18+.7*run:villa?.62+.5*(run>.66):rural?.52+.16*run+.065*noise(gx*.34,gz*.34):deep?1.18+.25*run:.79+.34*run;
+          const face=rural?"#978163":villa?["#dcc08c","#ead9b4","#efe6cf","#d3b27a"][Math.floor(run*39)%4]:high?"#b7a488":run>.61?"#d8c8ac":"#c0ac89";
           // Recessed foot, splayed face, projecting coping and intermittent piers.
           strip(a,b,verge-.24,verge-.21,-.19,h,face,rural?7:8);
           strip(a,b,verge-.21,verge+.21,h,h,rural?"#b7a486":"#ddceb4",24);
@@ -555,12 +560,25 @@ function maltaStreetEdges(m, list, index, cx, cz, pavement, access) {
             strip(a,b,verge-.26,verge-.25,h-.04,h+.085,cap,24);
             strip(a,b,verge-.25,verge+.25,h+.085,h+.085,cap,24);
             strip(a,b,verge+.25,verge+.26,h+.085,h-.04,cap,24);
-            if(j%4===2){
+            // Dwarf walls of the housing estates: stone balusters, an iron
+            // railing or just a painted coping, between capped piers.
+            if(villa && run<=.66) {
+              const y=Y(mid,verge)+h+.08, rail=run>.36, ink=run>.5?"#e9e4d6":"#2b2e2f";
+              if(!rail) { m.box(step+.03,.12,.27,"#eadcb8",gx,y+.62,gz,{ry,trim:3}); if(close) for(let i=0;i<4;i++) { const u=a+step*(i+.5)/4; m.cyl(.05,.09,.31,5,"#eadcb8",X(u,verge),y,Z(u,verge),{cap:false}); m.cyl(.09,.05,.33,5,"#eadcb8",X(u,verge),y+.3,Z(u,verge),{cap:false}); } else m.box(step*.62,.62,.1,"#dccba4",gx,y,gz,{ry}); }
+              else { for(const t of [.1,.78]) m.box(step+.03,.045,.045,ink,gx,y+t,gz,{ry}); if(close) for(let i=0;i<8;i++) { const u=a+step*(i+.5)/8; m.box(.022,i%2?.95:.86,.022,ink,X(u,verge),y,Z(u,verge),{ry}); } else m.box(step,.7,.02,"#a39b88",gx,y+.08,gz,{ry}); }
+            }
+            if(villa && j%4===2) {
+              const y=Y(mid,verge); m.box(.5,h+1.05,.5,face,gx,y-.13,gz,{ry,trim:3}); m.box(.64,.13,.64,"#eadcb8",gx,y+h+.9,gz,{ry,trim:3}); m.box(.46,.2,.46,"#eadcb8",gx,y+h+1.03,gz,{ry,trim:3,tx:.3,tz:.3});
+              if(close && run>.2 && run<.42) { m.cyl(.05,.05,.22,6,"#26292a",gx,y+h+1.18,gz); m.blob(.13,.15,.13,"#f4ead0",gx,y+h+1.48,gz,{rough:0,glow:NIGHT}); }
+            } else if(j%4===2){
               const y=Y(mid,verge);
               m.box(.46,h+.47,.57,face,gx,y-.13,gz,{ry,trim:1});
               m.box(.57,.14,.68,run>.8?"#758479":"#d4bc98",gx,y+h+.32,gz,{ry,tx:.8,tz:.8});
             }
-            if(close && !high && !wide && hash2(seed+Math.floor(j/2),side)<.51)
+            if(villa && close && hash2(seed+Math.floor(j/5),side)<.72) {
+              const d=verge+side*.8, tone=["#4d6b34","#5c7b3c","#456030","#66803f"][(j+seed)&3];
+              for(let i=0;i<2;i++) { const u=a+step*(i+.5)/2, up=h+.25+.45*hash2(j*2+i,seed); m.blob(.62,up*.62,.5,tone,X(u,d),Y(u,d)+up*.55,Z(u,d)); }
+            } else if(close && !villa && !city && !high && !wide && hash2(seed+Math.floor(j/2),side)<.51)
               vine(a,b,verge+side*.35,side,h,j);
           }
           if((coastal || high && !enclosed) && close){
@@ -578,7 +596,7 @@ function maltaStreetEdges(m, list, index, cx, cz, pavement, access) {
         }
         if(!farm && plants<plantCap && open && j%6===2 && half>=2 && random>.12 && (p-cx)**2+(q-cz)**2<85**2) {
           const d=k+side*3.27, u=X(mid,d),v=Z(mid,d);
-          if((green || (deep && boundary)) && clear(u,v,.95) && clear(X(mid-1.4,d),Z(mid-1.4,d),.61) && clear(X(mid+1.4,d),Z(mid+1.4,d),.61) &&
+          if((city ? garden && !vallettaWalls.near(u,v,6) : green || (deep && boundary)) && clear(u,v,.95) && clear(X(mid-1.4,d),Z(mid-1.4,d),.61) && clear(X(mid+1.4,d),Z(mid+1.4,d),.61) &&
              malta.distance(u,v)>12 && !junction(mid,d) &&
              !maltaGuide.some(g=>(u-g.x)**2+(v-g.z)**2<37**2)) {
             const h=groundH(u,v), before=m.n;
@@ -713,7 +731,7 @@ function maltaStreetFurniture(m,features,index,cx,cz,solid,access) {
         const count=Math.ceil(len/(type===116?6.8:2.8)), w=len/count;
         for(let j=0;j<count;j++) {
           const u=x+(j+.5)*w*c,v=z+(j+.5)*w*s;
-          if((u-cx)**2+(v-cz)**2>113**2 || inside(u,v) || protectedSite(u,v) || access(u,v,w/2+.2) || malta.distance(u,v)<2) continue;
+          if((u-cx)**2+(v-cz)**2>113**2 || inside(u,v) || protectedSite(u,v) || access(u,v,w/2+.2) || [-.5,-.2,.2,.5].some(t=>maltaStairs.near(u+c*w*t,v+s*w*t,.8)) || malta.distance(u,v)<2) continue;
           const edge=nearest(u,v);
           if(edge && edge.gap<edge.half+.36) continue;
           const y=groundH(u,v);

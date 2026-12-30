@@ -59,10 +59,18 @@ const malta = (() => {
     h=northernSights.level(x,z,h);
     h=centralSights.level(x,z,h);
     h=harbourSights.level(x,z,h);
+    h=stJuliansSights.level(x,z,h);
+    h=vallettaWalls.level(x,z,h);
     return Math.max(1.5,maltaSites.level(x,z,paceville.level(x,z,maltaStreets.level(x,z,h)))) * smooth(0,Math.min(30,2.2 + Math.max(0,h-7)),d);
   }
   // Only the local kilometre tiles are expanded into JS arrays. Their compact
   // binary source stays in memory for return journeys.
+  // Republic Street, Merchants Street and the blocks between them are closed
+  // to cars, St John's Square included. The map only says so for a few.
+  function vallettaCore(x,z) {
+    const u=(x-42405)*.798-(z-22618.5)*.603, v=(x-42405)*.603+(z-22618.5)*.798;
+    return u>60 && u<560 && v>-8 && v<88;
+  }
   const roadKey=pts=>pts[0]+";"+pts[1];
   function decode(tile) {
     // Tags belong to the tile of a road's first point. Its middle can be
@@ -100,14 +108,14 @@ const malta = (() => {
         f.farm=!!(flags&8192) && f.val<6 && !(flags&8) &&
           (!hamlet || f.pts.length>2 || Math.hypot(x1-x0,z1-z0)>32);
         f.gravel=!!(flags&1) || (f.val<=5 && !(flags&10) && maltaSettlement(f.x0,f.z0)==="coastal");
-        f.walk=!!(flags&2) && !(flags&8);
+        f.walk=!!(flags&2) && !(flags&8) || vallettaCore((x0+x1)/2,(z0+z1)/2);
         f.setts=!!(flags&2) && !f.walk;
         f.shoulder=f.gravel || f.farm || !!(flags&4);
         if(pts.length>1 && x0<44000 && x1>37500 && z0<23700 && z1>17200) maltaDistricts.prepare(f);
       }
       if(type<100 && !maltaDistricts.footprint(f,list)) continue;
       if(maltaRoads.prepare(f)===false) continue;
-      swieqi.prepare(f);
+      swieqi.prepare(f); stJuliansSights.ground(f);
       if (paceville.include(f) && maltaSites.prepare(f) && !maltaStreets.overSteps(f)
           && (type>=100 || maltaDetails.every(site=>site.prepare?.(f)!==false))) list.push(f);
     }
@@ -190,7 +198,8 @@ const malta = (() => {
         const [a,b]=f.pts[j-1], [c,d]=f.pts[j];
         const dx=c-a,dz=d-b,len=Math.hypot(dx,dz);
         if(len<.25) continue;
-        const reach=f.val*.5+6.25;
+        // Houses in the garden suburbs stand well back from the road.
+        const reach=f.val*.5+(a>38640 && a<40400 && b>19130 && b<20620 ? 15 : 6.25);
         indexArea(streetIndex,Math.min(a,c)-reach,Math.min(b,d)-reach,
           Math.max(a,c)+reach,Math.max(b,d)+reach,{a,b,dx,dz,reach,len,road:f});
       }
@@ -207,7 +216,7 @@ const malta = (() => {
     if(maltaGuide.some(p=>Math.abs(p.x-x)<9 && Math.abs(p.z-z)<9)) return;
     if(maltaSettlement(x,z)==="coastal") return;
     // Keep the fort gates, ceremonial squares and approaches walkable.
-    if(Math.hypot(x-43227,z-22213)<42 || Math.hypot(x-43230,z-23103)<38 ||
+    if(Math.hypot(x-43226,z-22070)<42 || Math.hypot(x-43230,z-23103)<38 ||
        Math.hypot(x-42036,z-21867)<76 || Math.hypot(x-42316,z-22686)<36 ||
        Math.hypot(x-42394,z-22626)<43 || Math.hypot(x-42945,z-22214)<17) return;
     // Leave intersecting carriageways, including the approaches, clear.
@@ -233,6 +242,7 @@ const malta = (() => {
     // Test both axles and the centre against kerbs, walls and prior cars.
     for(const t of [-w,0,w]) {
       const u=x+c*t,v=z-s*t;
+      if(maltaStairs.near(u,v,half+1)) return;
       if(solids.get(keyOf(u,v))?.some(o=>touches(o,u,v,clearance))) return;
       if(cellAt(u,v)?.solids.some(o=>o.cam && touches(o,u,v,clearance))) return;
       if(roofs.get(keyOf(u,v))?.some(o=>inside(o.f,u,v))) return;
@@ -291,7 +301,11 @@ const malta = (() => {
       }
     }
   }
+  // Walls also face squares, where the nearest road can be far away.
+  let squares=[];
+  const onSquare=(x,z)=>Math.hypot(x-42666,z-22492)<37 || squares.some(f=>inside(f,x,z));
   function streetFace(x,z,nx,nz) {
+    if(onSquare(x+3*nx,z+3*nz)) return true;
     const lines=streetIndex.get(keyOf(x,z));
     if(!lines) return false;
     for(const {a,b,dx,dz,reach,len,road:f} of lines) {
@@ -395,6 +409,7 @@ const malta = (() => {
     }
   }
   function skyline(b,x,z) {
+    vallettaChurches.skyline(b,x,z);
     for(const f of nearby(x,z,570)) {
       if (f.type>=100) continue;
       if(f.type===10) continue;
@@ -479,6 +494,7 @@ const malta = (() => {
     const pixel=400/(LOW?512:1024);
     cx=x=Math.round(x/pixel)*pixel; cz=z=Math.round(z/pixel)*pixel;
     landscape.loadMalta();
+    U.uLeaves.value ||= maltaCanopy.picture();
     tritonWater.update(x,z);
     startRoofGrid(x,z);
     coastMap(x,z);
@@ -486,6 +502,7 @@ const malta = (() => {
     const list=nearby(x,z,215), g=pavement, scale=roadCanvas.width/400;
     const features=nearby(x,z,215,streetTiles);
     indexStreets(list);
+    squares=list.filter(f=>f.type===104);
     const wide=new Builder(),streetItems=[];
     maltaCanopy.begin(x,z);
     g.setTransform(scale,0,0,scale,(200-x)*scale,(200-z)*scale);
@@ -502,7 +519,7 @@ const malta = (() => {
     for (let layer=0;layer<finish.length;layer++) {
       g.fillStyle=finish[layer];
       for (const f of list) if (f.type===102+layer) {
-        if(layer===2) g.fillStyle=maltaSettlement(f.x0,f.z0)==="village"?"#ff3080":finish[layer];
+        if(layer===2) g.fillStyle=maltaSettlement(f.x0,f.z0)==="village"?"#ff5080":finish[layer];
         g.beginPath();
         for (const [a,b] of f.pts) g.lineTo(a,b);
         g.fill();
@@ -524,8 +541,9 @@ const malta = (() => {
       if (f.type>101) continue;
       if (f.type===100) {
         if(!f.shoulder) {
-          const brick=(f.flags&16384) || (f.val>=4.8 && f.val<=7.3 && hash2(f.id,70)<.29);
-          line(f,brick?"#ff3080":"#ff0080",f.val+(f.walk?.24:f.val<4?1.24:2.72));
+          const slabs=(f.x0-42788)**2+(f.z0-22322)**2<785**2;   // Valletta: stone slabs up to the walls
+          const brick=!slabs && ((f.flags&16384) || (maltaSettlement(f.x0,f.z0)!=="town" && f.val>=4.8 && f.val<=7.3 && hash2(f.id,70)<.29));
+          line(f,brick?"#ff5080":"#ff0080",f.val+(slabs?5.4:f.walk?.24:f.val<4?1.24:2.72));
         }
         if(f.shoulder || f.walk || f.portomaso || f.esplanade) continue;
         for (let i=1;i<f.pts.length && f.val>=4;i++) {
@@ -553,15 +571,15 @@ const malta = (() => {
     }
     // Footways must not erase the centre of a crossing road.
     maltaDistricts.paving(g,x,z);
-    for(const f of list) if(f.type===100 && f.walk) line(f,maltaSettlement(f.x0,f.z0)==="village"?"#ff3080":"#ff0080",f.val);
+    for(const f of list) if(f.type===100 && f.walk) line(f,maltaSettlement(f.x0,f.z0)==="village"?"#ff5080":"#ff0080",f.val);
     // Carry the brickwork to the outer kerb even when a footprint's
     // foundation buffer overlaps the pavement.
-    for(const f of list) if(f.type===100 && !f.walk && !f.shoulder && f.flags&16384)
-      line(f,"#ff3080",f.val+2.36);
+    for(const f of list) if(f.type===100 && !f.walk && !f.shoulder && f.flags&16384 && !((f.x0-42788)**2+(f.z0-22322)**2<785**2))
+      line(f,"#ff5080",f.val+2.36);
     for(const f of list) if(f.type===100 && f.shoulder && !f.gravel && !f.walk)
       line(f,"#0000ff",f.val+1.1);
     for (const f of list) if (f.type===100 && !f.walk && f.val>2) {
-      line(f,f.gravel?"#ff0000":f.setts?"#ff5080":"#ff00ff",f.val);
+      line(f,f.gravel?"#ff0000":f.setts?"#ff3080":"#ff00ff",f.val);
     }
     // Paved approaches in historic squares where land-use polygons stop
     // short of the walls. Retain dirt and grass in the gardens to each side.
@@ -575,6 +593,7 @@ const malta = (() => {
     g.restore();
     maltaStreets.paving(g,x,z);
     maltaSites.paving(g);
+    stJuliansSights.paving(g);
     const furniture=features.filter(f=>f.type<117 && f.x0<x+125 && f.x1>x-125 && f.z0<z+125 && f.z1>z-125);
     const roadSolid=wall=>{
       const radius=Math.hypot(wall.w,wall.d)+.4;
@@ -584,7 +603,7 @@ const malta = (() => {
     maltaRoads.draw(wide,x,z,g,roadSolid,list);
     swieqi.draw(wide,x,z,list,roadSolid);
     const shops=maltaDistricts.draw(wide,x,z,list,streetIndex,roadSolid);
-    const access=streetAccess(x,z,shops);
+    const entry=streetAccess(x,z,shops), access=(u,v,r)=>entry(u,v,r) || maltaStairs.near(u,v,Math.min(r,1)+.4);
     for(const item of streetItems)
       if(!access(item.x,item.z,1.1)) add(objects,item.x,item.z,item);
     maltaStreetFurniture(wide,furniture,streetIndex,x,z,roadSolid,access);
@@ -592,10 +611,12 @@ const malta = (() => {
     parking(list);
     maltaStreetEdges(wide,list,streetIndex,x,z,pavement,access);
     maltaCanopy.end();
+    islandDaylight.survey(x,z);
     maltaPeople.refresh(x,z,list);
     if (blocks) { scene.remove(blocks); blocks.geometry.dispose(); blocks=null; }
     if (wide.n) {
       blocks=new THREE.Mesh(wide.geometry(),MAT);
+      blocks.customDepthMaterial=islandDaylight.shadowless;
       blocks.castShadow=blocks.receiveShadow=true; scene.add(blocks);
     }
     roadTexture.needsUpdate=true;
@@ -695,6 +716,6 @@ const malta = (() => {
     ATLAS.tex.needsUpdate=true;
     ready=true;
   }
-  return {bounds,leave,nearby,skyline,project,load,loadDistricts,landing,distance,height,update,plant,solids,roofs,inside,
+  return {features:nearby,bounds,leave,nearby,skyline,project,load,loadDistricts,landing,distance,height,update,plant,solids,roofs,inside,
     pub:[...pub,angle],beggars:[pub[0]+.30,pub[1]-2.65,angle-Math.PI]};
 })();

@@ -157,6 +157,28 @@ class Builder {
   constructor() { this.cap = 1 << 14; this.pos = new Float32Array(this.cap * 3); this.col = new Uint8Array(this.cap * 4); this.lit = new Uint8Array(this.cap * 4); this.icap = 1 << 16; this.idx = new Uint32Array(this.icap); this.reset(0, 0); }
   reset(ox, oz) { this.n = this.ni = 0; this.ox = ox; this.oz = oz; this.signs = []; this.halos = []; this.at(0, 0, 0, 0); }
   at(x, y, z, ry) { this.x = x - this.ox; this.y = y; this.z = z - this.oz; this.ry = ry; this.c = Math.cos(ry); this.s = Math.sin(ry); }
+  // Foliage colours are olive to yellow-green. Painted timber is bluer, so
+  // green doors, shutters and balconies keep their flat faces.
+  // x: the shape's own offset, which is its whole position for a builder left at the origin.
+  leafy(col, size, x = 0) {
+    if (this.x + this.ox + x < 8000 || size < .2) return false;
+    const [r, g, b] = rgbOf(col);
+    return g > r * 1.04 && r > b * 1.08 && g > b * 1.3 && g < 190;
+  }
+  // A spray of leaves: tags 33 to 36 hold the corners of the picture.
+  leaf(x, y, z, nx, ny, nz, size, rgb, seed) {
+    const a = hash2(seed, 5) * TAU, tilt = .32 + .5 * hash2(seed, 9);
+    let ux = -nz, uz = nx, l = Math.hypot(ux, uz); if (l < .05) { ux = 1; uz = 0; l = 1; } ux /= l; uz /= l;
+    const wx = -uz * ny, wy = uz * nx - ux * nz, wz = ux * ny, c = Math.cos(a), s = Math.sin(a), k = .72 + .5 * hash2(seed, 3), f = this.n;
+    const ax = ux * c + wx * s, ay = wy * s, az = uz * c + wz * s, bx = (wx * c - ux * s) * (1 - tilt * .5) + nx * tilt, by = wy * c * (1 - tilt * .5) + ny * tilt, bz = (wz * c - uz * s) * (1 - tilt * .5) + nz * tilt;
+    for (const [i, j] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) this.v(x + (ax * i + bx * j) * size, y + (ay * i + by * j) * size, z + (az * i + bz * j) * size, Math.min(255, rgb[0] * k), Math.min(255, rgb[1] * k), Math.min(255, rgb[2] * k), 33 + (i > 0 ? 1 : 0) + 2 * j, 34 + 26 * j);
+    this.t(f, f + 1, f + 2); this.t(f, f + 2, f + 3); this.t(f, f + 2, f + 1); this.t(f, f + 3, f + 2);
+  }
+  sprays(area, size, col, x, z, at) {
+    const n = Math.min(LOW ? 90 : 420, Math.max(LOW ? 7 : 12, Math.round(area / (size * size) * (LOW ? .9 : 2.3)))), rgb = rgbOf(col), seed = (x * 131 + z * 71) | 0;
+    this.room(n * 4, n * 12);
+    for (let i = 0; i < n; i++) { const [px, py, pz, nx, ny, nz] = at(hash2(i, seed), hash2(i + 501, seed), i); this.leaf(px, py, pz, nx, ny, nz, size * (.75 + .5 * hash2(i, seed + 7)), rgb, i + seed); }
+  }
   room(v, i) {
     if (this.n + v > this.cap) { while (this.n + v > this.cap) this.cap *= 2; for (const [k, m] of [["pos", 3], ["col", 4], ["lit", 4]]) { const a = new this[k].constructor(this.cap * m); a.set(this[k]); this[k] = a; } }
     if (this.ni + i > this.icap) { while (this.ni + i > this.icap) this.icap *= 2; const a = new Uint32Array(this.icap); a.set(this.idx); this.idx = a; }
@@ -174,6 +196,15 @@ class Builder {
   }
   // a box standing on y; tx, tz shrink the top; shade darkens the foot
   box(w, h, d, col, x = 0, y = 0, z = 0, { ry = 0, glow = 0, tx = 1, tz = 1, shade = .86, trim = 0 } = {}) {
+    if (!glow && !trim && Math.min(w, h, d) > .24 && this.leafy(col, 1, x)) {      // a clipped hedge
+      const c = Math.cos(ry), s = Math.sin(ry), A = [h * d, h * d, h * w, h * w, w * d], sum = A.reduce((p, q) => p + q, 0);
+      this.sprays(sum, clamp(Math.min(w, h, d) * .5, .2, .5), col, x, z, (u, q, i) => {
+        let r = hash2(i, 77) * sum, k = 0; while (k < 4 && r > A[k]) r -= A[k++];
+        const top = k === 4, side = k < 2, e = k % 2 ? 1 : -1, X = top || !side ? u - .5 : e * .46, Y = top ? .93 : q * .95, Z = top ? q - .5 : side ? u - .5 : e * .46, m = 1 + (tx - 1) * Y, o = 1 + (tz - 1) * Y;
+        const px = X * w * m, pz = Z * d * o, nx = side && !top ? e : 0, nz = side || top ? 0 : e; return [x + c * px + s * pz, y + Y * h, z - s * px + c * pz, c * nx + s * nz, top ? 1 : .15, c * nz - s * nx];
+      });
+      w *= .94; d *= .94; h *= .95; shade *= .7; glow = 0; trim = .75;            // the dark inside: tag 6
+    }
     this.room(8, 36); const [r, g, b] = rgbOf(col), c = Math.cos(ry), s = Math.sin(ry), f = this.n, k = glow ? 1 : shade;
     const surface = glow || trim * 8 || (Math.max(w, d, h) < .46 ? 0 : timberPaint.has(col) ? 16
       : Math.max(w, d) > 1.4 && (h > .42 || Math.min(w, d) > 1.8) ? 24 : 0);
@@ -194,6 +225,11 @@ class Builder {
   floor(w, d, col, x, y, z, { ry = 0, glow = 0, trim = 0 } = {}) { this.room(4, 6); const [r, g, b] = rgbOf(col), c = Math.cos(ry), s = Math.sin(ry), f = this.n, surface = glow || trim * 8 || (w > .3 && d > .3 && timberPaint.has(col) ? 16 : 0); for (const [i, j] of [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]]) this.v(x + c * i * w + s * j * d, y, z - s * i * w + c * j * d, r, g, b, surface); this.t(f, f + 2, f + 1); this.t(f, f + 3, f + 2); }
   cyl(r0, r1, h, seg, col, x = 0, y = 0, z = 0, { glow = 0, shade = .88, cap = true, water = false } = {}) {   // r0 at the foot
     if (water) glow = 4;
+    if (!glow && Math.max(r0, r1) > .24 && h > .5 && this.leafy(col, 1, x)) {        // a cypress or a clipped cone
+      const R = Math.max(r0, r1), size = clamp(R * .66, .22, .7);
+      this.sprays(Math.PI * (r0 + r1) * h, size, col, x, z, (u, q) => { const a = u * TAU, t = q * .97, r = (r0 + (r1 - r0) * t) * .9; return [x + Math.cos(a) * r, y + t * h, z + Math.sin(a) * r, Math.cos(a) * .95, .3, Math.sin(a) * .95]; });
+      r0 *= .68; r1 *= .68; shade *= .72; glow = 6;
+    }
     this.room(seg * 2 + 1, seg * 9); const [r, g, b] = rgbOf(col), f = this.n, k = glow ? 1 : shade;
     for (let i = 0; i < seg; i++) { const a = i / seg * TAU; this.v(x + Math.cos(a) * r0, y, z + Math.sin(a) * r0, r * k, g * k, b * k, glow); this.v(x + Math.cos(a) * r1, y + h, z + Math.sin(a) * r1, r, g, b, glow); }
     for (let i = 0; i < seg; i++) { const a = f + i * 2, c = f + ((i + 1) % seg) * 2; this.t(a, a + 1, c); this.t(c, a + 1, c + 1); }
@@ -207,6 +243,13 @@ class Builder {
   }
   wire(a, b, sag, col = "#1b1b22", r = .012, n = 6) { let p = a; for (let i = 1; i <= n; i++) { const u = i / n, q = [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - sag * 4 * u * (1 - u), lerp(a[2], b[2], u)]; this.beam(p, q, r, col); p = q; } }
   blob(rx, ry, rz, col, x, y, z, { glow = 0, rough = .12, sway = 0 } = {}) {
+    if ((glow === 6 && this.x + this.ox + x > 8000 && Math.min(rx, rz) > .2) || (!glow && this.leafy(col, Math.min(rx, rz), x))) {
+      const m = (rx + ry + rz) / 3, slim = Math.min(rx, rz);
+      // On a tall slim crown the sprays lie along its height and cover every side.
+      if (ry > slim * 1.7) this.sprays(TAU * slim * ry * 1.7, clamp(slim * .72, .18, .7), col, x, z, (u, q) => { const a = u * TAU, h = q * 1.86 - .95, l = Math.sqrt(Math.max(.02, 1 - h * h)); return [x + Math.cos(a) * l * rx * .84, y + h * ry * .92, z + Math.sin(a) * l * rz * .84, Math.cos(a) * .95, .3, Math.sin(a) * .95]; });
+      else this.sprays(4 * Math.PI * m * m, clamp(m * .56, .16, .85), col, x, z, (u, q) => { const a = u * TAU, ny = 1 - q * 1.72, l = Math.sqrt(Math.max(0, 1 - ny * ny)); return [x + Math.cos(a) * l * rx * .86, y + ny * ry * .86, z + Math.sin(a) * l * rz * .8, Math.cos(a) * l, ny, Math.sin(a) * l]; });
+      rx *= .68; ry *= ry > slim * 1.7 ? .86 : .68; rz *= .68; glow = 6; col = "#" + rgbOf(col).map(v => Math.round(v * .58).toString(16).padStart(2, "0")).join("");
+    }
     this.room(ICO.P.length / 3, ICO.I.length); const [r, g, b] = rgbOf(col), f = this.n;
     for (let k = 0; k < ICO.P.length; k += 3) { const j = 1 + (hash2(k + (x * 97 | 0), (z * 89 | 0) + (y * 31 | 0)) - .5) * rough * 2, q = .9 + .1 * ICO.P[k + 1]; this.v(x + ICO.P[k] * rx * j, y + ICO.P[k + 1] * ry * j, z + ICO.P[k + 2] * rz * j, r * q, g * q, b * q, glow, sway); }
     for (const i of ICO.I) this.idx[this.ni++] = f + i;
@@ -313,26 +356,56 @@ function worldMaterial(extra) {
         vec3 delta=vViewPosition*mat3(viewMatrix);
         float range=sceneEye().x>8000. ? length(delta.xz):vFogDepth;
         float haze=smoothstep(fogNear,fogFar,range)*.74;
-        if(sceneEye().x>8000.) haze*=.58+.42*smoothstep(fogFar,2.7*fogFar,range);
+        // Clear Mediterranean air: stone keeps its colour for several hundred
+        // metres and only the far shores turn pale.
+        if(sceneEye().x>8000.) haze=.7*(1.-exp(-max(0.,range-25.)/950.));
         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,haze);
       #endif`);
     if (extra) extra(s);
     if (!s.instancing && (!extra || s.uniforms.uHole)) islandSurfaces.solids(s);
+    islandDaylight.light(s);
   };
   m.customProgramCacheKey = () => extra ? "world-" + m.id : "world"; return m;
 }
 const MAT = worldMaterial();
 // the ground reads a small map of the island (paths, coast, paving) so paths have clean curved edges on a coarse mesh
 const MAT_GROUND = worldMaterial(function ground(s) {
-  s.vertexShader = s.vertexShader.replace("varying vec3 vL;", "varying vec3 vL; varying vec3 vW;").replace("vL = lit.rgb;", "vL = lit.rgb; vW = (modelMatrix * vec4(position, 1.)).xyz;");
+  s.vertexShader = s.vertexShader.replace("varying vec3 vL;", "varying vec3 vL; varying vec3 vW; attribute vec4 lie; varying vec2 vLie;").replace("vL = lit.rgb;", "vL = lit.rgb; vLie = lie.xy; vW = (modelMatrix * vec4(position, 1.)).xyz;");
   s.fragmentShader = landscape.terrain + `uniform sampler2D uSplat, uGrain;
   uniform vec3 uSkyLow, uSkyTop;
   uniform sampler2D uStreetShade, uMirror, uSlabs, uSlabsN, uRoofs;
   uniform float uSlabsReady, uSlabsNReady;
   uniform mat4 uMirrorVP;
   uniform float uShadowReach, uMirrorOn;
-  uniform vec4 uBox; varying vec3 vW; float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float sn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }\n` + s.fragmentShader.replace("diffuseColor.rgb *= vC.rgb;", `
+  uniform vec4 uBox; varying vec3 vW; varying vec2 vLie; float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float sn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
+  vec2 h22(vec2 p){ return vec2(h21(p + 3.7), h21(p + 19.1)); }
+  // Years of repairs: trenches filled with newer asphalt, sealed joints,
+  // crazed areas, oil under parked cars and grit rubbed smooth by tyres.
+  float gRoadGloss = 0.;
+  vec3 roadWear(vec3 tar, vec2 p, float dist) {
+    tar *= vec3(1.42, 1.38, 1.3);             // sun-bleached limestone asphalt
+    float near = 1. - smoothstep(14., 46., dist), px = fwidth(p.x) + fwidth(p.y);
+    vec2 q = mat2(.94, .342, -.342, .94) * p;
+    for (int i = 0; i < 2; i++) {
+      vec2 size = i == 0 ? vec2(11.7, 8.3) : vec2(6.1, 14.9), id = floor(q / size + float(i) * .37), f = (fract(q / size + float(i) * .37) - .5) * size;
+      vec2 r = h22(id + float(i) * 51.), half_ = i == 0 ? vec2(.45 + 1.9 * r.x, .3 + .8 * r.y) : vec2(.24 + .3 * r.x, 2. + 4. * r.y);
+      vec2 d = abs(f - (r - .5) * 3.) - half_ + .05 * (sn(p * 3.1) - .5); float e = max(d.x, d.y), has = step(.5, h21(id + 8.3));
+      float inside = has * (1. - smoothstep(-.02 - px, .02 + px, e)), seal = has * (1. - smoothstep(.02, .05 + px, abs(e))) * near;
+      tar = mix(tar, r.y < .55 ? tar * .56 : tar * 1.34, inside * (.62 + .3 * sn(p * 2.7))); tar *= 1. - .58 * seal; gRoadGloss += seal * .3;
+    }
+    if (near > .01) {
+      vec2 c = p * 2.9 + .55 * vec2(sn(p * 2.3), sn(p * 2.3 + 40.)), i = floor(c), f = c - i; float a = 9., b = 9.;
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)), g = o + h22(i + o) - f; float l = dot(g, g); if (l < a) { b = a; a = l; } else b = min(b, l); }
+      float worn = smoothstep(.57, .72, sn(p * .13 + 9.) * .7 + sn(p * .37) * .3) * smoothstep(.36, .62, sn(p * 1.7 + 60.)), crack = (1. - smoothstep(.004, .016 + px * 1.6, sqrt(b) - sqrt(a))) * worn * min(1., .02 / (px + .004));
+      tar *= 1. - .55 * crack * near;
+      vec2 spot = floor(p * .42), s2 = fract(p * .42) - .5 - (h22(spot + 5.) - .5) * .7;
+      float oil = step(.62, h21(spot + 2.)) * (1. - smoothstep(.02, .17, length(s2) + .1 * (sn(p * 5.) - .5)));
+      tar *= 1. - .42 * oil * near; gRoadGloss += oil * .25;
+      vec2 stoneId = floor(p * 88.); float grit = h21(stoneId); tar *= 1. + (grit - .47) * .5 * (1. - smoothstep(.004, .02, px));
+    }
+    float dust = smoothstep(.45, .8, sn(p * .09 + 31.)); return mix(tar, tar * 1.25 + vec3(.014, .011, .007), dust * .5);
+  }\n` + s.fragmentShader.replace("diffuseColor.rgb *= vC.rgb;", `
     vec4 sp = texture2D(uSplat, (vW.xz - uBox.xy) / uBox.zw);
     vec2 pos = vW.xz;
     if (pos.x > 700. && pos.x < 8000.) sp = vec4(0.,1.,0.,1.);
@@ -396,6 +469,11 @@ const MAT_GROUND = worldMaterial(function ground(s) {
     // Keep worn paths dusty, and let the field colours show through the grass.
     gc *= mix(vec3(1.), mix(grass * grass * vec3(4.2, 3.48, 5.5),
         sand * sand * vec3(2.72, 3.03, 3.78), beach), visible * .84);
+    if (pos.x > 8000.) {
+      // Dry straw, dust and pale sand. Only Ramla keeps its red.
+      float keep = mix(.62, .9, 1. - smoothstep(133., 222., length(pos - vec2(22056., 4135.))));
+      gc = mix(vec3(dot(gc, vec3(.3, .59, .11))), gc, keep) * vec3(1.03, 1.08, .94);
+    }
     dirt = mix(dirt, soil * soil * vec3(.91, .77, .66), visible * .94);
     tar = mix(tar, asphalt * asphalt * vec3(.37, .39, .34), visible);
     vec2 cell = pos * .9, tl = abs(fract(cell) - .5);
@@ -409,7 +487,7 @@ const MAT_GROUND = worldMaterial(function ground(s) {
       stone *= .76 + .23 * sn(pos * .45) + .13 * macro;
       // Rose concrete on mixed residential pavements. The joints and the
       // occasional replacement unit are independent of the underlying scan.
-      if(sp.g>.13 && sp.g<.24 && paving>.5 && road<.1) {
+      if(sp.g>.24 && paving>.5 && road<.1) {
         vec2 cell=slabUV*vec2(14.,26.);
         cell.x+=.5*mod(floor(cell.y),2.);
         vec2 edge=abs(fract(cell)-.5);
@@ -419,8 +497,9 @@ const MAT_GROUND = worldMaterial(function ground(s) {
         stone*=mix(vec3(.76,.42,.42),vec3(.81,.73,.67),smoothstep(.77,.91,tint));
         stone*=.9+.19*tint-.31*gap;
       }
-      // Darker small-jointed pavers on roads mapped as setts.
-      if (sp.g>.24 && paving>.5 && road<.1) {
+      // Darker small-jointed pavers on roads mapped as setts. They take the
+      // lower code, so a blended edge can never pass through the rose one.
+      if (sp.g>.13 && sp.g<.24 && paving>.5 && road<.1) {
         vec2 blockUV=slabUV*vec2(12.,19.);
         blockUV.x+=mod(floor(blockUV.y),2.)*.5;
         float paver=max(abs(fract(blockUV.x)-.5),abs(fract(blockUV.y)-.5));
@@ -439,6 +518,7 @@ const MAT_GROUND = worldMaterial(function ground(s) {
       // Sun-bleached aggregate and irregular bands of newer asphalt.
       float repair=smoothstep(.56,.59,sn(pos*.23+.06*mottle)+.012*grit);
       tar=mix(tar,vec3(.175,.171,.163),.28*visible)*(1.-.19*repair*visible);
+      tar=roadWear(tar,pos-uBox.xy-floor((pos-uBox.xy)*0.)+mod(uBox.xy,vec2(1024.)),length(vViewPosition));
     }
     // Dark paving and intersecting pale bands along Republic Street.
     if (pos.x > 42404. && pos.x < 42844. && paving > .01 && road < .5) {
@@ -465,16 +545,14 @@ const MAT_GROUND = worldMaterial(function ground(s) {
     float wet = paving * road * (.22 + .78 * uNight) * (.2 + .8 * pools);
     float shore = 1. - smoothstep(-.4, .08, vW.y + .09 * mottle);
     gc *= 1. - .33 * shore - .26 * wet;
-    float rough = clamp(.92 - .24 * paving - .54 * wet - .42 * shore + .16 * grain.b * detail, .16, 1.);
+    float rough = clamp(.92 - .24 * paving - gRoadGloss * road - .54 * wet - .42 * shore + .16 * grain.b * detail, .16, 1.);
     float shade = 1. - texture2D(uStreetShade, (pos - uBox.xy) / uBox.zw).r;
     float beyond = smoothstep(uShadowReach * .58, uShadowReach + .01, length(vViewPosition));
     if (pos.x > 700.) shade = 0.;
     if (pos.x > 8000.) {
       // Rock faces need vertical texture coordinates. A horizontal surface
       // map stretches the shallows up the walls of narrow inlets.
-      // Use camera-relative positions. At Maltese world coordinates adjacent
-      // pixels can round to the same value and falsely appear vertical.
-      vec3 slopeNormal=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)))*mat3(viewMatrix);
+      vec3 slopeNormal=vec3(vLie.x,sqrt(max(.01,1.-dot(vLie,vLie))),vLie.y);
       float wall=(1.-smoothstep(.39,.82,abs(slopeNormal.y)))
         *smoothstep(-.25,.55,vW.y)*(1.-paving);
       float legible=1.-smoothstep(.14,.5,fwidth(vW.y));
@@ -514,6 +592,18 @@ const MAT_GROUND = worldMaterial(function ground(s) {
     }
     gc *= 1. - shade * beyond * (.32 - .18 * uNight);
     diffuseColor.rgb *= gc * sp.a * sp.a * (1. + .13 * grain.b * detail);`)
+    .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
+      // Slopes are blended across the squares of the mesh, and cliffs get
+      // ledges and hollows, so that rock does not look folded from paper.
+      if(vW.x>700.) {
+        vec3 lie=vec3(vLie.x,sqrt(max(.01,1.-dot(vLie,vLie))),vLie.y);
+        float crag=(1.-smoothstep(.6,.93,lie.y))*(1.-paving)*(1.-smoothstep(60.,170.,length(vViewPosition)));
+        if(crag>.01) {
+          float along=abs(lie.x)>.71?vW.z:vW.x;
+          lie+=crag*vec3(sn(vec2(along*1.3,vW.y*.7))-.5,1.1*(sn(vec2(along*.23,vW.y*2.6))-.5)+.5*(sn(vec2(along*2.1,vW.y*5.3))-.5),sn(vec2(along*1.1+9.,vW.y*.9))-.5);
+        }
+        normal=normalize(mat3(viewMatrix)*normalize(lie));
+      }`)
     .replace("#include <normal_fragment_maps>", `
       if(pos.x>8000. && paving*detail>.01 && road<.5 && uSlabsNReady>.5) {
         vec2 relief=texture2D(uSlabsN,slabUV).rg*2.-1.;
@@ -553,6 +643,7 @@ const MAT_GROUND = worldMaterial(function ground(s) {
       }`);
 });
 const uHole = { value: new THREE.Vector4() };       // where things in front of Emma open up (see world.js)
+const uFeet = { value: -1e3 };                       // the floor she stands on never opens up
 const HOLE = d => `if (${d} < uHole.w) { float hd = distance(gl_FragCoord.xy, uHole.xy) / uHole.z; vec2 hp = floor(mod(gl_FragCoord.xy, 4.)); if (hd < .62 + mod(hp.x * 5. + hp.y * 9. + hp.x * hp.y * 3., 16.) / 42.) discard; }`;
 const MAT_SIGN = new THREE.ShaderMaterial({
   uniforms: { ...U, uHole, map: { value: null }, fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 2 } },
@@ -605,6 +696,8 @@ function paintSplat() {
 
 // ---------- chunks: a queue of small build steps, a few milliseconds per frame ----------
 const scene = new THREE.Scene(), CHUNKS = new Map(), JOBS = [], M = new Builder();
+// Maltese verges: dry straw where it is trodden, olive green in the damp.
+function maltaVerge(x, z) { const g = smooth(.3, .72, noise(x * .045, z * .045) * .7 + noise(x * .31, z * .31) * .3); return [lerp(158, 104, g), lerp(146, 116, g), lerp(104, 66, g)]; }
 let RN = 34, RF = 110;                               // how far full detail and simple shapes reach; set by the quality level
 const STATS = { built: 0, deleted: 0 };
 function meshFrom(ox, oz, cast) {
@@ -612,7 +705,7 @@ function meshFrom(ox, oz, cast) {
   if (M.ni) {
     const m = new THREE.Mesh(M.geometry(cast ? "near" : "far"), MAT);
     if (m.geometry.userData.units) m.scale.setScalar(1 / m.geometry.userData.units);
-    m.castShadow = m.receiveShadow = cast;
+    m.castShadow = m.receiveShadow = cast; m.customDepthMaterial = islandDaylight.shadowless;
     out.push(m);
   }
   if (M.signs.length) {
@@ -634,18 +727,19 @@ function drop(list) { if (list) for (const m of list) { scene.remove(m); m.geome
 // all the ground is one mesh, so it is one draw call: every square has the same corners and takes a numbered place in it
 const GV = (CH / STEP + 1) ** 2, GI = (CH / STEP) ** 2 * 6, GMAX = 280, ground = (() => {
   const g = new THREE.BufferGeometry(), I = new Uint16Array(GMAX * GI), N = CH / STEP; let n = 0; for (let s = 0; s < GMAX; s++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = s * GV + j * (N + 1) + i; for (const v of [a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2]) I[n++] = v; }
-  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(GMAX * GV * 3), 3)); for (const k of ["col", "lit"]) g.setAttribute(k, new THREE.BufferAttribute(new Uint8Array(GMAX * GV * 4), 4, true)); for (const k in g.attributes) g.attributes[k].setUsage(THREE.DynamicDrawUsage); g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(0, 0); return { g, of: [] };
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(GMAX * GV * 3), 3)); for (const k of ["col", "lit"]) g.setAttribute(k, new THREE.BufferAttribute(new Uint8Array(GMAX * GV * 4), 4, true)); g.setAttribute("lie", new THREE.BufferAttribute(new Int8Array(GMAX * GV * 4), 4, true)); for (const k in g.attributes) g.attributes[k].setUsage(THREE.DynamicDrawUsage); g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(0, 0); return { g, of: [] };
 })();
 function groundRange(s) { for (const k in ground.g.attributes) { const a = ground.g.attributes[k], w = GV * a.itemSize, r = a.updateRange, lo = r.count < 0 ? s * w : Math.min(r.offset, s * w), hi = r.count < 0 ? lo + w : Math.max(r.offset + r.count, (s + 1) * w); r.offset = lo; r.count = hi - lo; a.needsUpdate = true; } ground.g.setDrawRange(0, ground.of.length * GI); }
-function groundAdd(c) { const s = c.place = ground.of.length, A = ground.g.attributes; if (s >= GMAX) { c.place = -1; return; } ground.of.push(c); A.position.array.set(M.pos.subarray(0, GV * 3), s * GV * 3); A.col.array.set(M.col.subarray(0, GV * 4), s * GV * 4); A.lit.array.set(M.lit.subarray(0, GV * 4), s * GV * 4); groundRange(s); }
+function groundAdd(c) { const s = c.place = ground.of.length, A = ground.g.attributes; if (s >= GMAX) { c.place = -1; return; } ground.of.push(c); A.position.array.set(M.pos.subarray(0, GV * 3), s * GV * 3); A.lie.array.set(LIE, s * GV * 4); A.col.array.set(M.col.subarray(0, GV * 4), s * GV * 4); A.lit.array.set(M.lit.subarray(0, GV * 4), s * GV * 4); groundRange(s); }
 function groundDrop(c) { const s = c.place; if (s === undefined || s < 0) return; c.place = -1; const l = ground.of.pop(), n = ground.of.length; if (l !== c) { for (const k in ground.g.attributes) { const a = ground.g.attributes[k], w = GV * a.itemSize; a.array.copyWithin(s * w, n * w, (n + 1) * w); } ground.of[s] = l; l.place = s; } groundRange(Math.min(s, n)); }   // the last one moves into the gap
 const SAND = rgbOf("#e2cf9c"), WET = rgbOf("#b89f70");
+const LIE = new Int8Array(GV * 4);                    // slope of the ground at every corner of the square being built
 function* buildGround(c) {
   const N = CH / STEP, i0 = c.i * N, j0 = c.j * N; let low = 9, top = -9; M.reset(0, 0); M.room(GV, 0);
   for (let j = 0; j <= N; j++) { for (let i = 0; i <= N; i++) {
     const h = gridH(i0 + i, j0 + j), x = (i0 + i) * STEP, z = (j0 + j) * STEP, n = noise(x * .09, z * .09) * .5 + .5; low = Math.min(low, h); top = Math.max(top, h);
-    const g = x > 8000 ? [175,163,98] : x > 700 ? vesuvio.color(x,z,h) : grassAt(x, z), k = .86 + .24 * n, s = 1 - smooth(.15, .75, h + noise(x * .2, z * .2) * .15), w = 1 - smooth(-.5, .1, h); let q = [g[0] * k, g[1] * k, g[2] * k];
-    q = q.map((v, a) => lerp(lerp(v * .84, SAND[a], s), WET[a], w)); M.v(x, h, z, ...q);
+    const g = x > 8000 ? maltaVerge(x, z) : x > 700 ? vesuvio.color(x,z,h) : grassAt(x, z), k = .86 + .24 * n, s = 1 - smooth(.15, .75, h + noise(x * .2, z * .2) * .15), w = 1 - smooth(-.5, .1, h); let q = [g[0] * k, g[1] * k, g[2] * k];
+    q = q.map((v, a) => lerp(lerp(v * .84, SAND[a], s), WET[a], w)); const l = M.n * 4, dx = gridH(i0 + i - 1, j0 + j) - gridH(i0 + i + 1, j0 + j), dz = gridH(i0 + i, j0 + j - 1) - gridH(i0 + i, j0 + j + 1), f = 127 / Math.hypot(dx, 2 * STEP, dz); LIE[l] = dx * f; LIE[l + 1] = dz * f; M.v(x, h, z, ...q);
   } if (j % 4 === 0) yield; }
   const lamps = (CELLS.get(c.key) || {}).lamps; if (lamps && lamps.length) M.shine(lamps, 0, M.n);
   if (top > -3.3) groundAdd(c); STATS.built++;

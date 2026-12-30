@@ -37,6 +37,10 @@ Poly Haven, Concrete Pavement 02, https://polyhaven.com/a/concrete_pavement_02
 CC0 1.0, https://polyhaven.com/license
 Colour and normal maps converted to WebP, with smaller copies for phones.
 
+St John's Square (stjohns/), all from Poly Haven under CC0 1.0:
+sandstone_blocks_08, beige_wall_002, dark_paneled_wood, green_metal_rust,
+outdoor_table_chair_set_01, metal_trash_can, standing_chalkboard_01.
+
 District street names, public routes and venue points © OpenStreetMap contributors.
 Local Councils Units and Boundaries, Malta Data Portal, LGD Inspire.
 https://portal.data.gov.mt/dataset/local-councils-units-and-boundaries
@@ -44,3 +48,9 @@ Council areas were used to select venues and group clipped street segments.
 Download the derived ODbL data as districts.json.gz alongside this file.
 The build recipe is tools/build-malta-districts.py in the source repository.
 Shop positions, street furniture, signs and buildings in the game are interpretations.
+
+Bastion lines, stairways and church outlines © OpenStreetMap contributors (ODbL 1.0).
+
+Openly licensed photographs, mostly from Wikimedia Commons, were used only to
+compare streets and landmarks by eye. None is part of the game. The authors are
+listed in docs/MALTA-PHOTOS.md in the source repository.

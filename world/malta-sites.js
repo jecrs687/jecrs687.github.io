@@ -52,20 +52,24 @@ const maltaSites=(()=>{
   function prepareProps() {
     maltaHeritage.props();
     for(let j=-8;j<=8;j++) W3D.block(...local(point,j*4.75,0),.68,.76,point[2],14.9,19.6);
-    for(const e of both) for(let i=0;i<3;i++) {
-      const [x,z]=local(point,e*(12+8*i),7);
-      W3D.round(x,z,.77,1);
-      if(i===0) W3D.kit("palm_a",x,z,{s:1.28,y:15.95,solid:false,ry:e*1.4});
-      W3D.put(x,z,m=>{
-        m.cyl(.58,.82,.77,14,"#aba394");
-        m.cyl(.83,.83,.09,14,cream,0,.76);
-        m.cyl(.76,.76,.05,14,"#554338",0,.82);
-        if(i===0) return;
-        m.cyl(.13,.083,1.91,8,"#775338",0,.87);
-        for(let j=0;j<8;j++) {
-          const a=j*2.4;
-          m.blob(.71,.58,.66,j%2?"#596839":"#788649",.59*Math.cos(a),2.59+j*.103,.59*Math.sin(a),{rough:.21,glow:6});
-        }
+    // Young, bare street trees, each in a square of pale open paving and
+    // held by timber stakes.
+    for(const e of both) for(let i=0;i<4;i++) {
+      const [x,z]=local(point,e*(7.5+9*i),8.4), seed=i+(e>0?4:0);
+      W3D.round(x,z,.42,3);
+      W3D.put(x,z,(m,near=true)=>{
+        const bark="#4a3d33";
+        m.box(3.1,.05,3.1,"#cfc6b4",0,.085,0,{trim:3});m.box(.9,.06,.9,"#574a3c",0,.09,0);
+        if(near) for(let k=-3;k<=3;k++) { m.box(3.1,.012,.05,"#8d8677",0,.135,k*.44);m.box(.05,.012,3.1,"#8d8677",k*.44,.135,0); }
+        m.cyl(.085,.06,2.9,7,bark,0,.05,0);
+        for(const [a,b] of [[-.3,-.3],[.3,-.3],[.3,.3],[-.3,.3]]) m.cyl(.045,.045,1.7,6,"#a5855c",a,.05,b);
+        for(const v of both) m.beam([-.3,1.55,v*.3],[.3,1.55,v*.3],.03,"#a5855c");
+        const limb=(p,a,up,l,w,n)=>{
+          const q=[p[0]+Math.cos(a)*l*Math.cos(up),p[1]+l*Math.sin(up),p[2]+Math.sin(a)*l*Math.cos(up)];
+          m.beam(p,q,w,bark);
+          if(n) for(let k=0;k<3;k++) limb(q,a+(k-1)*.85+.5*(hash2(k+n*5,seed)-.5),clamp(up+.35*(hash2(k,seed+n)-.3),.35,1.35),l*.66,w*.58,n-1);
+        };
+        for(let k=0;k<4;k++) limb([0,2.1+.27*k,0],k*2.4+seed,.85,.95,.04,near?2:1);
       });
     }
   }
@@ -170,7 +174,8 @@ const maltaSites=(()=>{
       m.box(.89,.42,.92,chalk,x,0,0);
       m.box(.91,.21,.91,chalk,x,2.59,0);
       m.box(.69,1.08,.7,stone,x,5.86,0,{trim:1});
-      m.cyl(.309,.233,3.52,12,chalk,x,6.96,0);
+      // Square pillars, tapering a little toward the capital.
+      m.box(.62,3.4,.62,"#ead0a2",x,6.98,0,{tx:.84,tz:.84,trim:3});
       for(const y of [5.83,6.85,7.04,10.34,10.49]) m.box(.818,.143,.84,chalk,x,y,0);
       if(j===8) continue;
       // A ring of individual tapered stone voussoirs above each opening.
@@ -238,28 +243,44 @@ const maltaSites=(()=>{
       lettering(m,3.661,-4.242,.43);
     }
     m.at(point[0],15.2,point[1],point[2]);
-    // Suspended cobalt sunshade on five paired steel brackets.
-    m.box(21.6,.24,7.8,steel,0,10.49,1.16);
-    for(let j=-2;j<=2;j++) {
-      m.box(4.18,.135,5.07,blue,j*4.19,10.26,2.36,{glow:2});
-      for(const s of both) m.beam([j*4.19+s*.21,10.14,4.91],[j*4.19+s*.21,10.14,-1],.077,steel);
+    // One long roof sweeps out over the arcade and lifts toward its edge.
+    const skin=(p,q,col,tag)=>{
+      const k=m.n;m.room(4,6);
+      for(const [x,[y,z]] of [[-40.5,p],[40.5,p],[40.5,q],[-40.5,q]]) m.v(x,y,z,...rgbOf(col),tag);
+      m.t(k,k+1,k+2);m.t(k,k+2,k+3);
+    };
+    const roof=[[11.9,-4.6],[12.02,-1.5],[12.4,1],[13,3.1],[13.75,4.7],[14.02,4.85],[14.2,4.6],[13.9,2.6],[13.6,-1],[13.4,-6],[13.3,-12]];
+    for(let i=1;i<roof.length;i++) skin(roof[i],roof[i-1],i<5?"#e9dcc0":"#f3ead6",24);
+    for(const s of both) for(let i=1;i<5;i++) {
+      // Close the ends between the soffit and the upper skin.
+      const a=roof[i-1],b=roof[i],up=z=>13.6+.1*Math.max(0,z)+(z>4?.1:0),k=m.n;m.room(4,6);
+      for(const [y,z] of [a,b,[up(b[1]),b[1]],[up(a[1]),a[1]]]) m.v(s*40.5,y,z,...rgbOf("#e9dcc0"),24);
+      s<0?(m.t(k,k+1,k+2),m.t(k,k+2,k+3)):(m.t(k,k+2,k+1),m.t(k,k+3,k+2));
     }
-    m.box(22.8,.42,7.98,cream,0,10.66,1.13);
-    lettering(m,11.14,4.93,1.58);
+    // Glass porch on slim posts before the main doors.
+    m.box(9.8,.07,3.4,"#a9c6bd",0,5.02,2.3,{glow:2});
+    for(let j=-3;j<=3;j++) m.box(.07,.13,3.5,steel,j*1.6,4.9,2.3);
+    for(const s of both) { m.cyl(.07,.07,5,8,steel,s*4.6,.05,3.8);m.box(.09,.14,3.5,steel,s*4.85,4.9,2.3); }
+    lettering(m,14.1,4.55,.95);
     m.at(42522.9,27.2,21340.35,.716);
     m.box(76,19,94,"#dbcbb6",0,-19,0,{trim:1});
     pitch(m,near);
   }
-  // One continuous, eased change of orientation at floors 10 to 12.
-  // Sample the same sections for the glazing, balcony edges and white ribs.
+  // Two stacked blocks, the upper turned twelve degrees. On every face the
+  // white corner of the upper block sweeps down to the opposite corner of
+  // the lower one. The ribs of each block bend together into the end of
+  // that sweep, leaving dark, open terraces between them.
   function tower(m,near,skyline=false) {
     m.at(mercury[0],26,mercury[1],mercury[2]);
-    const height=122, floor=height/33;
+    const height=122, floor=height/33, high=12.1*floor, low=9.3*floor, L=23.15, D=9.63;
+    const twist=y=>smooth(9*floor,12*floor,y)*Math.PI/15;
     function station(y,x,z) {
-      const twist=smooth(9*floor,12*floor,y);
-      const [u,v]=turn(x,z,twist*Math.PI/15);
+      const [u,v]=turn(x,z,twist(y));
       return [u,y,v];
     }
+    // u runs to the right as seen from outside, o is the distance out.
+    const on=[(u,y,o)=>station(y,u,D+o),(u,y,o)=>station(y,L+o,-u),
+      (u,y,o)=>station(y,-u,-D-o),(u,y,o)=>station(y,-L-o,u)];
     const n=near?10:5;
     function perimeter(y,w,d) {
       const pts=[];
@@ -284,78 +305,125 @@ const maltaSites=(()=>{
         if(cap) m.t(center,q+size,p+size);
       }
     }
+    // Rows of points joined into a skin. Each row runs left to right and
+    // the rows rise, seen from outside.
+    function skin(rows,color,tag=0) {
+      const k=m.n,size=rows[0].length;
+      m.room(rows.length*size,6*rows.length*size);
+      for(const row of rows) for(const p of row) m.v(...p,...rgbOf(color),tag);
+      for(let i=1;i<rows.length;i++) for(let j=1;j<size;j++) {
+        const d=k+i*size+j,c=d-1,b=d-size,a=b-1;
+        m.t(a,b,d);m.t(a,d,c);
+      }
+    }
+    // Sweep a slightly folded white blade along a curve [u,y,half width].
+    const fold=near?[[-1,-.3],[-1,.4],[-.16,.55],[0,.37],[.16,.55],[1,.4],[1,-.3]]:[[-1,-.3],[-1,.46],[1,.46],[1,-.3]];
+    function blade(face,path,out=1) {     // the sweeps rise out of the flat corners
+      skin(path.map(([u,y,w],i)=>{
+        const [a,b]=path[Math.max(0,i-1)],[c,d]=path[Math.min(path.length-1,i+1)],l=Math.hypot(c-a,d-b);
+        const lift=out===1?.94:lerp(.7,1.15,Math.sin(Math.PI*i/(path.length-1)));
+        return fold.map(([t,o])=>face(u+t*w*(d-b)/l,y-t*w*(c-a)/l,o*lift));
+      }),cream);
+    }
     band(-3,3,23.51,9.91,dark);
     for(let i=0;i<33;i++) {
       const y=i*floor, waist=i>=9 && i<12;
-      band(y,floor,waist?21.63:22.69,waist?7.95:8.84,waist?"#182935":"#44566b");
-      if(!waist) band(y,.239,23.15,9.63,cream);
-      if(skyline) continue;
-      // Recessed floor-to-ceiling glass behind each terrace.
-      const ry=mercury[2]+smooth(9*floor,12*floor,y)*Math.PI/15;
-      if(waist) {
-        band(y,.18,22.51,8.54,"#a5acb0");
-        for(const s of both) for(let j=-4;j<=4;j++)
-          m.beam(station(y,4.96*j,s*8.11),station(y+floor,4.96*j,s*8.11),.094,steel);
-        continue;
-      }
-      // Shaded end glazing continues around the narrow faces, including
-      // the upper section after the rotation of the core.
-      if(near) for(const s of both) for(let j=-3;j<=3;j++) {
-        const p=station(y+.26,s*22.743,2.06*j);
-        m.pane(1.95,floor-.42,j%2?"#5e7485":"#455867",...p,
-          {ry:ry-mercury[2]+s*Math.PI/2,trim:5});
+      band(y,floor,waist?21.63:22.79,waist?7.95:8.84,waist?"#182935":"#3b4d63");
+      if(waist) band(y,.18,22.51,8.54,"#a5acb0");
+      // Deep white balcony edges on the long sides only. The narrow ends
+      // are flush blue glass between the ribs.
+      const fascia=(face,y)=>{
+        const e=L-1.2,row=(h,o)=>[face(-e,h,o),face(e,h,o)];
+        skin(skyline?[row(y,0),row(y+.66,0)]:[row(y,-1.2),row(y,0),row(y+.66,0),row(y+.66,-1.2)],cream);
+      };
+      if(!waist) for(const k of [0,2]) fascia(on[k],y);
+      if(skyline||waist) continue;
+      const ry=twist(y);
+      for(const s of both) for(let j=-3;j<=3;j++) {
+        const lit=hash2(i*7+j,s+5)<.16;
+        const p=station(y,s*22.86,2.24*j);
+        m.pane(1.4,floor-.07,(i+j)%3?"#4a7fc4":"#5b90cf",...p,{ry:ry+s*Math.PI/2,...(lit?{trim:5}:{glow:2})});
       }
       for(const side of both) {
-        m.beam(station(y+1.14,side*23,-8.31),station(y+1.14,side*23,8.31),.06,steel);
-        m.beam(station(y+.64,side*22.96,-8.31),station(y+.64,side*22.96,8.31),.291,"#60798e",{glow:2});
         for(let j=-9;j<=9;j++) {
           const light=hash2(i,j+side*43)<.21;
           const p=station(y+.25,j*2.25,side*8.88);
-          m.pane(2.15,floor-.34,light?"#f6ca8c":j%3?"#476074":"#37485a",...p,{ry:ry-mercury[2]+(side<0?Math.PI:0),trim:5,glow:light?NIGHT:0});
+          m.pane(2.15,floor-.34,light?"#f6ca8c":j%3?"#476074":"#37485a",...p,{ry:ry+(side<0?Math.PI:0),trim:5,glow:light?NIGHT:0});
         }
         if(i>0) {
-          m.beam(station(y+1.14,-21.45,side*9.55),station(y+1.14,21.45,side*9.55),.043,steel);
-          m.beam(station(y+.65,-21.45,side*9.48),station(y+.65,21.45,side*9.48),.31,"#667b8a",{glow:2});
+          const face=on[side<0?2:0],e=L-1.6;
+          skin([[face(-e,y+.66,-.12),face(e,y+.66,-.12)],[face(-e,y+1.52,-.12),face(e,y+1.52,-.12)]],"#9fb6c4",2);
+          m.beam(face(-e,y+1.55,-.12),face(e,y+1.55,-.12),.04,steel);
         }
-        if(near) for(let j=-4;j<=4;j++)
-          m.beam(station(y,j*4.5,side*9.59),station(y+1.14,j*4.5,side*9.59),.031,steel);
-      }
-    }
-    // The transfer floors splay the white blades into two groups. Each
-    // group follows the rotated floorplate and leaves a dark, open seam.
-    for(const s of both) for(const end of [true,false]) {
-      const count=end?6:8;
-      for(let i=0;i<=count;i++) {
-        const f=(i/count-.5)*2;
-        function path(y) {
-          const fan=Math.sin(Math.PI*smooth(7*floor,14*floor,y));
-          const split=fan*(1-Math.abs(f))*(f===0?s:Math.sign(f));
-          return end ? station(y,s*(23.18+fan*.59),8.33*f+split*2.24)
-            : station(y,21.74*f+split*4.13,s*(9.78+fan*.78));
-        }
-        const sections=near?20:8;
-        let start=path(0);
-        for(let j=0;j<=sections+1;j++) {
-          const y=j>sections?height:floor*(8+5*j/sections);
-          const finish=path(y);
-          m.beam(start,finish,end?.618:.398,cream);
-          start=finish;
+        // Party screens divide the terraces behind each rib.
+        if(near) for(let j=-2;j<=2;j++) {
+          const p=station(y+.6,j*6.9,side*9.15);
+          m.box(.16,floor-.6,.72,"#d5d6d1",...p,{ry});
         }
       }
     }
-    band(height-.41,.41,23.54,10.09,cream,true);
+    // Rounded white corners run the whole height through the turn.
+    const levels=[0,...Array.from({length:near?9:4},(_,i)=>floor*(9+3*i/(near?8:3))),height];
+    for(let c=0;c<4;c++) {
+      const left=on[c],right=on[(c+1)%4],U=c%2?D:L,V=c%2?L:D,r=1.9;
+      skin(levels.map(y=>{
+        const row=[left(U-2.15,y,-.3),left(U-2.15,y,.42)];
+        for(let j=0;j<=(near?5:2);j++) {
+          const a=j/(near?5:2)*Math.PI/2,[p,,q]=left(U-r+(r+.46)*Math.sin(a),y,-r+(r+.46)*Math.cos(a));
+          row.push([p,y,q]);
+        }
+        row.push(right(-V+2.15,y,.42),right(-V+2.15,y,-.3));
+        return row;
+      }),cream);
+    }
+    const curve=(P,w,k)=>{
+      const out=[];
+      for(let i=0;i<=k;i++) {
+        const t=i/k,s=1-t,c=[s*s*s,3*s*s*t,3*s*t*t,t*t*t];
+        out.push([0,1].map(a=>c.reduce((v,q,j)=>v+q*P[j][a],0)).concat(w(t)));
+      }
+      return out;
+    };
+    for(let c=0;c<4;c++) {
+      const U=c%2?D:L,count=c%2?6:5,face=on[c],wide=c%2?.6:.47,k=near?9:4;
+      const gap=2*(U-2.15)/(count+1);
+      blade(face,curve([[U-1.3,low-7],[U-1.3,low+.9],[1.3-U,high-.9],[1.3-U,high+7]],
+        t=>.55+smooth(0,.3,t)*smooth(0,.3,1-t)*(.5+.4*Math.abs(2*t-1)),near?18:8),2);
+      for(let i=0;i<count;i++) {
+        const u=(i-(count-1)/2)*gap;
+        for(const s of both) {
+          // s=1: upper ribs, ending low at the right. s=-1: the same turned
+          // half a circle, for the lower ribs ending high at the left.
+          const far=(U-s*u)/(2*U),node=[s*(U-2),s>0?low+1.4:high-1.4],bend=(s>0?high:low)+s*(.7+1.5*(1-far));
+          const P=[node,[lerp(node[0],u,.62),lerp(node[1],bend,.62)],[u,bend],[u,bend+s*4.6]];
+          const path=[...curve(P,t=>lerp(.17,wide,smooth(0,.75,t)),k),[u,s>0?height:0,wide]];
+          blade(face,s>0?path:path.reverse());
+        }
+      }
+    }
+    band(height-1.1,1.1,23.45,9.93,cream,true);
     if(!skyline) {
+      // Curved fins between the ribs roll over the edge of the roof.
+      if(near) for(const k of [0,2]) for(let j=0;j<36;j++) {
+        if(j%6===0) continue;
+        const u=(j/36-.5)*41.6,arc=a=>on[k](u,height-3+3.1*Math.sin(a),-1.9+2.1*Math.cos(a));
+        m.beam(on[k](u,height-4.6,.2),arc(0),.13,cream);
+        for(let i=0;i<4;i++) m.beam(arc(i*Math.PI/8),arc((i+1)*Math.PI/8),.13,cream);
+      }
       m.at(mercury[0],26+height,mercury[1],mercury[2]+Math.PI/15);
-      m.box(23,2.48,9.83,"#425363",0,0,0,{glow:2});
-      m.box(24,.26,10.82,cream,0,2.48,0);
+      m.box(29,3.6,7.4,cream,-1.5,0,0,{trim:3});
+      m.box(29.5,.3,7.9,"#dcdcd4",-1.5,3.6);
       for(const e of both) {
-        m.box(43,.072,.064,steel,0,1.1,e*9.34);
-        for(let j=-10;j<=10;j++) m.box(.056,1.1,.056,steel,j*2.14,0,e*9.34);
+        for(let j=-4;j<=4;j++) m.pane(2.5,2.3,"#476074",j*3-1.5,.25,e*3.73,{ry:e<0?Math.PI:0,trim:5});
+        m.box(43,.05,.05,steel,0,1.1,e*9.1);
+        m.box(43,.96,.03,"#9fb6c4",0,.08,e*9.1,{glow:2});
         for(let j=-3;j<=3;j++) {
-          m.cyl(.08,.08,.8,6,steel,j*3.09,0,e*7.3);
-          m.cyl(.68,.68,.082,12,"#deccb1",j*3.09,.8,e*7.3);
+          m.cyl(.05,.05,2.1,6,steel,j*4.9,0,e*6.3);
+          m.cyl(1.35,.05,.42,8,"#f3efe4",j*4.9,2,e*6.3);
         }
       }
+      // The pool lies along one edge and ends in a round terrace.
+      m.box(17,.3,2,"#5fb3cf",-9,.02,-6.6,{glow:2});
     }
   }
   function draw(f,m,near) {

@@ -446,6 +446,6 @@ function camera(dt, snap) {
     cam.lookAt(lerp(view.x,w.x,.53),lerp(view.y,w.y,.53)+.96,lerp(view.z,w.z,.53));
     cam.updateMatrixWorld();
   }
-  EMMA.root.visible = d > .85; tmp.set(p.x, p.y + .7, p.z).project(cam); const px = gl.getPixelRatio(), H = VH * px; uHole.value.set((tmp.x + 1) / 2 * VW * px, (tmp.y + 1) / 2 * H, H * clamp(1.5 / d, .16, .6) * (view.see = lerp(view.see || 1, d > open + .3 ? 1.7 : 1, ease(8, dt))), d - .75);
+  EMMA.root.visible = d > .85; uFeet.value = p.y + .12; tmp.set(p.x, p.y + .7, p.z).project(cam); const px = gl.getPixelRatio(), H = VH * px; uHole.value.set((tmp.x + 1) / 2 * VW * px, (tmp.y + 1) / 2 * H, H * clamp(1.5 / d, .16, .6) * (view.see = lerp(view.see || 1, d > open + .3 ? 1.7 : 1, ease(8, dt))), d - .75);
   const near = new Set(); for (let i = 0; i < 4; i++) { const u = .25 + i * .25, a = lerp(p.x, X, u), b = lerp(p.z, Z, u); for (const [i, j] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]]) { const c = chunkAt(a + i, b + j); if (c && c.near && c.near[0]) near.add(c.near[0]); } } for (const m of holed) if (!near.has(m) && m.material === MAT_HOLE) m.material = MAT; holed = [...near].filter(m => m.material === MAT || m.material === MAT_HOLE); for (const m of holed) m.material = MAT_HOLE;
 }

@@ -9,18 +9,89 @@ const malteseBuilding = (() => {
   const paint = ["#255742", "#1f485c", "#7b3930", "#396453", "#304865", "#80472d", "#48726d", "#74513b", "#9c866a", "#625346"];
   const glass = ["#445563", "#657c83", "#84959b", "#4a636a"];
   const pale = "#f2deba", ochre = "#ad8f69", shadow = "#534638", iron = "#363e40";
+  // Globigerina limestone as it has aged in Valletta: honey, straw and tan.
+  const honey = ["#e2b878","#eac58c","#d8ab6c","#efcf9b","#d2a468","#e5c08a","#dcb884","#f0d5a8"];
+  // Weathered greens, bare and varnished timber, cream, and a few blues and reds.
+  const joiner = ["#33594a","#2d4f3c","#46685a","#cdb98f","#e0d0ab","#6b4a34","#8a6f50","#5b3d2b","#34495c","#74402f","#50614f","#b39a72"];
+  // St Julian's, Sliema and the other newer towns: stone, cream, white and
+  // washed pastel fronts, with much brighter paint on the balconies and doors.
+  const townWalls = ["#efcd8b","#e8c07a","#f3deab","#e4b974","#e6c48c","#dfb878","#f0d6a0","#f6efdf","#efe6cf","#f7ecd6","#f1d6b2","#e9bfab","#e3c8ba","#d2dccf","#c9d7dc"];
+  const bright = ["#2f7d4a","#a3292b","#2d5f9e","#b5712f","#1f5a45","#c69a3c","#6d3a22","#dcd6c4","#23787a","#8a2f3a","#3a6fae","#7a4a24"];
+  const inValletta = (x, z) => (x - 42788) ** 2 + (z - 22322) ** 2 < 785 ** 2;
   const pick = (colors, value) => colors[Math.floor(value * colors.length)];
   const sections = length => clamp(Math.floor(length / 14), 1, 12);
 
-  const lots = (length, street) => street ? clamp(Math.round(length/9),1,15) : sections(length);
+  const lots = (length, street, row) => street ? clamp(Math.round(length/(row?6.8:9)),1,row?22:15) : sections(length);
 
-  function wallFinish(key,traditional,oldTown,district) {
+  function wallFinish(key,traditional,oldTown,district,valletta) {
+    if(traditional && district==="town" && !oldTown) {
+      const i=Math.floor(hash2(key,84)*townWalls.length);
+      return [townWalls[i],i<7 && hash2(key,257)<.85?8:24];
+    }
+    if(valletta) {
+      const plaster=hash2(key,257)<.14;
+      return [pick(plaster?["#ecd2a4","#e6c9a0","#e9c3a0","#efe0bd"]:honey,hash2(key,84)),plaster?24:8];
+    }
     // Neighbouring lots in one footprint can have different finishes.
     // Retain more exposed limestone in the old cores and Gozo villages.
     const rendered=!traditional || hash2(key,257)<(oldTown ? .19 : district==="village" ? .35 : .59);
     const painted=rendered && hash2(key,183)<.224;
     const palette=rendered ? (painted ? pastel : render) : limestone;
     return [pick(palette,hash2(key,84)),rendered?24:8];
+  }
+
+  // Swieqi grew in the 1980s and 1990s: separate houses of three floors in
+  // yellow stone or cream render, arched loggias with stone balusters or
+  // bowed iron balconies, a carved door up a few steps and a garage.
+  const suburbs = [["#e6bd78",8],["#dcb06a",8],["#ebc88c",8],["#e2c594",8],["#f3ead4",24],["#efe0bd",24],["#f6f1e4",24],["#ead3a6",24],["#e8c9a4",24]];
+  const suburbFinish = key => suburbs[Math.floor(hash2(key,84)*suburbs.length)];
+  function house(M,start,end,height,near,key,x0,z0) {
+    const lx=end[0]-start[0], lz=end[1]-start[1], w=Math.hypot(lx,lz), low=Math.min(start[2],end[2]), H=height-low;
+    if(w<3.6 || H<3) return false;
+    const {ring,fan,opening}=stJuliansSights.parts, prev=[M.x+M.ox,M.y,M.z+M.oz,M.ry], ry=Math.atan2(-lz,lx);
+    M.at(x0+(start[0]+end[0])/2,M.y+low,z0+(start[1]+end[1])/2,ry);
+    const R=i=>hash2(key,700+i), foot=u=>lerp(start[2],end[2],clamp(u/w+.5,0,1))-low, [tone,mark]=suburbFinish(key), trim=mark/8;
+    const side=R(1)<.5?-1:1, style=R(0)<.42?0:R(0)<.74?1:2, floors=clamp(Math.round(H/3.15),1,6), fh=H/floors, stone=R(2)<.5?"#f3e6c8":tone;
+    const joinery=pick(["#4a3020","#f2eee2","#6b4226","#26352e","#3b3f42"],R(3)), wood=pick(["#8a5a30","#6b4024","#a06c3a","#2d5a43","#54331f"],R(4)), roller=pick(["#5b4a3c","#d9d2c2","#38473f","#8d6b48","#b9b4a8"],R(5)), dark="#25282a";
+    const balusters=(u,y,z,l)=>{ M.box(l,.11,.22,stone,u,y,z,{trim:3}); M.box(l+.06,.12,.27,stone,u,y+.8,z,{trim:3}); const n=Math.max(2,Math.round(l/(near?.3:.7))); for(let i=0;i<n;i++) { const x=u-l/2+l*(i+.5)/n; if(near) { M.cyl(.05,.09,.33,5,stone,x,y+.11,z,{cap:false}); M.cyl(.09,.05,.36,5,stone,x,y+.44,z,{cap:false}); } else M.box(.26,.7,.1,stone,x,y+.11,z); } };
+    const bowed=(u,y,l,d)=>{ M.box(l,.16,d,stone,u,y-.16,d/2,{trim:3}); M.box(l*.7,.22,d*.6,tone,u,y-.38,d*.3,{trim,tx:.8}); for(const s of [-1,1]) M.box(.04,.04,d,dark,u+s*l/2,y+.95,d/2); M.box(l,.05,.05,dark,u,y+.95,d); if(near) for(let i=0,n=Math.round(l/.15);i<=n;i++) { const x=u-l/2+l*i/n; M.beam([x,y,d-.03],[x,y+.4,d+.13],.011,dark); M.beam([x,y+.4,d+.13],[x,y+.95,d],.011,dark); } else M.pane(l,.85,"#8d8574",u,y+.05,d); };
+    const garage=w>5.4 && R(6)<.72, gu=side*(w/2-1.75), du=garage?-side*w*.17:side*w*.2, wu=garage?-side*(w/2-.95):-side*w*.24;
+    // ground floor
+    const g=foot(du), up=Math.min(.75,.2+.6*R(7)), top=2.15;
+    for(let k=0,n=Math.ceil(up/.18);k<n;k++) M.box(1.5,up*(1-k/n)+.2,.3,stone,du,g-.2,.16+k*.3,{trim:3});
+    M.pane(1.4,top+.2,stone,du,g+up,.03,{trim:3}); fan(M,du,g+up+top,.03,.7,stone,24);
+    M.pane(1,top,wood,du,g+up,.06,{trim:2}); fan(M,du,g+up+top,.06,.5,R(8)<.5?wood:"#46555c",0);
+    if(near) { ring(M,du,g+up+top,.03,.52,.18,.1,stone,8); M.pane(.03,top,"#2c1d12",du,g+up,.075); for(const s of [-1,1]) for(const y of [.25,1.2]) { M.pane(.35,.78,"#2a211a",du+s*.25,g+up+y-.015,.068); M.pane(.31,.74,wood,du+s*.25,g+up+y,.074,{trim:2}); } M.box(.12,.2,.12,dark,du+.95,g+up+1.9,.12); M.blob(.08,.1,.08,"#f3e2b4",du+.95,g+up+1.88,.16,{glow:NIGHT,rough:0}); M.box(.26,.16,.03,"#e8e2cf",du-.95,g+up+1.5,.04); }
+    if(garage) { const y=foot(gu); M.pane(2.95,2.5,stone,gu,y-.1,.03,{trim:3}); M.pane(2.6,2.25,roller,gu,y-.1,.06,{trim:2}); if(near) for(let k=1;k<5;k++) M.box(2.6,.02,.012,"#3a332b",gu,y+k*.45-.1,.066); }
+    if(w>4.6) { const y=foot(wu)+1.05, arch=style===0; opening(M,wu,y,.04,1,1.15,near,{arch,frame:joinery,surround:stone}); if(near && R(9)<.6) for(let k=0;k<6;k++) M.box(.02,1.25,.02,dark,wu-.45+k*.18,y-.02,.17); }
+    // upper floors
+    for(let j=1;j<floors;j++) {
+      const y=j*fh, a=side*w*.23, b=-side*w*.25, q=Math.min(1.35,w*.19);
+      if(style===0) {                                 // a loggia behind an arch, stone balusters across it
+        const h=Math.min(1.6,fh-q-.75);
+        M.pane(q*2,h,"#5b4a38",a,y+.1,.03); fan(M,a,y+.1+h,.03,q,"#5b4a38"); ring(M,a,y+.1+h,.02,q,.24,.2,stone,near?10:6); for(const s of [-1,1]) M.box(.24,h,.22,stone,a+s*(q+.12),y+.1,.1,{trim:3});
+        M.pane(q*1.3,Math.min(2.1,h+.6),"#46565e",a,y+.1,.05,{trim:5}); balusters(a,y+.05,.2,q*2);
+        opening(M,b,y+.95,.04,1.05,1.05,near,{arch:R(10+j)<.6,frame:joinery,surround:stone});
+      } else if(style===1) {                          // arched doors on bowed iron balconies, small square lights
+        opening(M,a,y+.08,.04,1.35,1.75,near,{arch:true,frame:joinery,surround:null}); bowed(a,y+.08,2.35,.85);
+        if(w>5) opening(M,b,y+1.05,.04,.95,1,near,{frame:joinery,surround:R(12)<.5?stone:null});
+        if(near) M.box(2,.09,.2,stone,a,y+2.65,.1,{trim:3});
+      } else {                                        // one long balcony with a balustrade, shutters and an awning
+        const l=w*.84; M.box(l,.18,1.05,stone,0,y-.12,.52,{trim:3}); balusters(0,y+.06,.94,l-.1); for(const s of [-1,1]) M.box(.2,.98,1,stone,s*(l/2-.1),y+.02,.5,{trim:3});
+        for(const u of [a,b]) { M.pane(1.9,2.3,stone,u,y+.06,.03,{trim:3}); M.pane(1.6,2.15,"#46565e",u,y+.06,.06,{trim:5}); if(near) for(const x of [-.78,0,.78]) M.box(.07,2.15,.05,joinery,u+x,y+.06,.08); if(R(14+j)<.5) M.pane(1.62,.9,"#d8d1bf",u,y+1.32,.085,{trim:2.75}); }
+        if(R(20+j)<.4) { const cols=pick([["#e8e2cf","#3f7a5b"],["#efe6cf","#b5543c"],["#ece7d8","#4a74a0"]],R(13)), n=near?9:3, W=2.5; for(let k=0;k<n;k++) M.beam([a-W/2+W*(k+.5)/n,y+2.6,.08],[a-W/2+W*(k+.5)/n,y+2.05,1.15],W/n*.5,cols[k%2]); }
+      }
+      if(near && R(30+j)<.5) for(let k=0;k<3;k++) M.blob(.24,.3,.2,["#4f6f38","#5f8142","#46632f"][k],a-.6+k*.6,y+.55,style===1?.6:style===2?.7:.36);
+      M.box(w,.1,.14,stone,0,y-.06,.05,{trim:3});
+    }
+    // parapet: balustrade, plain wall or iron rail
+    const Y=H; M.box(w,.2,.42,stone,0,Y-.12,.12,{trim:3});
+    if(R(15)<.4) { balusters(0,Y+.08,-.02,w-.5); for(const s of [-1,1]) M.box(.3,1.1,.3,stone,s*(w/2-.16),Y,-.02,{trim:3}); }
+    else M.box(w-.02,.55+.5*R(16),.22,tone,0,Y,-.06,{trim});
+    if(R(17)<.45) { M.box(w*.6,2.7,3.6,tone,side*w*.16,Y,-3.4,{trim}); M.pane(1.5,2,"#46565e",side*w*.16,Y+.15,-1.58,{trim:5}); if(R(18)<.2) { M.box(w*.62,.1,1.7,"#7a6248",side*w*.16,Y+2.5,-.85,{trim:2}); for(const s of [-1,1]) M.box(.1,2.5,.1,"#8a5a34",side*w*.16+s*w*.28,Y,-.15,{trim:2}); } }
+    if(near) { if(R(19)<.6) M.box(.8,.56,.3,"#e6e6e0",b0(),fh+.35,.18); M.box(.09,H-foot(w/2),.09,"#c9c1ae",w/2-.1,foot(w/2),.07); }
+    function b0() { return -side*(w/2-.7); }
+    M.at(...prev); return true;
   }
 
   // The centroid of an L-shaped building can be in the street. Test it and
@@ -131,7 +202,9 @@ const malteseBuilding = (() => {
   const bothSides=[-1,1],steelGrey="#95a6ac";
 
   function cupola(M, x, z, bottom, r, near) {
-    const red = "#a65a46", ribs = "#d09774", count = near ? 16 : 10;
+    // Valletta's domes are bare weathered stone; red ones belong to the villages.
+    const bare = Math.hypot(M.x + M.ox + x - 42788, M.z + M.oz + z - 22322) < 800;
+    const red = bare ? "#cfc2a3" : "#a65a46", ribs = bare ? "#ddd0b0" : "#d09774", count = near ? 16 : 10;
     const ring = (a, b, y, h, color) => M.cyl(a * r, b * r, h * r, count, color, x, bottom + y * r, z, { cap: false });
     ring(1, .98, 0, .46, "#d8bb91");
     ring(.98, 1.04, .46, .05, pale);
@@ -191,7 +264,9 @@ const malteseBuilding = (() => {
     const garden=setback>1 && !shop && !church && pitch>2.71 && gap>=2.36;
     const deckStyle=hash2(value,298);
     const joinery=hash2(value,322);
-    const whitewash=traditional && !ursula && hash2(value,116)<(village ? .4 : .21);
+    const valletta=traditional && inValletta(X,Z);
+    const stacks=valletta || traditional && district==="town" && !ursula;
+    const whitewash=traditional && !ursula && hash2(value,116)<(village ? .4 : valletta ? .07 : stacks ? .1 : .21);
     const covered=modern && primary && w>=3.35 && floors>1 && pitch>2.39;
     const slab=pick(["#e0cdae","#f7f3eb","#fdf0d7","#efe2cb"],hash2(value,311));
     const surround=pick(["#f5e5c7","#f7eedc","#f2e5d0","#ead6b8","#fff4de"],hash2(value,79));
@@ -678,7 +753,9 @@ const malteseBuilding = (() => {
           const gw=gap-.21, gh=Math.min(pitch-.41,2.44);
           pane(u,ground-.14,gw,gh+.14,.079,iron);
           const panel=pick(["#847a70","#b4ada1","#706558","#576463"],hash2(value,461));
-          for(let k=0;k<13;k++) pane(u,ground+k*gh/13,gw-.16,gh/13-.022,.102,panel,2);
+          pane(u,ground,gw-.16,gh-.02,.1,panel,3);
+          const seam="#"+rgbOf(panel).map(v=>Math.round(v*.62).toString(16).padStart(2,"0")).join("");
+          for(let k=1;k<13;k++) pane(u,ground+k*gh/13,gw-.16,.014,.107,seam);
           for(const e of [-1,1]) box(u+e*gw*.49,ground,.082,gh,.131,.115,iron);
           box(u,ground+.9,.24,.047,.045,.139,iron);
           box(u,ground+gh,gw+.14,.17,.39,.14,pale);
@@ -689,7 +766,10 @@ const malteseBuilding = (() => {
             const px = x(u, setback), pz = z(u, setback);
             const local = groundH(M.x + M.ox + M.c * px + M.s * pz, M.z + M.oz - M.s * px + M.c * pz) - M.y;
             entrance(u, Number.isFinite(local) ? local : ground, !elaborate);
-          } else pane(u, ground - .12, Math.min(1.4, gap * .58), Math.min(2.48, H - ground), .025, timber);
+          } else {                                     // plain two-leaf door in a stone frame
+            const dw=Math.min(1.2,gap*.5), dh=Math.min(2.4,H-ground);
+            pane(u,ground-.12,dw+.34,dh+.2,.02,pale,3); pane(u,ground-.12,dw,dh,.035,timber,2); pane(u,ground-.12,.03,dh,.045,iron);
+          }
           continue;
         }
         const q = hash2(value + j, level + 17);
@@ -711,7 +791,36 @@ const malteseBuilding = (() => {
           gallery(u,y+.09,false);
           continue;
         }
-        if (!ochreSide && hasGallery && (level === 1 || (rich && level === 2 && hash2(value,32)>.38)) &&
+        if (stacks && !ursula && street && level && level<6 && gap>1.9 && pitch>2.56 && y>ground+2.3) {
+          // Balconies climb the street fronts in stacks: closed timber boxes,
+          // and open iron ones on carved stone brackets.
+          const stack=hash2(value+j*13,611);
+          if((j===mid ? stack<.8 : cols>2 && stack<.24) && hash2(value+j,level+90)<.84) {
+            const open=hash2(value+j*7,level+703)<(stack<.36?.2:.62);
+            if(near && M.n+130<budget) gallery(u,y+.09,open);
+            else {
+              const width=Math.min(3.18,gap*.91),h=Math.min(2.51,pitch-.42);
+              box(u,y+.09,width+.21,.16,.97,.44,pale,3);
+              if(!open) {
+                box(u,y+.25,width,h-.16,.82,.4,timber,2); pane(u,y+.92,width-.2,h-.965,.826,"#496270",5);
+                if(near) {
+                  // The same joinery with fewer mouldings, once a wall has spent its allowance.
+                  box(u,y+h+.09,width+.22,.122,.99,.45,timber);
+                  for(const e of [-1,1]) {
+                    pane(u+e*width/6,y+.92,.09,h-.965,.84,timber);
+                    M.box(.162,.416,.26,"#d3b88f",x(u+e*width*.36,.23),y-.322,z(u+e*width*.36,.23),{ry,tx:1.6,tz:3.34,trim:3});
+                    M.pane(.6,h-.965,"#526977",x(u+e*(width/2+.017),.42),y+.92,z(u+e*(width/2+.017),.42),{ry:ry+e*Math.PI/2,trim:5});
+                  }
+                  pane(u,y+h-.45,width-.08,.07,.85,timber);
+                  for(const e of [-1,0,1]) pane(u+e*width/3,y+.34,width/3-.17,.42,.83,shadow);
+                  for(const e of [-1,0,1]) pane(u+e*width/3,y+.38,width/3-.25,.34,.845,timber,2);
+                }
+              } else { box(u,y+1.13,width,.075,.087,.858,iron); pane(u,y+.24,width*.57,h-.19,.08,"#3e5562",5); }
+            }
+            continue;
+          }
+        }
+        if (!ochreSide && !stacks && hasGallery && (level === 1 || (rich && level === 2 && hash2(value,32)>.38)) &&
             j===mid && y>ground+2.3 && M.n+100<budget) {
           gallery(u, y+.09, village ? q<.78 : level===1 ? q<.19 : q<.52);
           continue;
@@ -752,8 +861,7 @@ const malteseBuilding = (() => {
           pane(u,sill,width,h,.07,"#44515a",5);
           pane(u,sill,.037,h,.086,timber,2);
           const length=h*(cottage ? .97 : .31+.66*hash2(value+j,level+37));
-          pane(u,sill+h-length,width-.06,length,.092,color,2);
-          for(let n=1;n<15;n++) pane(u,sill+h-length*n/15,width-.07,.017,.115,shadow);
+          pane(u,sill+h-length,width-.06,length,.092,color,2.75);
           for(const e of [-1,1]) pane(u+width*e*.31,sill+h-length,.02,length,.116,"#ac9f89");
           box(u,sill+h,width+.22,.103,.24,.12,timber,2);
           box(u,sill-.112,width+.34,.115,.28,.12,pale,3);
@@ -855,18 +963,15 @@ const malteseBuilding = (() => {
             const angled=rich && joinery>.34 && q<.74;
             const swing=angled ? .48+.47*hash2(value+j,e) : 0;
             const theta=ry-e*swing,d=.263+.204*Math.sin(swing);
-            if(rich) M.box(.412,h,.058,timber,x(k,d),sill,z(k,d),{ry:theta,trim:2});
-            else pane(k,sill,.412,h,.083,timber,2);
+            if(rich) M.box(.412,h,.058,timber,x(k,d),sill,z(k,d),{ry:theta,trim:2.75});
+            else pane(k,sill,.412,h,.083,timber,2.75);
             if ((!level || rich) && free > 70) {
-              const count=rich?11:5;
               const strip=(t,width,height,offset,tone)=>{
                 const u=k-e*offset*Math.sin(swing),depth=d+offset*Math.cos(swing);
                 M.pane(width,height,tone,x(u,depth),sill+h*t,z(u,depth),{ry:theta});
               };
-              if(rich) {
-                for(let i=1;i<=count;i++) strip(i/(count+1),.333,.031,.037,"#282e27");
-                for(const t of [.091,.867]) strip(t,.387,.045,.052,iron);
-              } else for(let i=1;i<=count;i++) pane(k,sill+h*i/(count+1),.335,.026,.102,"#283932");
+              if(rich) for(const t of [0,.47,.95]) strip(t,.412,.075,.04,timber);
+              else for(const t of [0,.95]) pane(k,sill+h*t,.412,.07,.1,timber);
             }
           }
           if (!rich && free >= 28) box(u, sill - .097, width + .31, .098, .265, .09, pale);
@@ -892,10 +997,11 @@ const malteseBuilding = (() => {
     const church = /^(church|cathedral|chapel|basilica)$/.test(type);
     // Favour limestone and timber within the old towns of Valletta, Mdina and Victoria.
     const x0 = M.ox + M.x, z0 = M.oz + M.z;
-    const oldTown = (x0 - 42788) ** 2 + (z0 - 22322) ** 2 < 785 ** 2
+    const valletta = inValletta(x0, z0);
+    const oldTown = valletta
       || (x0 - 32830) ** 2 + (z0 - 23732) ** 2 < 414 ** 2
       || (x0 - 18064) ** 2 + (z0 - 6172) ** 2 < 504 ** 2;
-    const swieqi = x0>38900 && x0<40330 && z0>19130 && z0<20300;
+    const swieqi = x0>38640 && x0<40400 && z0>19130 && z0<20420;
     const district=maltaSettlement(x0,z0);
     const town=district==="town" && !oldTown;
     // Tall residential blocks around the northern bays have stacked open
@@ -906,12 +1012,18 @@ const malteseBuilding = (() => {
     const kind = church ? "church" : works ? "works" : modern ? (swieqi || flats || (type==="apartments" && hash2(seed,37)<.65) ? "terrace" : "modern") : "traditional";
     const floors = clamp(Math.round(height / (church ? 7 : works ? 5.6 : 3.23)), 1, 18);
     const village = Math.hypot(x0-27344,z0-15426)<95;
+    // One mapped block in a town is usually a row of separate houses. Its
+    // street fronts are split into plots, each with its own age and colours.
+    const mixed = Boolean(fronts) && town && !works && !church && !(swieqi && floors>5) && floors<=8 && !/^(hotel|office|commercial)$/.test(type) &&
+      points.some(([x,z],i)=>{ const [u,v]=points[(i+1)%n]; return fronts[i] && Math.hypot(u-x,v-z)>=(swieqi?4.5:11); });
+    const plot = key => !mixed ? kind : swieqi && hash2(key,613)<.74 ? "suburb" : hash2(key,611)<(floors<=4 ? .72 : floors<=6 ? .46 : .2) ? "traditional" : kind==="traditional" ? "terrace" : kind;
     const coast=district==="coastal";
+    const finishOf = key => plot(key)==="suburb" ? suburbFinish(key) : wallFinish(key,plot(key)==="traditional",oldTown,district,valletta);
     const [wall,finish] = coast && !church && !works ? [pick(["#e8e3d6","#9cc1bd","#ccaf8a","#f0ede4","#d1cec3"],hash2(seed,91)),24] :
       village ? [pick(["#bc573f","#579089","#b48a4c","#687f90","#a16b4b"],hash2(seed,16)),8] :
       type==="greenhouse" ? ["#abc3be",24] :
-      church ? [pick(limestone,hash2(seed,7)),8] : wallFinish(seed,kind==="traditional",oldTown,district);
-    const timber = oldTown && hash2(seed, 90)<.45 ? pick(["#cea873","#f1dfc4","#94755a","#447655"],hash2(seed, 31)) : pick(paint, hash2(seed,19));
+      church ? [pick(valletta?honey:limestone,hash2(seed,7)),8] : wallFinish(seed,kind==="traditional",oldTown,district,valletta);
+    const timber = valletta ? pick(joiner,hash2(seed,19)) : oldTown && hash2(seed, 90)<.45 ? pick(["#cea873","#f1dfc4","#94755a","#447655"],hash2(seed, 31)) : pick(paint, hash2(seed,19));
     const [r, g, b] = rgbOf(wall), top = rgbOf(works ? "#989b9a" : modern ? "#ded9cb" : "#ccbaa2");
     // Use shared wall vertices and a separate cap for a crisp roof edge.
     // Earcut gives positive signed XZ area, so reverse its faces to point up.
@@ -922,7 +1034,7 @@ const malteseBuilding = (() => {
     // soffit join the recessed wall to neighbouring streets at the corners.
     let insetFace=-1, setback=0;
     const villa=town && height<9.3 && !modern && hash2(seed,247)<.43;
-    if(facing && !works && !church && !oldTown && (modern || villa) &&
+    if(facing && !mixed && !works && !church && !oldTown && (modern || villa) &&
        longest>6 && Math.abs(area)>longest*10) {
       let longestFront=5.19;
       for(let i=0;i<n;i++) {
@@ -973,16 +1085,16 @@ const malteseBuilding = (() => {
         M.t(a+1,k+3,b+1);M.t(a+1,k+1,k+3);
         continue;
       }
-      if (kind === "traditional" && (longest >= 28 || facing?.[i])) {
+      if ((kind === "traditional" || mixed && facing[i]) && (longest >= 28 || facing?.[i])) {
         const p = points[l], q = points[h];
-        const count = lots(Math.hypot(q[0] - p[0], q[1] - p[1]),facing?.[i]);
+        const count = lots(Math.hypot(q[0] - p[0], q[1] - p[1]),facing?.[i],mixed);
         if (count > 1) {
           // Give each terrace its own stone and weathering. Split the shell
           // itself so colour boundaries cannot flicker against another face.
           M.room(count * 4, count * 6);
           for (let part = 1; part <= count; part++) {
             const key = seed + i * 97 + part * 719;
-            const [colour,material]=wallFinish(key,true,oldTown,district);
+            const [colour,material]=finishOf(key);
             const [r,g,b]=rgbOf(colour);
             const fade = .85 + hash2(key, 52) * .113, f = M.n;
             for (const t of [(part - 1) / count, part / count]) {
@@ -1040,19 +1152,39 @@ const malteseBuilding = (() => {
       const limit = Math.min(budget, M.n + Math.ceil((budget - M.n) * weight / Math.max(weight,remaining)));
       // One mapped building can contain a whole terrace. Keep the shell and
       // vertex cap, but assign separate doorways and paint to houses in the row.
-      const row = (kind === "traditional" || kind === "terrace") && length >= 10;
-      const count = row ? lots(length,street) : 1;
+      const row = (kind === "traditional" || kind === "terrace" || mixed && street) && length >= 10;
+      const count = row ? lots(length,street,mixed) : 1;
       const begin = M.n;
       let start = a, allowance = 0;
       for (let part = 1; part <= count && (street || M.n < limit); part++) {
         const t = part / count, key = seed + i * 97 + part * 719;
         const end = part === count ? b : a.map((v, k) => v + (b[k] - v) * t);
-        const paintwork = count === 1 ? timber : pick(paint, hash2(key, 49));
+        const paintwork = count === 1 ? timber : pick(valletta ? joiner : town && hash2(key,50)<.72 ? bright : paint, hash2(key, 49));
         const onUrsula=street && maltaStreets.ursulaLane(x0+(start[0]+end[0])/2,z0+(start[1]+end[1])/2);
-        const extra=street ? (near ? (onUrsula?2150:LOW?570:1120) : 56) : 0;
+        const extra=street ? (near ? (onUrsula?2150:LOW?570:valletta?1500:1120) : valletta?104:56) : 0;
         allowance+=extra;
         const detailLimit=begin+(limit-begin)*t+allowance;
-        frontage(M,start,end,height,floors,kind,paintwork,key,primary||row,near,detailLimit,street,i===insetFace?setback:0);
+        if(street && plot(key)==="suburb" && house(M,start,end,height,near,key,x0,z0)) { start=end; continue; }
+        frontage(M,start,end,height,floors,street?(plot(key)==="suburb"?"terrace":plot(key)):kind,paintwork,key,primary||row,near,detailLimit,street,i===insetFace?setback:0);
+        if(mixed && street) {                          // uneven skyline: parapets, and rooms set back on some roofs
+          const lx=end[0]-start[0], lz=end[1]-start[1], len=Math.hypot(lx,lz), ry=Math.atan2(-lz,lx), roll=hash2(key,640);
+          const [tone,surface]=finishOf(key);
+          const at=(d,size,h,deep,y=height)=>M.box(size,h,deep,tone,(start[0]+end[0])/2+lz/len*d,y,(start[1]+end[1])/2-lx/len*d,{ry,trim:surface/8});
+          if(len>3) {
+            const rise=.35+1.1*hash2(key,641)**2; at(.13,len-.03,rise,.24,height-.02);
+            // On an L-shaped plan the room would hang over the yard.
+            const over=[-.41,0,.41].every(e=>[2.9,5.2,7.5].every(d=>{
+              const u=(start[0]+end[0])/2+lx*e+lz/len*d, v=(start[1]+end[1])/2+lz*e-lx/len*d;
+              let within=false;
+              for(let k=0,q=points.length-1;k<points.length;q=k++) {
+                const [a,b]=points[k], [c,e2]=points[q];
+                if(b>v!==e2>v && u<(c-a)*(v-b)/(e2-b)+a) within=!within;
+              }
+              return within;
+            }));
+            if(roll<.3 && over) { at(5.2,len*.82,2.75,4.4); if(near) M.pane(1.6,1.7,"#4a5b66",(start[0]+end[0])/2+lz/len*2.97,height+.3,(start[1]+end[1])/2-lx/len*2.97,{ry,trim:5}); }
+          }
+        }
         start = end;
       }
       budget+=allowance;
