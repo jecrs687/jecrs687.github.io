@@ -40,10 +40,10 @@ YARDS = [([(42281.5, 22620.5), (42289, 22622), (42289, 22634), (42279, 22640), (
 OUT = pathlib.Path(__file__).parents[2]/'public/world/malta/valletta-ground.bin.gz'
 
 
-def survey(cache, layer):
+def survey(cache, layer, place='valletta', area=SURVEY):
     """A layer of the laser survey, one height every metre. Its heights are whole metres."""
-    path = cache/f'valletta_{layer}.tif'
-    west, east, south, north = SURVEY
+    path = cache/f'{place}_{layer}.tif'
+    west, east, south, north = area
     if not path.exists():
         cache.mkdir(parents=True, exist_ok=True)
         download.fetch(f'{download.SERVICE}/{layer}/ows?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage'
@@ -52,9 +52,10 @@ def survey(cache, layer):
     return rasterio.open(path)
 
 
-def game_grid(raster, step):
+def game_grid(raster, step, edges=(WEST, EAST, NORTH, SOUTH)):
     """The survey at the points of a grid in game metres."""
-    x, z = np.meshgrid(np.arange(WEST, EAST+.1, step), np.arange(NORTH, SOUTH+.1, step))
+    west, east, north, south = edges
+    x, z = np.meshgrid(np.arange(west, east+.1, step), np.arange(north, south+.1, step))
     longitude, latitude = files.degrees(x, z)
     east, north = transform('EPSG:4326', raster.crs, longitude.ravel(), latitude.ravel())
     column, row = ~raster.transform*(np.array(east), np.array(north))
@@ -120,6 +121,14 @@ def without_shafts(heights, widest=60):
     return np.where(small, filled, heights)
 
 
+def pack(path, west, north, heights):
+    """Write heights in metres, one every STEP metres, in the format described above."""
+    tenths = np.rint(heights*10).astype(int)
+    rows, columns = tenths.shape
+    steps = np.diff(tenths.ravel(), prepend=0).astype('<i2').tobytes()
+    files.pack(path, struct.pack('<4h', west//STEP, north//STEP, columns, rows) + steps[::2] + steps[1::2])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--cache', type=pathlib.Path, default=pathlib.Path.home()/'.cache/malta-survey')
@@ -127,10 +136,7 @@ def main():
     options = parser.parse_args()
     ground, surface = (game_grid(survey(options.cache, layer), 1) for layer in (download.GROUND, download.HEIGHTS))
     fine = smoothed(smoothed(without_shafts(without_yards(with_bridge(ground, surface)))))
-    heights = np.rint(fine[::STEP, ::STEP]*10).astype(int)
-    rows, columns = heights.shape
-    steps = np.diff(heights.ravel(), prepend=0).astype('<i2').tobytes()
-    files.pack(options.out, struct.pack('<4h', WEST//STEP, NORTH//STEP, columns, rows) + steps[::2] + steps[1::2])
+    pack(options.out, WEST, NORTH, fine[::STEP, ::STEP])
 
 
 if __name__ == '__main__':

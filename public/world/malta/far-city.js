@@ -137,7 +137,7 @@ const farCity = (() => {
     const {area,longest,axis}=outline(f);
     if(Math.abs(area)<(detail?6:22)) return;
     const ys=pts.map(([x,z])=>malta.height(x,z)), {base,top}=malta.levels(f,ys), height=top-base;
-    if(!(height>0) || base<-1) return;
+    if(!(height>0) || base<-1 && !f.port) return;   // Portomaso builds in the water
     const type=malta.kinds[f.type];
     // Landmarks and churches keep the shape that they have close by.
     scratch.reset(out.x,out.z); scratch.at(pts[0][0],base,pts[0][1],0);
@@ -261,7 +261,9 @@ const farCity = (() => {
   function* roadsOf(i,j) {
     const k=i*100+j;
     if(!streets.has(k)) {
-      const {features,land}=yield* malta.square(i,j), list=features.filter(f=>f.type===100), posts=[];
+      const {features,land}=yield* malta.square(i,j), posts=[];
+      maltaCarParks.prepare(features);
+      const list=features.filter(f=>f.type===100 && !f.aisle);
       for(const f of list) if(malta.lampRoad(f)) malta.lampSpots(f.val,f.pts,34,(x,z)=>posts.push(x,z));
       streets.set(k,{roads:list.map(f=>[f.val,f.gravel||f.farm||f.country?1:f.walk||f.setts?2:0,...f.pts.flat()]),posts,land});
     }
@@ -308,7 +310,7 @@ const farCity = (() => {
     for(const f of plots) if(f.type===122) { trace(f); paint.fillStyle="#66703f"; paint.fill(); }
     for(const f of plots) if(f.type===121) { trace(f); paint.closePath(); paint.fillStyle="#62bccb"; paint.fill(); }
     yield;
-    for(const f of data.features) if(f.type===104||f.type===105) { trace(f); paint.fillStyle=f.type===104?"#c9bda3":"#8d8983"; paint.fill(); }
+    for(const f of data.features) if(f.type===104||f.type===105) { trace(f); paint.fillStyle=f.type===104?"#c9bda3":maltaCarParks.finish(f)==="#ff00ff"?"#77747a":"#b9ad98"; paint.fill(); }
     paint.lineCap=paint.lineJoin="round";
     // The sand beaches, paler than anything else on this picture: that is how the shader tells them. Ramla is red.
     for(const s of malta.sands) if(Math.abs(s.x-t.x0-HALF)<HALF+s.reach && Math.abs(s.z-t.z0-HALF)<HALF+s.reach) {
@@ -391,7 +393,7 @@ const farCity = (() => {
   function* land(t,detail) {
     const n=detail?64:32, step=SIDE/n, side=n+3, ys=new Float32Array(side*side);
     for(let j=0;j<side;j++) {
-      for(let i=0;i<side;i++) ys[j*side+i]=malta.height(t.x0+(i-1)*step,t.z0+(j-1)*step);
+      for(let i=0;i<side;i++) { const x=t.x0+(i-1)*step, z=t.z0+(j-1)*step; ys[j*side+i]=portomaso.lowest(x,z) ?? coastGround.lowest(x,z) ?? malta.height(x,z); }
       if(j%6===0) yield;
     }
     // The corners just off the shore move onto it, so that the edge of a cliff follows the coast and not the squares of
@@ -629,6 +631,8 @@ const farCity = (() => {
         float d=length(vEye.xz);
         if(d<uAir.z*.97) discard;
         vec3 p=vEye+cameraPosition, n=normalize(vN);
+        // The mirror of the water looks up from below the sea: the bottom of the sea would stand in it as a dark wall.
+        if(cameraPosition.y<-.5 && p.y<-.4) discard;
         float shore=(texture2D(coast,(vMap*256.+.5)/257.).r-.5)*40., deep=max(0.,-shore);
         bool wet=p.y<1.2;
         if(deep>16. && wet) discard;

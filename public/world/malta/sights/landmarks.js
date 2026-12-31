@@ -1,9 +1,9 @@
 // Landmark shells use the same streamed meshes and surveyed collision rings as
 // the rest of Malta. Match by position, since offsets change on a map rebuild.
 "use strict";
-const maltaDetails=[vallettaSights,centralSights,northernSights,harbourSights,stJuliansSights,vallettaWalls,maltaStairs,vallettaChurches,stPublius,floriana,{build:mostaSolids}];
+const maltaDetails=[vallettaSights,centralSights,northernSights,harbourSights,stJuliansSights,portomaso,vallettaWalls,maltaStairs,vallettaChurches,stPublius,floriana,{build:mostaSolids}];
 function maltaRoof(f,base,standard) {
-  if(f.mer || f.spi) return f.top;
+  if(f.mer || f.spi || f.port) return f.top;
   for(const site of maltaDetails) {
     const height=site.roof?.(f,base,standard);
     if(height!=null) return height;
@@ -13,7 +13,6 @@ function maltaRoof(f,base,standard) {
   if(f.site==="mercury") return 148;
   if(f.site==="podium") return 33.6;
   if (isMosta(f)) return base+55;
-  if (isPortomaso(f)) return base+97.5;
   if (isStJohns(f)) return 68;
   return standard;
 }
@@ -28,7 +27,7 @@ function maltaDeck(f,top) {
 // The terraces of the forts are bare rock, dust and dry weeds, each a little different. Drawn as rough ground (tag 29).
 const fortDeck=f=>["#b5aa97","#a59b88","#978f7e","#ada08b"][Math.floor(4*hash2(f.id,83))];
 const mapped=(type,x,z)=>f=>f.type===type && Math.abs(f.x0-x)<1 && Math.abs(f.z0-z)<1;
-const isMosta=mapped(3,34849.7,21041.2), isPortomaso=mapped(8,40866.5,19724.2), isStJohns=mapped(3,42672.2,22419.7);
+const isMosta=mapped(3,34849.7,21041.2), isStJohns=mapped(3,42672.2,22419.7);
 // Local +Z points out across the square, normal to the portico frontage.
 const mostaPlace={x:34878,z:21087.5,ry:Math.atan2(9.5,33.9),y:()=>groundH(34889,21119)};
 function maltaLandmarks(f,m,near,base,top) {
@@ -37,16 +36,10 @@ function maltaLandmarks(f,m,near,base,top) {
   if (maltaSites.draw(f,m,near)) return true;
   // malta/valletta/st-johns.js draws the cathedral and swaps the plain front for the detailed one.
   if (isStJohns(f)) return true;
-  const mosta=isMosta(f);
-  if (!mosta && !isPortomaso(f)) return false;
+  if (!isMosta(f)) return false;
   const prev = [m.x+m.ox, m.y, m.z+m.oz, m.ry];
-  if (mosta) {
-    m.at(mostaPlace.x,mostaPlace.y(),mostaPlace.z,mostaPlace.ry);
-    mostaRotunda(m,near);
-  } else {
-    m.at(40881.9,top-97.5,19739.6,-Math.atan2(20.2,20.3));
-    portomasoTower(m,near,top-base);
-  }
+  m.at(mostaPlace.x,mostaPlace.y(),mostaPlace.z,mostaPlace.ry);
+  mostaRotunda(m,near);
   m.at(...prev);
   return true;
 }
@@ -353,77 +346,6 @@ function mostaRotunda(m,near) {
     m.cyl(.09,.09,.8,5,dark,x,25,z);
     m.beam([x-1.6,25.75,z],[x+1.6,25.75,z],.09,dark);
   }
-}
-
-// Portomaso Business Tower. Use the mapped 97.5 m roof line. Terracotta
-// piers flank a sheer blue bay on every side; the bay climbs past two
-// setbacks to a wide teal roof slab with a lattice mast on top.
-function portomasoTower(m,near,height) {
-  const clay="#dd8a50", joint="#985433", glass="#a5cdf2", teal="#1f6d84", silver="#d9d9d4";
-  const foot=97.5-height, W=14.3, D=7.48, both=[-1,1];
-  m.box(28.3,87.6-foot,14.66,"#7aa9d8",0,foot,0,{glow:2});
-  m.box(29.2,20.4-foot,15.56,clay,0,foot,0,{trim:3});
-  // Setbacks: the clay shoulders stop first, then a narrower pair.
-  m.box(28.9,.9,15.26,"#7aa9d8",0,87.6,0,{glow:2});
-  m.box(19.8,5.2,13.6,clay,0,88,0,{trim:3});
-  for(let i=0;i<4;i++) {
-    const ry=i*Math.PI/2, c=Math.cos(ry), s=Math.sin(ry), end=i%2;
-    const half=end?D:W, d=end?W:D, bay=end?3.7:7.1, pier=end?[3.7,6.5]:[7.1,12.9];
-    const box=(u,y,o,w,h,t,col,opt)=>m.box(w,h,t,col,c*u+s*(d+o),y,c*(d+o)-s*u,{ry,...opt});
-    const panel=(u,y,o,w,h,col,opt)=>m.pane(w,h,col,c*u+s*(d+o),y,c*(d+o)-s*u,{ry,...opt});
-    for(const a of both) {
-      const u=a*(pier[0]+pier[1])/2,w=pier[1]-pier[0];
-      box(u,foot,.12,w,88.7-foot,.66,clay,{trim:3});
-      box(u,88.7,.12,w+.12,.28,.78,"#b5673a");
-      for(let j=0;j<(near?24:0);j++) {
-        // Tile courses, with a deeper joint at every second floor.
-        const y=3.4+3.6*j;
-        panel(u,y,.462,w-.02,j%2?.05:.13,joint,{trim:3});
-        if(j%2) for(const q of [.9,1.8,2.7]) panel(u,y-1.8+q,.462,w-.02,.026,"#b0683c",{trim:3});
-      }
-    }
-    // The central bay stands slightly proud and runs the whole height.
-    const top=end?87.6:95.7;
-    if(!end) m.box(bay*2,95.7-foot,.5,"#7aa9d8",c*0+s*(d+.05),foot,c*(d+.05),{ry,glow:2});
-    const cols=near?Math.round(bay*2/1.58):1, rows=near?Math.floor((top-4.4)/1.8):12, w=bay*2/cols, h=(top-4.4)/rows;
-    for(let j=0;j<rows;j++) for(let k=0;k<cols;k++) {
-      const f=hash2(k+8*i,j), u=(k-(cols-1)/2)*w, lit=near&&f>.95;
-      panel(u,4.4+j*h,.32,w-(near?.05:0),h-.05,f<.3?"#8fbfea":f<.6?glass:"#bcdcf8",{glow:2});
-      // Ceiling lights show as a thin line behind the mirror glass.
-      if(lit) panel(u,4.55+j*h+h*.7,.335,w-.2,.13,"#cfbf97",{trim:3,glow:NIGHT});
-    }
-    // Glazed corners between the piers and the edge of the tower.
-    for(const a of both) for(let j=0;j<(near?37:9);j++) {
-      const n=near?37:9, h=67.2/n, u=a*(pier[1]+half)/2;
-      panel(u,20.4+j*h,.02,half-pier[1]-.04,h-.05,j%3?glass:"#7cb0e0",{glow:2});
-    }
-    // Shadowed entrance hall below the first course.
-    panel(0,.05,.33,bay*2,4.2,"#48728b",{trim:5});
-    if(near) for(let k=-2;k<=2;k++) box(k*bay*.4,0,.4,.2,4.35,.24,silver);
-    box(0,4.3,.34,bay*2,.32,.5,teal);
-    if(near) for(const a of both) box(a*bay*.55,38+26*(a>0),.34,.12,.12,.3,"#26343d");
-  }
-  m.box(22,.5,16.4,teal,0,95.7,0,{tx:1.06,tz:1.08});
-  m.box(23.4,1.3,17.8,teal,0,96.2);
-  m.box(6.2,1.5,5,"#c9cbc8",0,97.5);
-  // Square lattice mast with dishes, drum aerials and a white radome.
-  const at=(y,a,b)=>{const r=lerp(1.25,.62,(y-99)/8.4);return [a*r,y,b*r];};
-  for(const a of both) for(const b of both) m.beam(at(99,a,b),at(107.4,a,b),.085,silver);
-  for(let j=0;j<(near?6:2);j++) {
-    const h=8.4/(near?6:2),y=99+j*h;
-    for(const a of both) {
-      m.beam(at(y,a,-a),at(y+h,a,a),.05,silver);m.beam(at(y,-a,a),at(y+h,a,a),.05,silver);
-      if(near) { m.beam(at(y+h,a,-1),at(y+h,a,1),.05,silver);m.beam(at(y+h,-1,a),at(y+h,1,a),.05,silver); }
-    }
-  }
-  m.cyl(.52,.52,3.6,10,"#efefea",0,107.4);
-  m.cyl(.3,.12,2.1,8,silver,0,111);
-  for(let j=0;j<(near?8:4);j++) {
-    const a=j*2.4,y=102.4+.62*j,[x,z]=[1.35*Math.cos(a),1.35*Math.sin(a)];
-    m.beam([0,y+.3,0],[x,y+.3,z],.05,silver);
-    if(j%3===2) m.blob(.55,.55,.3,"#efefea",x*1.15,y+.3,z*1.15,{rough:0}); else m.box(.36,1.7,.24,"#efefea",x*1.1,y-.4,z*1.1,{ry:-a});
-  }
-  m.cyl(.16,.16,.34,8,"#ee402c",0,113.1,0,{glow:NIGHT});
 }
 
 // Local +Z points southwest across Misraħ San Ġwann. The right tower has

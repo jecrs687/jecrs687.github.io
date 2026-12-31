@@ -34,6 +34,8 @@ At the Dubliner, the comparison shows navy joinery, white trim, a high central w
 
 ## Hotel Juliani, Spinola rail and Church Street
 
+**Changed in December 2026.** The model showed Café Juliani on a front of 23 m that also covered its neighbour. The map of December 2026 has Wagamama on the ground floor and the survey shows separate houses, so the front is now 13.3 m wide with Wagamama and the hotel's door. Bianco's stands north of it, McDonald's and one more block south of it, and the hotel's tower behind (`bianco`, `juliani`, `mcd`, `slab` in `spinola.js`). The notes on the café below describe the older photographs.
+
 [Hotel Juliani](https://www.hoteljuliani.com/dining/cafe/) and [Café Juliani](https://www.cafejuliani.com/) place the café at 25 St George’s Road. The [hotel dining guide](https://www.hoteljuliani.com/dining/) distinguishes the street terrace from the upstairs restaurant. I used the street photographs to choose the limestone colour, recessed seating, columns, timber soffit, arched first-floor openings and burgundy shutters. The additional photographs below remain private alongside the earlier screenshots. The bearings are the requested camera directions. Contributed spheres can have substantial bearing offsets.
 
 | Private filename | Resolved viewpoint | Heading and pitch | Date and credit | Details used |
@@ -43,7 +45,7 @@ At the Dubliner, the comparison shows navy joinery, white trim, a high central w
 | world-sjlove.png | [35.9190453, 14.4900988](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9190453,14.4900988&heading=44&pitch=0) | 44°, 0° | Mar 2018, Luca Zacchi | Bearing through the opening, light travertine, boats and buoys |
 | world-sjhotel3.png | [35.9190453, 14.4900988](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9190453,14.4900988&heading=244&pitch=7) | 244°, +7° | Mar 2018, Luca Zacchi | Four freestanding inverted letters seen from the bay side, with a broad stone apron |
 
-The July 2022 Google Street View frame at [39 Church Street](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9216071,14.4915795&heading=45&pitch=0) is saved as `world-refportentry.png`. I used the photo for the Portomaso Shopping Complex entrance, curving glazing, dark garage recess, projecting slabs, red soffits, steelwork and stair proportions. The link requests the street area and may resolve to a different sphere. The temporary orange construction fencing is omitted.
+The July 2022 Google Street View frame at [39 Church Street](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9216071,14.4915795&heading=45&pitch=0) is saved as `world-refportentry.png`. I used the photo for the Portomaso Shopping Complex entrance, curving glazing, dark garage recess, projecting slabs, red soffits, steelwork and stair proportions. The link requests the street area and may resolve to a different sphere. The temporary orange construction fencing is omitted. The number of floors above follows the 2018 laser survey ([Portomaso](PORTOMASO.md)).
 
 The guide now arrives on the southern footway at (40706.6, 20090) and looks north across the bay to the café arches. The earlier arrival at (40665, 20094) stood in the roadway behind the LOVE sculpture (40675.9, 20086.8), under paving that hid the road. Looking across the letters from the bay is the intended reading direction. Other local comparison views look from (40670, 20058) towards the hotel, (40662, 20050.55) up the bus lane, and (40818, 19805) towards the shopping entrance. The bus stop has a level terrace and a lower pedestrian ledge. Geometry, floor counts, lettering, signs, furniture, colours and heights are estimates. The café and shopping centre are exterior models. The opposite shore, traffic density and background buildings still differ considerably from the photos. These dates document older street conditions and do not verify present-day tenants or finishes.
 
@@ -57,21 +59,48 @@ For the local comparison I used the same six muted cameras in `tools/review-malt
 
 ## Spinola Bay, rebuilt December 2026
 
-Plan coordinates in `malta/st-julians/spinola.js` are metres from (40700, 20000). The coast, walls, slipways and houses follow OpenStreetMap as of December 2026 (© OpenStreetMap contributors, ODbL). The atlas joined whole blocks into single outlines, so eleven of them are replaced by separate houses.
+Plan coordinates in `malta/st-julians/spinola.js` are metres from (40700, 20000), heights are metres above the sea. The coast, walls, slipways and houses follow OpenStreetMap as of December 2026 (© OpenStreetMap contributors, ODbL). The ground and the roofs come from Malta's 2018 laser survey and aerial photograph, the fronts from photographs of 2016 to December 2026.
 
-- `bed()` returns exact ground heights for the quays and the water beside them. `decks` lists the flat paving: quay .95 m, restaurant terrace 2.05 m, café terrace 4.95 m.
+- `relief` holds the surveyed ground from (-190, -120), one letter per 6 m, .35 m per step. `level()` blends it with the ground around the bay over 34 m and leaves Portomaso alone. On top of it come the coast road, the lane behind the cafés, the steps of Triq San Ġużepp and the terrace of Triq il-Kbira.
+- `bed()` returns exact ground heights for the quays and the water beside them. `decks` lists the flat paving: quay .95 m, restaurant terrace 2.05 m, boathouse terrace 5.95 m, café terrace 6.2 m.
 - The terrain grid has a node every two metres and can't form a vertical edge. It steps down behind each quay wall, where the paving hides it.
-- `houses` holds one row per building: outline, height, colour and the style of each front. `far()` draws plain outlines beyond the detailed area.
-- The bus and cars that stood in the lanes of St George's Road are gone. Traffic now uses them.
+- `houses` holds one row per building: outline, height, colour and the style of each front. `cleared` names the joined atlas outlines that they replace. `far()` draws plain outlines beyond the detailed area.
+- `place()` puts something in the bay both near and far. `W3D.put` alone draws nothing from afar when its far function is missing.
+- The mapped footpath behind San Giuliano is a straight line through the restaurant. `prepare()` bends it onto the paving of the lane.
 
-Check that every quay, stair and terrace can still be reached on foot, and that a swimmer can leave the water by a slipway.
+### Shops
 
-I found no openly licensed photograph of the whole bay newer than 2021 (there are single views from 2024), and no official report of building work there in 2025 or 2026. Newer changes may be missing.
+Names and places come from OpenStreetMap, December 2026. `shopfronts.js` holds one row per shop. MÉZ, Beer Dog and OyOy are restaurants in the boathouse vaults and are drawn by `boathouseWall()`. BNF and Saddles stood on the wrong houses and were moved. Colours, widths, awnings and furniture are ours; there are no logos.
+
+Left out, because no modelled wall fits their place: Stone Market, 123 Main Street, RE/MAX, the police station, Happy Dayz Shack, Fly Time and Badass Burgers.
+
+### Measured and estimated
+
+| Part | Basis |
+| --- | --- |
+| Coast, quays, slipways, house outlines | OpenStreetMap, December 2026 |
+| Ground, roof heights | 2018 survey in whole metres, so good to about half a metre. Later buildings are judged from photographs |
+| Café Cuba vaults, San Giuliano, Raffael, the nine boathouse arches | Counted in photographs of 2017, 2021 and 2026. Sizes scaled from the mapped length |
+| Names on the boards | OpenStreetMap entries checked between June 2025 and December 2026, and the restaurants' own pages |
+| Café terrace at 6.2 m | Estimate. The survey gives 6 to 7 m |
+| Window counts, balconies and colours of the upper floors | Estimate wherever no photograph shows them clearly |
+| Wall and shops of Triq il-Kbira, the paving between them | Estimate from two photographs |
+| Crane, work raft, moored boats and boats ashore | Seen in December 2026, but their exact places are an estimate |
+
+### The present state
+
+- A photograph of 3 December 2026 shows the former pink-arched house white with "For sale" boards, "Tova Terrace" in place of Costa Coffee under the round block, tower cranes behind the northern row and a work raft in the bay.
+- OpenStreetMap entries for Café Cuba and its neighbours were last checked on 6 December 2026, San Giuliano, Raffael, Girasole and Gululu on 19 June 2025, Manakis on 3 August 2025.
+- I found no official report of building work on the quay itself.
+
+Check that every quay, stair and terrace can still be reached on foot, that cars stay out of the houses, and that a swimmer can leave the water by a slipway.
 
 ### Photographs used for comparison
 
 No photograph is included in the game.
 
+- [St. Julian's Bsy - a view](https://commons.wikimedia.org/wiki/File:St._Julian%E2%80%99s_Bsy_-_a_view.jpg), Bronchalinox, 2026-12-03, CC BY 4.0
+- [Saint Julian's Bay in 2020.05](https://commons.wikimedia.org/wiki/File%3ASaint_Julian%27s_Bay_in_2020.05.jpg), CAPTAIN RAJU, 2020-09-08, CC BY-SA 4.0
 - [Bahía de Spinola, San Julián, isla de Malta, Malta, 2021-08-25, DD 01-08 PAN](https://commons.wikimedia.org/wiki/File%3ABah%C3%ADa_de_Spinola%2C_San_Juli%C3%A1n%2C_isla_de_Malta%2C_Malta%2C_2021-08-25%2C_DD_01-08_PAN.jpg), Diego Delso, 2021-08-25, CC BY-SA 4.0
 - [Bahía de Spinola, San Julián, isla de Malta, Malta, 2021-08-25, DD 14](https://commons.wikimedia.org/wiki/File%3ABah%C3%ADa_de_Spinola%2C_San_Juli%C3%A1n%2C_isla_de_Malta%2C_Malta%2C_2021-08-25%2C_DD_14.jpg), Diego Delso, 2021-08-25, CC BY-SA 4.0
 - [Palazzo Spinola](https://commons.wikimedia.org/wiki/File%3APalazzo_Spinola.jpg), Jaakko.kulta, 2024-04-18, CC0

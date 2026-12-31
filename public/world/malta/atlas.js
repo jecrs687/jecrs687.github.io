@@ -60,8 +60,13 @@ const malta = (() => {
   function altitude(x,z) {
     return sample(dem,columns,(x-9216)/16,(z+1024)/16)/2;
   }
+  // Three coasts have their measured ground (sights/coast-ground.js); a seam ties it to the rest.
   function height(x,z) {
-    const d = distance(x,z), quay = spinola.bed(x,z,d);
+    const share=coastGround.share(x,z);
+    return share===1 ? coastGround.height(x,z) : share ? lerp(natural(x,z),coastGround.height(x,z),share) : natural(x,z);
+  }
+  function natural(x,z) {
+    const d = distance(x,z), quay = spinola.bed(x,z,d) ?? portomaso.bed(x,z);
     if (quay != null) return quay;
     const deck=stJuliansSights.bridge(x,z);
     if (deck != null && d<4) return Math.max(deck,altitude(x,z)*smooth(0,9,d));
@@ -93,9 +98,8 @@ const malta = (() => {
     h=northernSights.level(x,z,h);
     h=centralSights.level(x,z,h);
     h=harbourSights.level(x,z,h);
-    h=stJuliansSights.level(x,z,h);
     h=vallettaWalls.level(x,z,h);
-    return Math.max(1.5,maltaSites.level(x,z,paceville.level(x,z,maltaStreets.level(x,z,h)))) * smooth(0,lerp(vallettaWalls.bank(x,z,Math.min(30,2.2 + Math.max(0,h-7))),17,sand),d);
+    return Math.max(1.5,maltaCarParks.level(x,z,maltaSites.level(x,z,paceville.level(x,z,maltaStreets.level(x,z,h))))) * smooth(0,northernSights.bank(x,z,lerp(vallettaWalls.bank(x,z,Math.min(30,2.2 + Math.max(0,h-7))),17,sand)),d);
   }
   // Only the local kilometre tiles are expanded into JS arrays. Their compact
   // binary source stays in memory for return journeys.
@@ -165,7 +169,7 @@ const malta = (() => {
           (!hamlet || f.pts.length>2 || Math.hypot(x1-x0,z1-z0)>32);
         // A short lane between town houses (32768) is paved, even where the map calls it unpaved.
         const alley=!!(flags&32768) && maltaSettlement(f.x0,f.z0)==="town";
-        f.gravel=!!(flags&1) && !alley || (f.wide<=5 && !(flags&10) && maltaSettlement(f.x0,f.z0)==="coastal");
+        f.gravel=!!(flags&1) && !alley || f.x0>24500 && f.x1<27200 && f.z0>8600 && f.z1<11000 || (f.wide<=5 && !(flags&10) && maltaSettlement(f.x0,f.z0)==="coastal");
         f.walk=!!(flags&2) && !(flags&8) || vallettaCore((x0+x1)/2,(z0+z1)/2);
         f.setts=!!(flags&2) && !f.walk;
         // Streets in Valletta are paved from wall to wall.
@@ -378,9 +382,9 @@ const malta = (() => {
     }
     return false;
   }
-  function onCarriageway(x,z) {
+  function onCarriageway(x,z,aisles=true) {
     return !!streetIndex.get(keyOf(x,z))?.some(({a,b,dx,dz,len,road})=>{
-      if(road.val<3 || road.walk) return false;
+      if(road.val<3 || road.walk || !aisles && road.aisle) return false;
       const t=clamp(((x-a)*dx+(z-b)*dz)/(len*len),0,1);
       return Math.hypot(x-a-t*dx,z-b-t*dz)<road.val*.5;
     });
@@ -390,7 +394,9 @@ const malta = (() => {
     if(s.r) return Math.hypot(dx,dz)<s.r+r;
     return Math.abs(dx*s.c-dz*s.s)<s.w+r && Math.abs(dx*s.s+dz*s.c)<s.d+r;
   }
-  function park(road,x,z,c,s,seed,bike=false) {
+  // bay: a marked place in a car park (streets/car-parks.js), where the next car stands closer than in the street.
+  // Says whether the car found room.
+  function park(road,x,z,c,s,seed,bike=false,bay=false) {
     if(Math.abs(x-cx)>extent+5 || Math.abs(z-cz)>extent+5 || maltaStreets.ursulaLane(x,z) || paceville.inLane(x,z)) return;
     if(Math.hypot(x-pub[0],z-pub[1])<15 || Math.hypot(x-40546,z-19504)<39 ||
        Math.hypot(x-42685,z-22475)<33 || distance(x,z)<3) return;
@@ -401,7 +407,7 @@ const malta = (() => {
        Math.hypot(x-42036,z-21867)<76 || Math.hypot(x-42316,z-22686)<36 ||
        Math.hypot(x-42394,z-22626)<43 || Math.hypot(x-42945,z-22214)<17) return;
     // Leave intersecting carriageways, including the approaches, clear.
-    for(const edge of streetIndex.get(keyOf(x,z)) || []) {
+    if(!bay) for(const edge of streetIndex.get(keyOf(x,z)) || []) {
       const {a,b,dx,dz,len}=edge;
       if(edge.road===road || edge.road.val<3 || edge.road.walk) continue;
       // A collinear continuation is not a junction. Leave a smaller
@@ -416,12 +422,12 @@ const malta = (() => {
     if(car && solids.get(keyOf(x,z))?.some(o=>o.car && o.kind===car.kind &&
       o.paint===car.paint && (x-o.x)**2+(z-o.z)**2<49)) car=maltaCars.spec(seed+501);
     const w=bike?1:car.length/2;
-    const half=bike?.37:.825, clearance=half+(bike?.12:.215);
+    const half=bike?.37:.825, clearance=bay?half:half+(bike?.12:.215);
     const slope=(groundH(x+s,z+c)-groundH(x-s,z-c))*.5;
     const grade=(groundH(x+c*w,z-s*w)-groundH(x-c*w,z+s*w))/(2*w);
     if(Math.abs(slope)>.125 || Math.abs(grade)>.19) return;
     // Test both axles and the centre against kerbs, walls and prior cars.
-    for(const t of [-w,0,w]) {
+    for(const t of bay?[half-w-.2,0,w-half+.2]:[-w,0,w]) {
       const u=x+c*t,v=z-s*t;
       if(maltaStairs.near(u,v,half+1)) return;
       if(solids.get(keyOf(u,v))?.some(o=>touches(o,u,v,clearance))) return;
@@ -457,6 +463,7 @@ const malta = (() => {
     }
     add(objects,x,z,{x,z,y,ry:Math.atan2(s,c),near:m=>maltaCars.draw(m,car),far:m=>maltaCars.draw(m,car,true)});
     maltaCars.shade(pavement,x,z,Math.atan2(s,c),car);
+    return true;
   }
   function parking(list) {
     const plazas=list.filter(f=>f.type===104);
@@ -759,7 +766,7 @@ const malta = (() => {
     }
   }
   // Comino has no street lamps.
-  const lampRoad=f=>f.type===100 && !f.gravel && !f.farm && f.val>=3 && !(f.x0>24500 && f.x1<27200 && f.z0>8600 && f.z1<11000);
+  const lampRoad=f=>f.type===100 && !f.aisle && !f.gravel && !f.farm && f.val>=3 && !(f.x0>24500 && f.x1<27200 && f.z0>8600 && f.z1<11000);
   // Lamps for every street that has no other light. Narrow lanes get the old lanterns, roads a steel arm.
   function lampRow(m,list,access) {
     for(const f of list) if(lampRoad(f)) lampSpots(f.val,f.pts,34,(x,z,h,ry)=>{
@@ -830,6 +837,7 @@ const malta = (() => {
     coastMap(x,z);
     yield;
     const list=nearby(x,z,extent+15), features=nearby(x,z,extent+15,streetTiles), wide=lists[1];
+    maltaCarParks.prepare(list);
     indexStreets(list);
     squares=w.squares=list.filter(f=>f.type===104);
     for(const f of list) if(f.type<100 && f.type!==10) indexArea(plots,f.x0,f.z0,f.x1,f.z1,f);
@@ -934,6 +942,7 @@ const malta = (() => {
       g.fillStyle=finish[layer];
       for (const f of list) if (f.type===102+layer) {
         if(layer===2) g.fillStyle=maltaPaved(f);
+        if(layer===3) g.fillStyle=maltaCarParks.finish(f);
         g.beginPath();
         for (const [a,b] of f.pts) g.lineTo(a,b);
         g.fill();
@@ -957,6 +966,7 @@ const malta = (() => {
         });
       }
     }
+    maltaCarParks.paint(g,list);
     if (Math.hypot(x-pub[0],z-pub[1])<260) {
       g.save(); g.translate(...pub); g.rotate(-angle);
       g.fillStyle="#ff0080"; g.fillRect(-37,-1,69,4); g.restore();
@@ -1022,15 +1032,17 @@ const malta = (() => {
     // Footways must not erase the centre of a crossing road.
     maltaDistricts.paving(g,x,z);
     for(const f of list) if(f.type===100 && f.walk) line(f,maltaPaved(f),f.val);
+    bayStreet.paving(g);
+    portomaso.underlay(g);
     // Carry the brickwork to the outer kerb even when a footprint's
     // foundation buffer overlaps the pavement.
     for(const f of list) if(f.type===100 && !f.walk && !f.shoulder && f.flags&16384 && maltaBrick(f))
       line(f,"#ff5080",f.val+2.36);
     yield* maltaPavements.lay(wide,g,list,features,x,z);
-    for(const f of list) if(f.type===100 && f.shoulder && !f.gravel && !f.walk)
+    for(const f of list) if(f.type===100 && f.shoulder && !f.gravel && !f.walk && !f.aisle)
       line(f,"#0000ff",f.val+1.1);
     for (const f of list) if (f.type===100 && !f.walk && f.val>2) {
-      line(f,f.gravel?"#ff0000":f.setts?"#ff30a8":"#ff00ff",f.val);
+      line(f,f.aisle || (f.gravel?"#ff0000":f.setts?"#ff30a8":"#ff00ff"),f.val);
     }
     maltaPavements.corners(g);
     // Paved approaches in historic squares where land-use polygons stop
@@ -1046,6 +1058,7 @@ const malta = (() => {
     maltaStreets.paving(g,x,z);
     maltaSites.paving(g);
     stJuliansSights.paving(g);
+    portomaso.paving(g);
   }
   function* furnish(x,z,list,features,wide,streetItems,street) {
     const g=pavement;
@@ -1077,6 +1090,8 @@ const malta = (() => {
     yield;
     maltaCanopy.populate(x,z,streetIndex,pavement,list,access);
     yield;
+    yield* maltaCarParks.furnish(wide,x,z,list,{extent,park,solid:roadSolid,
+      thing:(u,v,ry,near)=>add(objects,u,v,{x:u,z:v,y:groundH(u,v),ry,near}),free:(u,v)=>!indoors(u,v) && !onCarriageway(u,v,false)});
     parking(list);
     yield;
     yield* maltaStreetEdges(wide,list,streetIndex,x,z,pavement,access,street);
@@ -1245,18 +1260,20 @@ const malta = (() => {
   }
   async function openData() {
     if (ready) return;
-    const [base,ground,details,roofs,canopy,valletta]=await Promise.all([
+    const [base,ground,details,roofs,canopy,valletta,marina]=await Promise.all([
       readLayer("islands"),
       readLayer("ground"),
       readLayer("streets").catch(()=>null),
       readLayer("roofs").catch(()=>null),
       readLayer("canopy").catch(()=>null),
       readLayer("valletta").catch(()=>null),
+      readLayer("portomaso").catch(()=>null),
       loadDistricts()
     ]);
     // Optional layers leave the core atlas playable on a partial update.
     maltaCanopy.load(canopy);
     vallettaGround.load(valletta);
+    portomasoGround.load(marina);
     readRoofs(roofs,base.byteLength);
     if(details) for(let p=0;p+8<=details.byteLength;) {
       const a=details.getInt16(p,true), b=details.getInt16(p+2,true), size=details.getUint32(p+4,true);
@@ -1274,7 +1291,11 @@ const malta = (() => {
     for (let i=0;p<data.byteLength;i++) {
       const a=buffer.getInt16(p,true), b=buffer.getInt16(p+2,true), size=buffer.getUint32(p+4,true);
       p+=8;
-      if (i<n) coasts.set(key(a,b),new Int8Array(data,p,size));
+      if (i<n) {
+        const shore=new Int8Array(data,p,size);
+        portomaso.shore(shore,a*1024,b*1024);
+        coasts.set(key(a,b),shore);
+      }
       // Negative column keys store the surface overlay for the same tile.
       else if (tiles.has(key(a,b))) tiles.get(key(a,b)).more=[p,p+size];
       else tiles.set(key(a,b),{x:Math.abs(a)*1024,z:b*1024,start:p,end:p+size});

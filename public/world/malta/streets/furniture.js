@@ -40,7 +40,7 @@ function* maltaStreetEdges(m, list, index, cx, cz, pavement, access, solids) {
     (x-g.tx)**2+(z-g.tz)**2<24**2);
   m.at(0,0,0,0);
   for(const road of list) {
-    if(road.type!==100 || road.walk || road.val<3.3) continue;
+    if(road.type!==100 || road.walk || road.aisle || road.val<3.3) continue;
     for(let i=1,start=0,length=0;i<road.pts.length;i++) {
       start+=length;                             // metres along the whole road
       const [x,z]=road.pts[i-1], [u,v]=road.pts[i]; length=Math.hypot(u-x,v-z);
@@ -525,7 +525,7 @@ function* maltaStreetEdges(m, list, index, cx, cz, pavement, access, solids) {
         // Inside Valletta's walls there are none: only parapets above the sea.
         const city=(gx-42788)**2+(gz-22322)**2<785**2;
         const plot=city ? malta.distance(gx,gz)<22 && !vallettaWalls.near(gx,gz,7) : district==="town" ? garden || green || deep : rural || garden || wide || green || deep || run>.62;
-        const boundary=open && !passage && !apron && Math.hypot(gx-42739,gz-22290)>7 && plot && !stJuliansSights.open(gx,gz) &&
+        const boundary=open && !passage && !apron && Math.hypot(gx-42739,gz-22290)>7 && plot && !stJuliansSights.open(gx,gz) && !portomaso.open(gx,gz) &&
           (connects(mid-step) || connects(mid+step)) &&
           !junction(a,verge) && !junction(b,verge);
         if(boundary && verges<vergeCap) {

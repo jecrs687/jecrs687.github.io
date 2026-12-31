@@ -30,13 +30,6 @@ const maltaDistricts=(()=>{
       list.push(...courts);
       return false;
     }
-    if(f.x0===40837.2 && f.z0===19880.7){
-      // Set the apartment frontage behind the avenue's palm walk.
-      for(const p of f.pts) if((p[0]===40844.7 && p[1]===19909.1) || (p[0]===40872.1 && p[1]===19937.2)){
-        p[0]+=1.6;p[1]-=1.6;
-      }
-      f.z1=Math.max(...f.pts.map(p=>p[1]));
-    }
     // The straight hotel footprint cuts across its bowed curtain wall.
     // Reserve the corner for glass without widening into the carriageway.
     if(f.x0===40544.4 && f.z0===19385.1){
@@ -104,6 +97,8 @@ const maltaDistricts=(()=>{
       m.box(2.62,3.8,.42,i<6?"#51463f":stone,u,-.72,.31,{trim:1});
       if(i%3!==2)m.pane(2.32,2.39,"#343034",u,.25,.53,{trim:5});
     }
+    // Survey heights above the sea: the offices step down towards the round end. The wall behind is in malta/st-julians/portomaso.js.
+    const storeys=v=>Math.round(((v<19773.5?66:v<19778?61:v<19782?55:v<19786?50:45.6)-y-6.48)/3.79);
     for(let i=0;i<=11;i++) {
       const u=i*3-16.5;
       m.beam([u,6.63,2.73],[u+.91,29.5,2.73],.048,steel);
@@ -129,7 +124,7 @@ const maltaDistricts=(()=>{
       m.box(span,.053,.13,"#40546a",0,5.71,2.346);
       m.box(span,.042,.11,"#283c50",0,3.97,2.352);
       m.box(.062,3.2,.08,steel,-span*.5,3.32,2.355);
-      for(let k=0;k<6;k++){
+      for(let k=0,n=storeys(z+dz);k<n;k++){
         const h=6.48+k*3.79;
         m.box(span+.035,.33,3.06,stone,0,h,.99);
         m.box(span,.128,3.15,k<1?"#e9dec9":"#ae6643",0,h-.131,1.025,{trim:2});
@@ -180,8 +175,9 @@ const maltaDistricts=(()=>{
       m.box(.73,.46,.68,"#735348",u,3.55,2.261,{tx:1.12,tz:1.12});
       for(let k=-1;k<=1;k++)m.blob(.243,.245,.272,k?"#495a34":"#607044",u+k*.21,4.04+(k?.01:.13),2.263);
     }
-    // Pale stone portal facing south across the stair landing.
-    m.at(40819.76,y,19794.03,-.28);
+    // Pale stone portal in the wall of the terrace, at the height of the pavement of Church Street.
+    const front=-1.39,[px,pz]=turn(7.93,-1.35,front);
+    m.at(40824.2-px,groundH(40820,19799)-1.36,19799-pz,front);
     m.box(7.67,7.14,1.64,stone,7.93,-2.91,-1.26,{trim:1});
     m.box(6.09,2.21,.26,"#363837",7.93,1.36,-.32);
     for(let i=-3;i<=3;i++)m.box(.041,2.22,.08,steel,7.93+i*.79,1.36,-.153);
@@ -202,26 +198,6 @@ const maltaDistricts=(()=>{
           for(let k=2;k<line.length;k+=2)m.beam(p(k-2),p(k),.014,"#372f2e");
         }
       }
-    }
-    m.at(40827.9,y,19796.4,-.28);
-    for(let i=0;i<9;i++){
-      const d=3-i*.41;
-      const [dx,dz]=turn(0,d,-.28);
-      const foot=Math.min(-.21,groundH(40827.9+dx,19796.4+dz)-y-1.4);
-      const top=-.93+i*.272;
-      m.box(7,top-foot,.422,"#cfb996",0,foot,d,{trim:1});
-      m.box(7,.052,.437,"#f2e5cd",0,top,d);
-    }
-    m.box(7,6.38,3.4,stone,0,-5,-2);
-    // Turn the steps down with the grade of the forecourt and keep
-    // the handrail on the inside of the stone cheek.
-    const [a,b]=turn(0,.57,-.28);
-    solid({x:40827.9+a,z:19796.4+b,c:Math.cos(-.28),s:Math.sin(-.28),w:3.79,d:2.76,y0:y-5,y1:y+2.3,cam:true});
-    for(const s of [-1,1]) {
-      m.box(.39,6.42,3.18,stone,s*3.6,-5,-1.99,{trim:1});
-      for(let i=0;i<9;i++)m.box(.4,4.29+i*.272,.422,stone,s*3.6,-5,3-i*.41,{trim:1});
-      m.beam([s*2.65,.038,3.17],[s*2.65,2.32,-.24],.036,steel);
-      for(let k=0;k<4;k++)m.cyl(.035,.035,.93,6,steel,s*2.65,-.90+.759*k,3.17-k*1.14);
     }
   }
   function westin(m,solid) {

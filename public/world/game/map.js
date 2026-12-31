@@ -196,7 +196,7 @@ function put0(P) {
       x > 8000
         ? mercury.open(x, z)
           ? floorAt(x, z, terrain + 1.2)
-          : spinola.here(x, z)
+          : spinola.here(x, z) || portomaso.here(x, z)
             ? floorAt(x, z, terrain + 3) // the quays stand up to 3.3 m over the seabed
             : maltaStreets.arrivalY(x, z, terrain)
         : terrain;

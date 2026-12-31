@@ -4,9 +4,9 @@
 
 Mapped buildings are solid like every house ([how the map is built](MALTA.md#how-the-map-is-built)). Curtain walls and gate openings that the map lacks have solids of their own, whose heights follow the terrain in short spans. Historic sites show exterior landmarks, with approximate footprints for missing walls and no underground rooms.
 
-The coarse elevation grid blends some paved areas into adjacent hills. The parade ground, the gate of St Angelo, the Portomaso forecourt, Balluta church and the Spinola waterfront use local terraces blended into the surrounding terrain. St George’s beach slopes towards the water. These grades are estimates. The shoreline still follows the Malta atlas.
+The coarse elevation grid blends some paved areas into adjacent hills. The parade ground, the gate of St Angelo, Balluta church and the Spinola waterfront use local terraces blended into the surrounding terrain. St George’s beach slopes towards the water. These grades are estimates. The shoreline still follows the Malta atlas.
 
-The arrival at Balluta sits inland from the quay so the camera clears the shore. The church has a layered rose window, framed portal and louvres below the spires. The Senglea lookout and approach share a terrace. The three harbour gates have stone crests and a folded flag, while the entrance at Rinella has a lower grass-covered profile. The crests suggest the stonework without reproducing individual coats of arms.
+The arrival at Balluta sits inland from the quay so the camera clears the shore. The church has a layered rose window, framed portal and louvres below the spires. The Senglea lookout and approach share a terrace. The three harbour gates have stone crests and a folded flag. The crests suggest the stonework without reproducing individual coats of arms.
 
 On the waterfront, the Spinola letters have deeper strokes, striated end piers and a timber apron. The beach floats, café furniture, Paceville sign fittings, Mercury House fanlights and tower glazing use estimated colours and spacing. The lights and window occupancy are illustrative.
 
@@ -20,7 +20,7 @@ The north-facing Mercury House frontage adds pilasters, arched openings and a pe
 
 ## Portomaso Business Tower (`portomaso`)
 
-A glazed entrance, stays and terracotta supports extend the tower podium. The arrival court between the tower, the houses and the Hilton is paved from wall to wall and has four lamps. The mapped kerbs stop at the edge of the setts on the roundabout. The [tower photograph](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Triq_il-Knisja-Vjal_Portomaso_-_Portomaso_Tower_01_ies.jpg) and the marina view inform the palette. The stepped crown, antenna supports, palms and canopy use estimated dimensions. [Visual reference](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Vjal_Portomaso_-_Entrance_to_Portomaso_Marina_01.jpg).
+The tower, the offices beside it, the hotel and the marina are described in [Portomaso](PORTOMASO.md).
 
 ## Paceville (`paceville`)
 
@@ -58,4 +58,10 @@ The square stone guardhouse carries a dome, finial, layered cornice and reliefs 
 
 ## Fort Rinella (`rinella`)
 
-The battery includes a circular emplacement, a curved parapet and a stepped muzzle-loading gun on an iron carriage. The orientation, rampart outline and heights are estimates. The stepped reinforcing hoops and open muzzle are visible from the courtyard. The gate partly obscures the carriage from outside. The gun is static. [Visual reference](https://timesofmalta.com/article/malta-100ton-monster-gun-rinella-battery.1122336).
+`sights/rinella.js` draws the fort at its true place, 130 m north-east of the gate on Triq il-Kanun tal-Mija. The outline comes from OpenStreetMap and the heights from the 2018 laser survey. A cutting leads down to a timber bridge over the ditch and the arched door of 1884. Behind it a passage opens into the sunken yard. A stair climbs from there to the top, and a slope leads to the pit of the Armstrong 100-ton gun. Steps beside the bridge lead out of the ditch.
+
+The gun is ochre, as in photographs of [2024](https://commons.wikimedia.org/wiki/File:100-Ton_Gun,_Rinella_Battery,_Kalkara.jpg) and [2025](https://commons.wikimedia.org/wiki/File:Rinella_100-tone_canon.jpg). The front follows [photographs of 2016](https://commons.wikimedia.org/wiki/File:Entrada_principal_al_Fuerte.jpg), and the two guns beside the drive one of [2026](https://commons.wikimedia.org/wiki/File:Rinella_Battery_seen_from_behind_the_gate,_in_2026.jpg). The rooms along the yard, the passage, the flag and the place of the ticket hut are estimates. The gun does not move.
+
+## Lascaris Bastion and the Barrakka Lift
+
+The map lists the walls below the Upper Barrakka as buildings, which turned them into blocks of flats. `prepare` in `harbour.js` now draws them as bare stone ranges with their measured tops. The lift of 2012 stands in the ditch beside them, 61 m above the sea, with its bridge towards the gardens. It is a view only: nobody can ride it.

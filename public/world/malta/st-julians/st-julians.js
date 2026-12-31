@@ -26,25 +26,13 @@ const stJuliansSights = (() => {
   const ESTATE = new Set([
     15767498, 15767519, 15767540, 15767561, 15767582, 15767623, 15767644, 15767689, 15767710, 15765651, 15765672, 15765693,
   ]);
-  // Portomaso: flats round the marina, and the Hilton above it.
-  const FLATS = new Map([
-    [15732954, ["#e8c486", 28.5]], [15732847, ["#e0a052", 30]], [15732876, ["#e09c4c", 31]], [15732905, ["#e3a558", 31.5]],
-  ]),
-    HILTON = new Map([[15738462, 34.5], [15729539, 30]]);
   // How far each roof lies below the top of its walls.
   const PARAPET = new Map([
     [SEAFRONT, 0.6], [CAFE, 0.3], [COLLEGE, 0.5], [PALACE, 0.1],
-    ...[...POLICE, ...HILTON.keys()].map(id => [id, 1]),
-    ...[...FLATS.keys()].map(id => [id, 3.6]),
+    ...[...POLICE].map(id => [id, 1]),
     ...[...BARRACKS].map(id => [id, 0.5]),
     ...[...ESTATE].map(id => [id, 0.6]),
   ]);
-  const COURT = [
-    [40880, 19737], [40888, 19732], [40897, 19729], [40903, 19711], [40907, 19703], [40914, 19714], [40925, 19727],
-    [40940, 19738], [40944, 19748], [40925, 19764], [40906, 19764], [40906, 19752], [40895, 19747],
-  ];
-  const roundabout = (x, z) => (x - 40925) ** 2 + (z - 19764) ** 2 < 21 ** 2;
-  const basin = (x, z) => x > 40868 && x < 41046 && z > 19776 && z < 19932;
   // The bridge from Gzira to Manoel Island: two carriageways that meet on the island. Each line runs with the water on its
   // left. The ground itself carries the deck, so that cars and people cross it, and the side walls hide where it drops.
   const BRIDGE = [
@@ -61,28 +49,15 @@ const stJuliansSights = (() => {
     const along = (x - 41210.6) * 0.87 + (z - 21700.3) * 0.493;
     return along > -7 && along < 34 ? bridgeDeck(x, z) : null;
   }
-  // The quays are level; the ground only climbs behind them.
-  function level(x, z, h) {
-    const r = (x - 40925) ** 2 + (z - 19764) ** 2;
-    if (r < 34 * 34) h = lerp(10.6, h, smooth(17, 34, Math.sqrt(r)));
-    if (!basin(x, z)) return h;
-    const d = malta.distance(x, z),
-      k = smooth(11, 25, d) + smooth(41012, 41046, x);
-    return k < 1 ? lerp(1.9, h, k) : h;
-  }
-  // The outlines standing in the marina are moored boats, not houses.
   function prepare(f) {
-    if (f.type >= 100) return true;
-    f.parapet ??= PARAPET.get(f.id) ?? (is.westin(f) ? 1.2 : is.wilga(f) || is.stables(f) ? 0.9 : 0);
-    return !(basin(f.x0, f.z0) && basin(f.x1, f.z1) && malta.distance((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2) < 1);
+    if (f.type < 100) f.parapet ??= PARAPET.get(f.id) ?? (is.westin(f) ? 1.2 : is.wilga(f) || is.stables(f) ? 0.9 : 0);
+    return true;
   }
   const high = f => Math.max(...f.pts.map(([x, z]) => groundH(x, z)));
   function roof(f, base) {
     if (f.id === SEAFRONT) return Math.max(...f.pts.filter(([, z]) => z > 19235).map(([x, z]) => groundH(x, z))) + 7.4;
     if (f.id === TOWER || f.id === CAFE) return high(f) + 3.3;
     if (POLICE.has(f.id)) return high(f) + (f.val ? 12.4 : 12.2);
-    if (FLATS.has(f.id)) return FLATS.get(f.id)[1];
-    if (HILTON.has(f.id)) return HILTON.get(f.id);
     if (f.id === COLLEGE) return high(f) + 6.9;
     if (f.id === BEHIND) return high(f) + 6.8;
     if (f.id === PALACE) return high(f) + 7.6;
@@ -686,335 +661,6 @@ const stJuliansSights = (() => {
       }
     m.at(...prev);
   }
-  // Six floors of deep loggias, arched on the upper floors, over two floors
-  // of planted terraces; a lighter storey stands back on the roof.
-  function flats(m, f, near, top) {
-    const [tone] = FLATS.get(f.id);
-    shell(m, f, top - f.parapet, tone, 3, (m, L, H, foot, nx, nz, edge) => {
-      m.box(L + 0.3, 0.3, 0.8, cream, 0, H - 0.1, 0.2, { trim: 3 });
-      m.box(L, 0.7, 0.25, tone, 0, H + 0.15, -0.1, { trim: 3 });
-      if (L < 5) return;
-      const n = Math.max(1, Math.round(L / 4.3)),
-        w = L / n,
-        fh = 3.25,
-        floors = Math.floor((H - 0.3) / fh),
-        from = H - 0.3 - floors * fh,
-        podium = H > 25 ? 2 : 0;
-      if (L > 16)
-        for (let i = 0; i < n; i += 1) {
-          const u = -L / 2 + w * (i + 0.5);
-          if (i < 1 || i > n - 2) continue;
-          m.box(w + 0.02, 3.1, 0.3, "#ecd9b2", u, H + 0.1, -3.2, { trim: 3 });
-          m.pane(w * 0.7, 2.2, glass, u, H + 0.4, -3.02, { trim: 5 });
-          m.box(w + 0.1, 0.25, 4.4, cream, u, H + 3.2, -4.6, { trim: 3 });
-        }
-      for (let i = 0; i < n; i++) {
-        const u = -L / 2 + w * (i + 0.5),
-          g = foot(u),
-          bay = (i + edge) % 5 === 2,
-          r = Math.min(1.35, w * 0.33);
-        for (let j = 0; j < floors; j++) {
-          const y = from + j * fh;
-          if (y + 2.6 < g) continue;
-          const b = Math.max(y, g),
-            arch = j > podium && j < floors - 1 && !bay,
-            h = arch ? fh - 1.25 - r * 0.55 : fh - 0.75;
-          if (j < podium) {
-            m.pane(w, fh - 0.5, "#4a3f35", u, b, 0.03);
-            m.pane(w * 0.8, fh - 0.95, glass, u, b, 0.06, { trim: 5 });
-            m.box(w + 0.02, 0.45, 1.7, "#e9dcc0", u, y + fh - 0.42, 0.75, { trim: 3 });
-            for (let k = 0; k < (near ? 4 : 1); k++)
-              m.blob(
-                near ? 0.5 : w * 0.45,
-                0.26 + 0.1 * hash2(i, k),
-                0.34,
-                k % 2 ? "#57743c" : "#48652f",
-                u + (near ? -w / 2 + (w * (k + 0.5)) / 4 : 0),
-                y + fh + 0.1,
-                1.35,
-              );
-            if (i % 2 === 0) m.box(0.45, fh, 0.5, tone, u - w / 2, y, 0.2, { trim: 3 });
-            continue;
-          }
-          m.pane(r * 2, h, "#51402f", u, b + 0.12, 0.03);
-          if (arch) {
-            fan(m, u, b + 0.12 + h, 0.03, r, "#51402f");
-            ring(m, u, b + 0.12 + h, 0.02, r, 0.2, 0.14, cream, near ? 9 : 5);
-          }
-          m.pane(r * 1.35, Math.min(h, 2.2), glass, u, b + 0.12, 0.06, { trim: 5 });
-          if (bay) {
-            m.box(r * 2 + 0.9, 0.18, 1.3, cream, u, b - 0.06, 0.6, { trim: 3 });
-            m.box(r * 2 + 0.8, 0.06, 0.06, iron, u, b + 1, 1.18);
-            if (near)
-              for (let k = 0; k <= 14; k++) m.pane(0.022, 0.95, iron, u - r - 0.4 + ((r * 2 + 0.8) * k) / 14, b + 0.08, 1.18);
-            else m.pane(r * 2 + 0.8, 0.85, "#7b6a52", u, b + 0.1, 1.18);
-          } else {
-            m.box(r * 2 + 0.2, 0.12, 0.34, cream, u, b, 0.12, { trim: 3 });
-            m.box(r * 2, 0.05, 0.05, iron, u, b + 1.05, 0.12);
-            if (near) for (let k = 1; k < 12; k++) m.pane(0.02, 0.9, iron, u - r + (r * 2 * k) / 12, b + 0.14, 0.12);
-            else m.pane(r * 2, 0.85, "#6a5b48", u, b + 0.14, 0.1);
-          }
-        }
-        if (i % 4 === 0) m.box(0.5, H - from - podium * fh, 0.35, cream, u - w / 2, from + podium * fh, 0.08, { trim: 3 });
-      }
-      for (const j of [podium, floors - 1]) m.box(L + 0.1, 0.2, 0.4, cream, 0, from + j * fh - 0.12, 0.12, { trim: 3 });
-    });
-  }
-  // The Hilton: pale render, rows of small arches, a heavy cornice.
-  function hilton(m, f, near, top) {
-    const tone = "#eed9a9";
-    shell(m, f, top - f.parapet, tone, 3, (m, L, H, foot, nx, nz, edge) => {
-      m.box(L + 0.4, 0.34, 0.9, cream, 0, H - 0.12, 0.22, { trim: 3 });
-      m.box(L + 0.05, 0.75, 0.25, tone, 0, H + 0.2, -0.1, { trim: 3 });
-      if (L < 2.4) return;
-      const n = Math.max(1, Math.round(L / 3.6)),
-        w = L / n,
-        fh = 3.35,
-        floors = Math.floor((H - 0.5) / fh),
-        from = H - 0.5 - floors * fh;
-      for (let i = 0; i < n; i++) {
-        const u = -L / 2 + w * (i + 0.5),
-          g = foot(u),
-          r = Math.min(0.95, w * 0.3);
-        for (let j = 0; j < floors; j++) {
-          const y = from + j * fh;
-          if (y + 2.8 < g) continue;
-          const b = Math.max(y, g),
-            arch = j < floors - 1;
-          if (b - g < 1.6 && L > 8) {
-            m.pane(w * 0.76, 2.3, "#40352b", u, b + 0.05, 0.03);
-            m.pane(w * 0.66, 2.1, glass, u, b + 0.05, 0.06, { trim: 5 });
-            m.box(w * 0.24, 2.7, 0.35, cream, u - w / 2, b - 0.1, 0.1, { trim: 3 });
-            continue;
-          }
-          if (arch) {
-            m.pane(r * 2, 1.75, "#54442f", u, b + 0.3, 0.03);
-            fan(m, u, b + 2.05, 0.03, r, "#54442f");
-            ring(m, u, b + 2.05, 0.02, r, 0.16, 0.12, cream, near ? 8 : 5);
-            m.pane(r * 1.4, 1.7, glass, u, b + 0.3, 0.06, { trim: 5 });
-            m.box(r * 2, 0.05, 0.05, iron, u, b + 1.25, 0.12);
-            if (near) for (let k = 1; k < 8; k++) m.pane(0.02, 0.95, iron, u - r + (r * 2 * k) / 8, b + 0.3, 0.12);
-            m.box(r * 2 + 0.4, 0.14, 0.3, cream, u, b + 0.16, 0.1, { trim: 3 });
-          } else opening(m, u, b + 0.7, 0.04, 1.25, 1.4, near, { frame: "#4a463f" });
-        }
-      }
-      m.box(L + 0.05, 0.22, 0.4, cream, 0, from + (floors - 1) * fh + 0.1, 0.12, { trim: 3 });
-    });
-  }
-  // A motor yacht, bow along +x. The water reaches the chine, half a metre above the keel.
-  function yacht(m, near, L, seed) {
-    const W = L * 0.135,
-      deck = L * 0.095,
-      hull = seed % 5 === 2 ? "#1d2b45" : seed % 7 === 3 ? "#d8d4c8" : "#f2f1ec",
-      white = "#f4f3ee",
-      dark = "#1c252d",
-      N = near ? 12 : 6;
-    const loft = (x0, x1, rings, colour, tag = 0) => {
-      // rings: t => [half width, y] from the bottom up
-      const k = rings(0).length,
-        [r, g, b] = rgbOf(colour),
-        f = m.n;
-      m.room((N + 1) * k * 2, N * k * 12 + 24);
-      for (let i = 0; i <= N; i++) {
-        const t = i / N,
-          x = lerp(x0, x1, t),
-          q = rings(t);
-        for (const s of [1, -1])
-          for (let j = 0; j < k; j++)
-            m.v(
-              x + (q[j][2] || 0),
-              q[j][1],
-              s * q[j][0],
-              r * (0.8 + (0.2 * j) / (k - 1)),
-              g * (0.8 + (0.2 * j) / (k - 1)),
-              b * (0.82 + (0.18 * j) / (k - 1)),
-              tag,
-            );
-      }
-      const at = (i, s, j) => f + i * k * 2 + s * k + j;
-      for (let i = 0; i < N; i++) {
-        for (let j = 0; j < k - 1; j++) {
-          let a = at(i, 0, j),
-            b = at(i + 1, 0, j),
-            c = at(i + 1, 0, j + 1),
-            d = at(i, 0, j + 1);
-          m.t(a, b, c);
-          m.t(a, c, d);
-          a = at(i, 1, j);
-          b = at(i + 1, 1, j);
-          c = at(i + 1, 1, j + 1);
-          d = at(i, 1, j + 1);
-          m.t(a, c, b);
-          m.t(a, d, c);
-        }
-        const a = at(i, 0, k - 1),
-          b = at(i + 1, 0, k - 1),
-          c = at(i + 1, 1, k - 1),
-          d = at(i, 1, k - 1);
-        m.t(a, b, c);
-        m.t(a, c, d);
-      }
-      for (const [i, flip] of [[0, 0], [N, 1]])
-        for (let j = 0; j < k - 1; j++) {
-          const a = at(i, 0, j),
-            b = at(i, 0, j + 1),
-            c = at(i, 1, j + 1),
-            d = at(i, 1, j);
-          flip ? (m.t(a, d, c), m.t(a, c, b)) : (m.t(a, b, c), m.t(a, c, d));
-        }
-    };
-    const beam = t => W * (t < 0.55 ? 1 : Math.sqrt(Math.max(0, 1 - ((t - 0.55) / 0.45) ** 2.3))),
-      rise = t => deck * (1 + 0.28 * t * t);
-    loft(
-      -L / 2,
-      L / 2,
-      t => [[beam(t) * 0.5, -0.55], [beam(t) * 0.86, 0.06, -L * 0.06 * t ** 3], [beam(t), rise(t)]],
-      hull,
-    );
-    loft(
-      -L / 2 + 0.02,
-      L / 2 - L * 0.055,
-      t => [[beam(t) * 0.88 + 0.02, 0.05], [beam(t) * 0.9 + 0.02, 0.17]],
-      seed % 3 ? "#22324c" : "#7c2422",
-    );
-    loft(
-      -L * 0.33,
-      L * 0.27,
-      t => [[beam(0.35 + 0.5 * t) * 0.8, rise(0.5) - 0.1], [beam(0.35 + 0.5 * t) * 0.7, deck + L * 0.075, -L * 0.09 * t * t]],
-      white,
-    );
-    loft(
-      -L * 0.29,
-      L * 0.245,
-      t => [
-        [beam(0.35 + 0.5 * t) * 0.8 + 0.015, deck + L * 0.02],
-        [beam(0.35 + 0.5 * t) * 0.735 + 0.015, deck + L * 0.058, -L * 0.07 * t * t],
-      ],
-      dark,
-      40,
-    );
-    loft(
-      -L * 0.34,
-      L * 0.09,
-      t => [[W * 0.74, deck + L * 0.075], [W * 0.68, deck + L * 0.103, -L * 0.02 * t]],
-      white,
-    );
-    loft(
-      L * 0.02,
-      L * 0.075,
-      t => [[W * 0.56, deck + L * 0.1], [W * 0.48, deck + L * 0.128, -L * 0.02]],
-      dark,
-      40,
-    );
-    for (const s of [-1, 1]) {
-      m.beam([-L * 0.24, deck + L * 0.1, s * W * 0.6], [-L * 0.19, deck + L * 0.19, s * W * 0.42], L * 0.006, white);
-      m.pane(L * 0.09, 0.12, dark, L * 0.1, deck * 0.62, s * (beam(0.6) * 0.97 + 0.02), { ry: s > 0 ? 0 : Math.PI });
-    }
-    m.box(L * 0.05, L * 0.012, W * 0.95, white, -L * 0.19, deck + L * 0.185, 0);
-    m.blob(L * 0.018, L * 0.014, L * 0.018, white, -L * 0.19, deck + L * 0.208, 0, { rough: 0 });
-    m.cyl(0.03, 0.012, L * 0.09, 5, white, -L * 0.2, deck + L * 0.19, W * 0.2);
-    m.box(L * 0.15, 0.06, W * 1.7, "#a67c4e", -L * 0.42, deck + 0.01, 0, { trim: 2 });
-    m.box(L * 0.05, 0.12, W * 1.7, "#a67c4e", -L * 0.52, 0.32, 0, { trim: 2 });
-    m.box(L * 0.02, deck * 0.5, W * 1.3, "#e5e0d2", -L * 0.36, deck, 0);
-    if (near) {
-      for (const s of [-1, 1]) {
-        let p = null;
-        for (let k = 0; k <= 8; k++) {
-          const t = 0.5 + (0.48 * k) / 8,
-            q = [(t - 0.5) * L - 0.1, rise(t) + 0.62, s * Math.max(0.05, beam(t) * 0.93)];
-          m.box(0.025, 0.62, 0.025, "#c9ced1", q[0], rise(t), q[2]);
-          if (p) m.beam(p, q, 0.016, "#d5dadc");
-          p = q;
-        }
-        for (let k = 0; k < 3; k++)
-          m.blob(0.14, 0.36, 0.14, seed % 2 ? "#20375f" : "#ece9e0", -L * 0.3 + k * L * 0.2, deck * 0.45, s * (W + 0.13), {
-            rough: 0,
-          });
-      }
-    }
-    m.wire([-L * 0.5, deck, W * 0.8], [-L * 0.5 - 1.9, 2.45, W * 1.25], 0.12, "#d8d2c2", 0.02, 4);
-    m.wire([-L * 0.5, deck, -W * 0.8], [-L * 0.5 - 1.9, 2.45, -W * 1.25], 0.12, "#d8d2c2", 0.02, 4);
-  }
-  // Round pool in the hotel forecourt, granite rim, grass and a bronze ring.
-  function pool(m, near) {
-    const n = near ? 40 : 18;
-    m.cyl(10.8, 10.6, 0.3, n, "#c9c3b5", 0, -0.12, 0, { trim: 3 });
-    m.cyl(10.4, 10.4, 0.05, n, "#6b8a44", 0, 0.17, 0);
-    m.cyl(7.9, 7.7, 0.85, n, "#a59a8c", 0, -0.05, 0, { cap: false, trim: 3 });
-    m.cyl(7.75, 7.15, 0.1, n, "#c2b8aa", 0, 0.8, 0, { cap: false, trim: 3 });
-    m.cyl(7.2, 7.2, 0.02, n, "#3fa99b", 0, 0.62, 0, { glow: 4 });
-    m.cyl(1.5, 1.1, 0.75, 14, "#8e8578", -3.6, 0.2, 3.2);
-    m.cyl(0.65, 0.3, 0.5, 12, "#a59a8c", -3.6, 0.95, 3.2);
-    m.box(3.6, 0.35, 2, "#8e8578", 1.5, 0.5, -1.2, { trim: 3 });
-    let p = null;
-    const R = 2.15;
-    for (let k = 0; k <= (near ? 26 : 12); k++) {
-      const a = -1.35 + (k / (near ? 26 : 12)) * 5.55,
-        q = [1.5 + Math.cos(a) * R, 3.05 + Math.sin(a) * R, -1.2];
-      if (p) m.beam(p, q, 0.085, "#48685a");
-      p = q;
-    }
-    m.beam([0.2, 3.1, -1.2], [1.5, 3.4, -1.2], 0.11, "#3e5a4e");
-    m.beam([1.5, 3.4, -1.2], [2.5, 3.9, -1.2], 0.07, "#3e5a4e");
-    m.beam([0.35, 3.15, -1.2], [-0.55, 2.8, -1.05], 0.05, "#3e5a4e");
-    m.blob(0.15, 0.17, 0.15, "#3e5a4e", 0.02, 3.17, -1.2, { rough: 0 });
-    for (let k = 0; k < (near ? 18 : 8); k++) {
-      const a = (k * TAU) / (near ? 18 : 8);
-      m.blob(0.62, 0.5, 0.62, k % 3 ? "#4b6b34" : "#5d7d3e", Math.cos(a) * 9.1, 0.6, Math.sin(a) * 9.1);
-    }
-    if (near)
-      for (let k = 0; k < 6; k++) {
-        const a = (k * TAU) / 6 + 0.3;
-        for (let i = 0; i < 6; i++) {
-          const t = (i + 0.5) / 6;
-          m.blob(
-            0.07 + 0.03 * i,
-            0.12,
-            0.07 + 0.03 * i,
-            "#e6f5f3",
-            Math.cos(a) * (6.4 - 2.4 * t),
-            0.7 + 1.5 * 4 * t * (1 - t) * 0.6,
-            Math.sin(a) * (6.4 - 2.4 * t),
-            { rough: 0.3, glow: 24 },
-          );
-        }
-      }
-  }
-  function canopy(m, near) {
-    // glass barrel over the hotel door
-    const n = near ? 12 : 6;
-    let p = null;
-    for (let k = 0; k <= n; k++) {
-      const a = (Math.PI * k) / n,
-        q = [Math.cos(a) * 3.6, 4 + Math.sin(a) * 2.5];
-      if (p) {
-        for (let z = 0; z < 3; z++) m.beam([p[0], p[1], 0.2 + z * 2.6], [q[0], q[1], 0.2 + z * 2.6], 0.06, "#4d6d63");
-        const f = m.n;
-        m.room(4, 12);
-        for (const [x, y, z] of [[...p, 0.1], [...q, 0.1], [...q, 5.6], [...p, 5.6]])
-          m.v(x, y, z, 120, 165, 152, 40);
-        m.t(f, f + 1, f + 2);
-        m.t(f, f + 2, f + 3);
-        m.t(f, f + 2, f + 1);
-        m.t(f, f + 3, f + 2);
-      }
-      p = q;
-    }
-    for (const s of [-1, 1])
-      for (const z of [0.6, 5]) {
-        m.box(0.8, 4, 0.8, cream, s * 3.6, 0, z, { trim: 3 });
-        m.box(1, 0.25, 1, pale, s * 3.6, 3.85, z, { trim: 3 });
-      }
-    m.pane(5.6, 3.6, "#33291f", 0, 0, 0.06);
-    m.pane(5, 3.4, glass, 0, 0, 0.1, { trim: 5 });
-    for (const x of [-1.25, 0, 1.25]) m.box(0.09, 3.4, 0.08, "#6a4b31", x, 0, 0.13);
-    for (const s of [-1, 1])
-      for (let k = 0; k < 2; k++) {
-        const x = s * (6 + k * 2.1);
-        m.cyl(0.045, 0.03, 6.5, 6, "#e6e6e2", x, 0, 5);
-        m.flag(x, 5.5, 5, 1.3, 0.8, [["#c3282e", "#2347a0"][k]]);
-      }
-  }
   function lamp(m) {
     m.cyl(0.16, 0.1, 0.7, 8, iron, 0, 0, 0);
     m.cyl(0.07, 0.05, 4.3, 8, iron, 0, 0.6, 0);
@@ -1083,151 +729,7 @@ const stJuliansSights = (() => {
       standLamp(X + lx, Z + lz, ry, deck(e * L, WALL - 0.7) + 0.15);
     }
   }
-  const berth = [
-    [41039, 19842], [40991, 19842], [40961, 19813], [40962, 19796], [40944, 19796], [40891, 19846], [40887, 19862],
-    [40890, 19877], [40917, 19904], [40947, 19904], [40966, 19885], [40983, 19885], [40988, 19890], [41033, 19889],
-  ];
-  // Slide each corner to just inside the shoreline of the map.
-  let slid = null;
-  const quay = () =>
-    (slid ||= berth.map(([x, z]) => {
-      for (let k = 0; k < 30; k++) {
-        const d = malta.distance(x, z),
-          a = malta.distance(x + 2, z) - malta.distance(x - 2, z),
-          b = malta.distance(x, z + 2) - malta.distance(x, z - 2),
-          l = Math.hypot(a, b) || 1;
-        if (Math.abs(d - 1.3) < 0.05) break;
-        x -= (a / l) * (d - 1.3) * 0.6;
-        z -= (b / l) * (d - 1.3) * 0.6;
-      }
-      return [x, z];
-    }));
-  function marina() {
-    const edge = quay(),
-      boats = [];
-    let q = 0;
-    for (let i = 1; i < edge.length; i++) {
-      const [a, b] = edge[i - 1],
-        [c, d] = edge[i],
-        L = Math.hypot(c - a, d - b),
-        ry = Math.atan2(-(d - b), c - a),
-        n = Math.max(1, Math.round(L / 6));
-      for (let k = 0; k < n; k++) {
-        const u = (k + 0.5) / n,
-          x = a + (c - a) * u,
-          z = b + (d - b) * u,
-          j = q++,
-          W = L / n;
-        W3D.put(
-          x,
-          z,
-          m => {
-            m.box(W + 0.05, 3.6, 1.7, "#b9ad96", 0, -1.72, -0.35, { trim: 1 });
-            m.box(W + 0.06, 0.16, 0.75, "#d2c8b2", 0, 1.84, -0.82, { trim: 3 });
-            if (j % 2) {
-              m.cyl(0.16, 0.13, 0.42, 8, iron, W * 0.3, 2, -0.7);
-              m.cyl(0.13, 0.2, 0.1, 8, iron, W * 0.3, 2.4, -0.7);
-            }
-            if (j % 5 === 2) {
-              m.box(0.42, 1.05, 0.34, "#e9e7e0", -W * 0.3, 1.95, -0.1);
-              m.box(0.44, 0.16, 0.36, "#2b5fa0", -W * 0.3, 2.85, -0.1);
-            }
-          },
-          null,
-          { ry, y: 0 },
-        );
-        const spot = (v, w = 0) => {
-          const [p, r] = turn(w, v, ry);
-          return [x + p, z + r];
-        };
-        if (j % 4 === 1) {
-          standLamp(...spot(2.2), ry);
-        }
-        if (j % 4 === 3) {
-          const [X, Z] = spot(6.6);
-          if (malta.distance(X, Z) < 10.5) {
-            W3D.put(
-              X,
-              Z,
-              m => {
-                m.box(3.2, 0.6, 1.9, "#dfcfab", 0, -0.12, 0, { trim: 3 });
-                m.box(2.9, 0.04, 1.6, "#5b4937", 0, 0.47, 0);
-                for (let k = 0; k < 4; k++)
-                  m.blob(0.5, 0.36, 0.5, k % 2 ? "#4a6a34" : "#5b7a3c", -1.1 + k * 0.73, 0.72, 0.1 * k - 0.15);
-              },
-              null,
-              { ry },
-            );
-            W3D.kit("palm_a", X, Z, { s: 1.7 + 0.4 * hash2(j, 3), dy: 0.4, ry: j * 1.3, solid: false });
-            W3D.block(X, Z, 3.2, 1.9, ry, 1, 2.6, false);
-          }
-        }
-        if (j % 8 === 5) {
-          const [X, Z] = spot(1.6, 1.2);
-          W3D.put(
-            X,
-            Z,
-            m => {
-              m.box(0.4, 1.15, 0.34, "#c14a2b", 0, 0, 0);
-              m.cyl(0.05, 0.05, 0.3, 6, "#888", 0, 1.1, 0);
-            },
-            null,
-            { ry },
-          );
-        }
-        if (hash2(j, 91) < 0.16) continue;
-        const l = 11.5 + 6 * hash2(j, 17),
-          [mx, mz] = spot(-3.2 - l / 2),
-          [bx, bz] = spot(-3.2 - l),
-          [sx, sz] = spot(-3.4),
-          own = [[mx, mz], [bx, bz], [sx, sz]];
-        if (
-          malta.distance(bx, bz) > -3.4 ||
-          malta.distance(mx, mz) > -3 ||
-          boats.some(([e, g]) => own.some(([r, s]) => (r - e) ** 2 + (s - g) ** 2 < 27))
-        )
-          continue;
-        boats.push(...own);
-        const Y = ry + Math.PI / 2;
-        W3D.put(
-          mx,
-          mz,
-          m => yacht(m, true, l, j),
-          m => yacht(m, false, l, j),
-          { ry: Y, y: -0.5, afloat: "x" },
-        );
-        W3D.block(mx, mz, l, l * 0.27, Y, -2, 3);
-      }
-    }
-    W3D.put(
-      40925,
-      19764,
-      m => pool(m, true),
-      m => pool(m, false),
-    );
-    // The low granite rim with its grass carries him, the hedge stops him.
-    for (const [x, z, ry] of [[40900, 19735, -1.6], [40911, 19717, 3.1], [40908, 19758, -2.4], [40929, 19740, 0.6]])
-      standLamp(x, z, ry);
-    const lawn = i => [40925 + 10.6 * Math.cos((i * TAU) / 32), 19764 + 10.6 * Math.sin((i * TAU) / 32)];
-    W3D.skin(Array.from({ length: 32 }, (_, i) => lawn(i)), 0.21);
-    W3D.round(40925, 19764, 9.6, 1);
-    W3D.put(
-      40937.4,
-      19736,
-      m => canopy(m, true),
-      m => canopy(m, false),
-    );
-    for (const s of [-1, 1]) W3D.block(40937.4 + s * 3.6, 19738.8, 0.8, 5.2, 0);
-  }
   function draw(f, m, near, base, top) {
-    if (FLATS.has(f.id)) {
-      flats(m, f, near, top);
-      return true;
-    }
-    if (HILTON.has(f.id)) {
-      hilton(m, f, near, top);
-      return true;
-    }
     if (f.id === SEAFRONT) {
       seafront(m, f, near, top);
       return true;
@@ -1688,7 +1190,6 @@ const stJuliansSights = (() => {
     );
     W3D.round(41381.5, 20453.5, 4.7, 0.9);
     BRIDGE.forEach(bridgeSide);
-    marina();
     let r = 0;
     for (const [pts, trees] of [[sea, 4.6], [gardens, 3.1]])
       for (let i = 1; i < pts.length; i++) {
@@ -1783,8 +1284,6 @@ const stJuliansSights = (() => {
       return (x - a - t * u) ** 2 + (z - b - t * v) ** 2 < r * r;
     });
   const open = (x, z) =>
-    (basin(x, z) && malta.distance(x, z) < 15) ||
-    (x - 40925) ** 2 + (z - 19764) ** 2 < 26 ** 2 ||
     (x > 41340 &&
       x < 41990 &&
       z > 20200 &&
@@ -1816,9 +1315,6 @@ const stJuliansSights = (() => {
     path(aside(sea.slice(1), 3.6), 7.6, "#ff0080");
     path(aside(gardens, 2.7), 5.6, "#ff0080");
     path([[41455, 20236], [41512, 20234]], 7, "#ff0080");
-    // Fan-laid grey setts on the marina quays and the hotel forecourt.
-    path(aside(quay(), 4.6), 11.4, "#ff30a8");
-    path([[40926, 19782], [40926, 19806], [40930, 19810]], 5, "#ff30a8");
     // The deck of the bridge to Manoel Island, with its two carriageways.
     g.fillStyle = "#ff0080";
     g.beginPath();
@@ -1826,15 +1322,6 @@ const stJuliansSights = (() => {
     g.fill();
     path([[41192.1, 21697.4], [41207.3, 21704.2], [41236.4, 21714.9], [41243.8, 21718.6]], 6, "#ff00ff");
     path([[41201.1, 21685.3], [41213.9, 21696.4], [41236.4, 21714.9]], 6, "#ff00ff");
-    // The arrival court between the tower, the houses and the Hilton is paved from wall to wall.
-    g.fillStyle = "#ff0080";
-    g.beginPath();
-    for (const [x, z] of COURT) g.lineTo(x, z);
-    g.fill();
-    g.fillStyle = "#ff30a8";
-    g.beginPath();
-    g.arc(40925, 19764, 20, 0, TAU);
-    g.fill();
     g.fillStyle = "#ff0080";
     g.beginPath();
     for (const [x, z] of [[40868, 19606.8], [40884, 19606.9], [40928, 19610.9], [40922, 19622], [40872, 19619]])
@@ -1848,5 +1335,5 @@ const stJuliansSights = (() => {
     g.lineTo(40807, 19510);
     g.stroke();
   }
-  return { roof, draw, build, open, paving, ground, level, bridge, prepare, roundabout, parts: { ring, fan, opening } };
+  return { roof, draw, build, open, paving, ground, bridge, prepare, standLamp, parts: { ring, fan, opening } };
 })();

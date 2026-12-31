@@ -56,6 +56,14 @@ After `build`, raise the `?v=` numbers of the files in `MALTA_FILES` in `index.h
 
 Shafts and stairwells are closed, and so are the open yards in its list `YARDS`, because people would fall into them in the game.
 
+### The ground of Portomaso
+
+`portomaso_ground.py` writes `portomaso-ground.bin.gz` in the same way, from Church Street to the breakwater:
+
+```sh
+/tmp/malta-tools/bin/python tools/malta-survey/portomaso_ground.py --cache ~/.cache/malta-survey
+```
+
 ### What is in the cache
 
 To have a file made again, delete it and what is made from it.

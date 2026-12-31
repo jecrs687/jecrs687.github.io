@@ -21,7 +21,7 @@ const journeys = (() => {
   });
   const nearbyStops=[
     ["steps","Santa Rita Steps",40519.26,19485.21,40578,19526,.047],
-    ["baystreet","Bay Street",40502.8,19493.6,40490.6,19480.3,-.37],
+    ["baystreet","Bay Street",40502.8,19493.6,40487,19482,-.37],
     ["piazza","Paceville Piazza",40630,19579,40590,19539,-.089],
     ["havana","Havana",40588,19537,40585,19543,-.24],
     ["footloose","Footloose",40602,19550,40597,19555,-.22]

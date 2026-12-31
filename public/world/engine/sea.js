@@ -223,7 +223,7 @@ const sea = new THREE.Mesh(
       skyLight = mix(skyLight, reflected, smoothstep(0., .07, min(edge.x, edge.y)));
     }
     if (malta) {
-      float pale = 1. - smoothstep(32., 105., length(vW.xz - vec2(25676., 9452.)));
+      float pale = 1. - smoothstep(32., 105., length((vW.xz - vec2(25640., 9480.)) * vec2(1., .55)));
       c = mix(c, vec3(.09, .78, .78) * (.8 + .33 * swell.z) * light, .74 * pale);
       // Light adds up before it is coded for the screen, or steep views show no sky at all.
       c = sqrt(mix(c * c, skyLight * skyLight, fr));

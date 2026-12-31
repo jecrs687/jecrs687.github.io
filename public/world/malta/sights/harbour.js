@@ -37,31 +37,6 @@ const harbourSights=(()=>{
   mark(43150.2,23044.2,"birguChapel",8);
   // Small terraces for the parade ground, entrances and waterfront squares.
   // Leave shoreline attenuation to the common terrain sampler.
-  // Fort Rinella. Local +x runs from the gun towards the gate, local -z out
-  // to sea. The gun stands in a round pit reached by a ramp. The ring of
-  // earth, the ditch and its outer slope are part of the ground itself.
-  const rinella={x:44411.1,z:22887.9,ry:-.78,yard:27.5,floor:25.6,lane:2.2};
-  const curtain=[[-9,8.6],[-16,6],[-21,-5],[-15,-20],[8,-25],[24,-18],[27.4,-9.2]];
-  function rinellaLevel(x,z,h) {
-    const [u,v]=turn(x-rinella.x,z-rinella.z,-rinella.ry), far=Math.hypot(u-5,v+5);
-    if(far>50) return h;
-    const {yard,floor}=rinella, road=1-smooth(7.6,10,v), R=Math.hypot(u,v);
-    let y=lerp(yard,h,Math.max(smooth(31,49,far),1-road));
-    const ramp=u>0?1-smooth(2.9,4.4,Math.abs(v-rinella.lane)):0;
-    y+=.95*smooth(8.6,10,R)*(1-smooth(11.4,16,R))*(1-ramp)*(1-smooth(2,7,v));
-    // The curtain wall drops into a ditch on its three outer sides.
-    let near=99, out=0;
-    for(let i=1;i<curtain.length;i++) {
-      const [a,b]=curtain[i-1],[c,d]=curtain[i],l=Math.hypot(c-a,d-b);
-      const t=((u-a)*(c-a)+(v-b)*(d-b))/l/l;
-      if((i===1&&t<0)||(i===curtain.length-1&&t>1)) continue;
-      const q=clamp(t,0,1),dist=Math.hypot(u-a-q*(c-a),v-b-q*(d-b));
-      if(dist<near) { near=dist; out=(u-a)*(d-b)-(v-b)*(c-a); }
-    }
-    if(out>0 && near<18) y+=(-2.3*smooth(.6,4.2,near)*(1-smooth(6,11,near))+.5*smooth(8,11,near)*(1-smooth(11,18,near)))*(1-smooth(-4,5,v));
-    const pit=Math.min(floor-.35*(1-ramp)+(ramp?Math.max(0,u-7.2)*(yard-floor)/8.6*ramp:0),y);
-    return lerp(pit,y,ramp?smooth(15.4,16,u)*ramp+(1-ramp)*smooth(8.3,9.6,R):smooth(8.3,9.6,R));
-  }
   // Old Spinola: middle of each front, local +z facing outward.
   const boats={x:40876.8,z:20046.2,ry:-.561,w:49.6,d:6.9};
   const vault={x:40713.7,z:19961.35,ry:-2.037,w:14.7,d:5};
@@ -69,7 +44,7 @@ const harbourSights=(()=>{
   // Outline of the pavilion: two square towers beside a concave front.
   const concave=[[-3.5,0],[-3.4,-1.55],[-2.9,-2.75],[-1.95,-3.6],[1.95,-3.6],[2.9,-2.75],[3.4,-1.55],[3.5,0]];
   const from=({x,z,ry},u,v)=>{const [a,b]=turn(u,v,ry);return [x+a,z+b];};
-  const level=(x,z,h)=>spinola.level(x,z,relief(x,z,h));
+  const level=(x,z,h)=>spinola.level(x,z,portomaso.level(x,z,relief(x,z,h)));
   // A level place in a hillside: cut and fill no steeper than a street can
   // climb, as far as it takes to meet the hill.
   const bank=(h,floor,away)=>clamp(h,floor-.17*away,floor+.17*away);
@@ -81,7 +56,7 @@ const harbourSights=(()=>{
     return bank(h,2.83+.021*a+.11*Math.max(0,a-4),Math.hypot(u-a,v-b));
   }
   function relief(x,z,h) {
-    if(x>44350 && x<44475 && z>22830 && z<22945) return rinellaLevel(x,z,h);
+    if(x>44385 && x<44562 && z>22735 && z<22900) return rinellaFort.level(x,z,h);
     if(x<40445 || x>43288 || z<19302 || z>23308) return h;
     if(Math.abs(x-42034)<69 && Math.abs(z-21866)<69)
       return lerp(18,h,smooth(42,69,Math.hypot(x-42034,z-21866)));
@@ -94,15 +69,6 @@ const harbourSights=(()=>{
     // Hold the Senglea walk and sentry box at the same terrace elevation.
     if(Math.abs(x-42844)<57 && Math.abs(z-23251)<57)
       return lerp(8,h,smooth(30,57,Math.hypot(x-42844,z-23251)));
-    if(Math.abs(x-40890)<47 && Math.abs(z-19737)<47)
-      return lerp(15.4,h,smooth(32,47,Math.hypot(x-40890,z-19737)));
-    if(Math.abs(x-40820)<54 && Math.abs(z-19775)<73) {
-      // Church Street descends gently past the garage. The shopping
-      // centre steps meet a lower forecourt at the side of the podium.
-      const [u,d]=turn(x-40823.6,z-19775.3,1.884);
-      const fade=smooth(0,18,Math.max(-45-u,u-33,-d-11,d-13));
-      if(fade<1)return lerp(16.62+.015*u-.96*smooth(1,11,-d),h,fade);
-    }
     // The pavilion garden above Spinola is a small level terrace.
     if(Math.abs(x-40648)<20 && Math.abs(z-19940)<20)
       h=lerp(17,h,smooth(10.5,19,Math.hypot(x-40648,z-19940)));
@@ -131,8 +97,10 @@ const harbourSights=(()=>{
     }
     return h;
   }
+  const lascaris=[[42693,22803],[42716,22766],[42732,22750],[42753,22750],[42782,22815],[42779,22843],[42750,22852],[42699,22841]];
   function prepare(f) {
     if(f.type>=100) return true;
+    if(rinellaFort.covers((f.x0+f.x1)/2,(f.z0+f.z1)/2)) return false; // the map lists its walls as a building
     let spot=specials.get(key(f.x0,f.z0));
     if(spot?.id==="omit") return false;
     if(!spot) {
@@ -143,6 +111,9 @@ const harbourSights=(()=>{
         Math.hypot(x-43228,z-22165)<95 ||
         (Math.hypot(x-43198,z-23059)<93 && z<23118))
         spot={id:"range",height:Math.min(f.val||6.1,8.5)};
+      // Lascaris Bastion, below the Upper Barrakka: walls and low ranges, no houses. Its tops were measured in 2018.
+      else if(x>42690 && x<42785 && z>22750 && z<22852 && inPoly(lascaris,x,z))
+        spot={id:"range",height:Math.max(5,(x>42716 && x<42751 && z>22788 && z<22813 ? 34 : 31)-malta.height(x,z))};
     }
     if(spot) { f.harbour=spot.id; f.val=spot.height; }
     // The waterfront block stands behind the row of boathouses, and the
@@ -278,6 +249,11 @@ const harbourSights=(()=>{
           m.box(1.01,.19,.52,pale,u,-3.47);
           m.box(.97,.18,.49,pale,u,-2.04);
         }
+      }
+      // A tall bastion has two rows of small openings, seen from across the harbour too.
+      if(top-base>13 && len>6) for(let j=0,n=Math.floor(len/7);j<n;j++) for(const y of [-7.2,-11.8]) {
+        const u=((j+.5)/n-.5)*len;
+        m.box(1.14,1.52,.44,pale,u,y-.14);m.box(.8,1.2,.5,dark,u,y);
       }
     }
   }
@@ -1038,15 +1014,7 @@ const harbourSights=(()=>{
           }
         }
       }
-      if(site==="rinella") {
-        // A low military entrance set into the earth-covered battery.
-        for(const s of sides) {
-          m.box(7.33,.54,4.47,"#888051",s*5.51,h,0,{tx:.84,tz:.85});
-          m.box(.29,3.18,1.46,iron,s*2.17,0,-1.45);
-          for(let j=0;j<3;j++) m.box(.42,.154,1.61,"#685647",s*2.16,.21+j*1.28,-1.45);
-        }
-        m.box(2.58,.48,.28,shade,0,6.03,2.76);
-      } else if(!plain) flag(m,0,h+(site==="birgu"?0:.1),-1.4);
+      if(!plain) flag(m,0,h+(site==="birgu"?0:.1),-1.4);
       else {
         flag(m,0,h,0);
         const crown=1.03;
@@ -1159,19 +1127,8 @@ const harbourSights=(()=>{
       const [a,b]=turn(s*.86,1.94,.72);
       W3D.block(42829+a,23231+b,.56,.9,.72,7,9.3);
     }
-    const place=(u,v)=>{const [a,b]=turn(u,v,rinella.ry);return [rinella.x+a,rinella.z+b];};
-    rampart(curtain.map(q=>place(...q)),3,2.4);
-    rampart([place(9.5,8.6),place(18,9.4),place(26.6,9.4)],2.2,1);
-    gate(44431,22907,.92,6.77,"rinella");
-    put(rinella.x,rinella.z,rinella.ry,battery,rinella.floor);
-    const solid=(u,v,w,d,ry,y0,y1)=>W3D.block(...place(u,v),w,d,rinella.ry+ry,rinella.floor+y0,rinella.floor+y1);
-    for(let i=0;i<26;i++) {
-      const a=(130+(i+.5)*12.1)*Math.PI/180;
-      solid(7.95*Math.sin(a),-7.95*Math.cos(a),2.06,1.1,-a,-1,2.6);
-    }
-    for(const s of sides) solid(12.2,rinella.lane+s*3.05,8.2,.7,0,-1,2.5);
-    solid(0,1,2.7,9.4,0,0,2.7);solid(0,6,3.1,1.4,0,0,2.2);
-    for(const t of [0,Math.PI/3,-Math.PI/3]) W3D.plat(...place(0,0),13.6,7.6,rinella.ry+t,rinella.floor+.06);
+    rinellaFort.build();
+    barrakkaLift();
   }
 
   function lookout(m,near) {
@@ -1268,101 +1225,37 @@ const harbourSights=(()=>{
     for(const s of sides) { m.box(.56,1.3,.9,stone,s*.86,-.05,A+.5,{trim:1});m.box(.6,.1,.94,pale,s*.86,1.23,A+.5); }
     m.box(1.2,.1,.95,pale,0,0,A+.5,{trim:3});
   }
-  // A turned solid along local z, given as [z, radius] from breech to muzzle.
-  // The second colour fills the crown of the barrel between two edges that
-  // wander along its length.
-  function turned(m,rings,n,y,tilt,base,patch) {
-    const edge=v=>Math.asin(clamp(.34+.27*Math.sin(v*2.3)+.17*Math.sin(v*5.7+1)+1.2*smooth(.8,.95,Math.sin(v*1.3+.4)),-.3,.995));
-    const p=([v,q],a)=>[q*Math.cos(a),y-v*tilt+q*Math.sin(a),v], half=n/2;
-    for(let i=1;i<rings.length;i++) {
-      const A=rings[i-1],B=rings[i],bore=A[1]<.23&&B[1]<.23, e=edge(A[0]),f=edge(B[0]);
-      for(const [col,from,to] of [[patch,t=>t,t=>Math.PI-t],[base,t=>Math.PI-t,t=>TAU+t]]) for(let j=0;j<half;j++) {
-        const at=(t,k)=>lerp(from(t),to(t),k/half);
-        quad(m,p(A,at(e,j)),p(A,at(e,j+1)),p(B,at(f,j+1)),p(B,at(f,j)),bore?"#141414":col,0);
+  // The Barrakka Lift (2012): a ribbed grey tower of two shafts from the ditch to the gardens, 58 m high in the
+  // survey of 2018, with a short bridge to the bastion. Local x runs along the wall of the bastion, z away from it.
+  function barrakkaLift() {
+    const x=42651.6,z=22821.8,ry=-.57,foot=groundH(x,z)-1,top=61,deck=54.1,grey="#858889",rib="#9b9d9c",glass="#4d5a61";
+    W3D.put(x,z,m=>tower(m,true),m=>tower(m,false),{y:0,ry});
+    W3D.block(x,z,7.4,5,ry,foot,deck-.2);
+    // Above the bridge only the side towards the harbour is closed.
+    const [a,b]=turn(0,1.6,ry),[c,d]=turn(1.8,-5.4,ry);
+    W3D.block(x+a,z+b,7.4,1.8,ry,deck-.2,top);
+    W3D.plat(x,z,7.4,5,ry,deck);W3D.plat(x+c,z+d,2.6,6.6,ry,deck);
+    for(const s of sides){const [e,f]=turn(1.8+s*1.3,-5.4,ry);W3D.block(x+e,z+f,.1,6.2,ry,deck-.2,deck+1.1);}
+    function tower(m,near) {
+      for(const s of sides) {
+        m.box(3.3,deck-foot-.2,4.6,grey,s*2,foot,0,{glow:24});
+        m.box(3.3,top-deck,1.6,grey,s*2,deck,1.5,{glow:24});
       }
-    }
-  }
-  function wheel(m,x,y,z,q,w,n,col) {
-    const p=(u,a)=>[u,y+q*Math.cos(a),z+q*Math.sin(a)];
-    for(let j=0;j<n;j++) {
-      const a=j*TAU/n,b=(j+1)*TAU/n;
-      quad(m,p(x-w,b),p(x-w,a),p(x+w,a),p(x+w,b),col,0);
-      m.room(6,6);
-      for(const s of sides) { for(const v of [[x+s*w,y,z],p(x+s*w,a),p(x+s*w,b)]) m.v(...v,...rgbOf(col)); const f=m.n-3; s>0?m.t(f,f+1,f+2):m.t(f,f+2,f+1); }
-    }
-  }
-  function battery(m,near) {
-    // The Armstrong 100-ton gun in its camouflage: pale pink with rusty red
-    // patches along the top, on a black riveted slide. y=0 is the pit floor.
-    const black="#23272a", rivet="#3b4144", pink="#cfb3a2", red="#8f5a50", concrete="#bfb198";
-    m.cyl(7.45,7.45,.4,near?40:20,"#a89d88",0,-.34,0,{glow:24});
-    // Racer rail for the rear wheels, about the front pivot.
-    for(let i=-7;i<=7;i++) {
-      const a=i*.155;
-      m.box(1.02,.16,.34,black,6.35*Math.sin(a),.06,-1.2+6.35*Math.cos(a),{ry:a});
-    }
-    m.cyl(2,2,.14,20,rivet,0,.06,-1.2);m.cyl(1.35,1.35,.95,near?22:12,black,0,.1,-1.2);
-    for(const s of sides) {
-      m.box(.36,1,9.3,black,s*1.16,.98,1,{tz:.985});
-      for(const y of [.98,1.88]) m.box(.56,.1,9.36,black,s*1.16,y,1);
-      m.box(.34,.74,3.8,"#1d2123",s*1.06,1.98,.35,{tz:.94});
-      m.box(.2,1.02,3.3,pink,s*1.04,2.66,.35,{tz:.24});
-      wheel(m,s*1.16,3.42,.35,.19,.12,10,"#a08474");
-      // Bogies under the tail.
-      m.box(.5,.5,1.5,black,s*.98,.5,5.1,{tz:.7});
-      for(const v of [4.6,5.6]) wheel(m,s*.98,.46,v,.32,.14,near?14:8,black);
-      if(!near) continue;
-      for(let i=0;i<17;i++) for(const y of [1.14,1.8]) m.box(.05,.06,.06,rivet,s*1.36,y,-3.3+i*.54);
-      for(let i=0;i<7;i++) for(const y of [2.14,2.52]) m.box(.05,.09,.09,rivet,s*1.25,y,-1.2+i*.52);
-      m.beam([s*1.3,2.1,5.3],[s*1.3,3.05,5.3],.03,black);
-      m.blob(.1,.14,.05,black,s*1.3,3.12,5.3,{rough:0});
-    }
-    m.box(2.2,.12,8.8,"#191c1e",0,1.06,1);
-    m.box(3.2,1.16,1.4,black,0,1,6);m.box(3.3,.1,1.5,rivet,0,2.14,6);m.box(3.3,.1,1.5,rivet,0,.98,6);
-    if(near) {
-      for(let i=-7;i<=7;i++) for(const y of [1.16,2.02]) m.box(.07,.07,.05,rivet,i*.21,y,6.72);
-      for(let i=0;i<7;i++) for(const s of sides) m.box(.05,.07,.07,rivet,s*1.62,2.02,5.45+i*.19);
-      m.box(.62,.36,.04,"#b8403a",1.38,1.36,3.1,{ry:Math.PI/2});
-    }
-    const shape=[[5.02,.16],[5.02,.5],[4.9,.55],[4.86,.6],[4.72,.78],[4.45,.92],[4.1,.99],[3.2,.99],[3.17,.955],[3.08,.955],[3.05,.99],
-      [2.2,.99],[2.17,.95],[2.08,.95],[2.05,.975],[1.1,.965],[1,.87],[.2,.835],[.1,.77],[-1.2,.7],[-1.3,.635],[-2.6,.555],[-3.9,.475],[-4.9,.42],[-4.93,.225],[-4.2,.22],[-4.2,.01]];
-    const rings=[shape[0]];
-    for(let i=1;i<shape.length;i++) {
-      const [a,b]=[shape[i-1],shape[i]],n=near?Math.max(1,Math.round(Math.abs(b[0]-a[0])/.2)):1;
-      for(let j=1;j<=n;j++) rings.push([lerp(a[0],b[0],j/n),lerp(a[1],b[1],j/n)]);
-    }
-    turned(m,rings,near?32:12,3.42,.085,pink,red);
-    m.blob(.17,.17,.05,"#17181a",0,3.42-5.02*.085,5.02,{rough:0});
-    // Concrete parapet to seaward, coursed stone behind, open at the ramp.
-    for(let i=0;i<26;i++) {
-      const deg=130+(i+.5)*12.1,a=deg*Math.PI/180,front=deg>255,x=7.95*Math.sin(a),z=-7.95*Math.cos(a);
-      const h=front?2.62:2.35;
-      m.box(2.08,h+1.3,1.1,front?concrete:stone,x,-1.3,z,{ry:-a,trim:front?3:1});
-      if(front) m.box(2.12,.12,1.24,"#cabda4",x,h-.02,z,{ry:-a,trim:3}); else m.box(2.1,.2,1.2,pale,x,h-.08,z,{ry:-a,trim:3});
-      const [u,v]=[7.38*Math.sin(a),-7.38*Math.cos(a)];
-      if(i===14||i===24) {
-        // Iron shield of the loading chamber.
-        m.box(1.5,2,.2,black,u,.32,v,{ry:-a});m.box(1.84,.3,.42,black,u,.06,v,{ry:-a});
-        const [c,d]=[7.24*Math.sin(a),-7.24*Math.cos(a)];
-        m.blob(.27,.27,.27,"#0f1112",c,1.42,d,{rough:0});
-      } else if(front && i%3===0) m.box(.62,.42,.12,"#4b443a",u,1.2+.3*(i%2),v,{ry:-a});
-      else if(front && near && i%3===1) m.box(.78,.16,.12,"#4b443a",u,.62,v,{ry:-a});
-    }
-    // Ramp: rough stone cheeks stepping down with it, and a worn stone strip.
-    const slope=u=>clamp((u-7.2)/8.6,0,1)*1.9;
-    for(const s of sides) for(let j=0;j<6;j++) {
-      const u=8.7+j*1.42;
-      m.box(1.46,2.6-j*.09,.72+.1*(j%2),j%2?stone:"#cdb287",u,-.5+j*.06,rinella.lane+s*3.05,{trim:1});
-      m.box(1.5,.2,.9,pale,u,2.1-j*.03,rinella.lane+s*3.05,{trim:3});
-    }
-    if(near) for(let j=0;j<17;j++) {
-      const u=7.5+j*.5;
-      m.box(.44,.16,.66+.1*hash2(j,3),j%3?"#cbb48e":"#bda37b",u,slope(u)-.1,rinella.lane+.04*(j%2));
-    }
-    if(near) for(let j=0;j<26;j++) {
-      const a=(200+j*7.6)*Math.PI/180, q=8.7+.9*hash2(j,8);
-      if(-q*Math.cos(a)>6.5) continue;
-      m.tuft(q*Math.sin(a),2.5+.2*hash2(j,2),-q*Math.cos(a),.42,"#5f7a36","#a9b75a");
+      m.box(.7,top-foot-1.4,3.6,glass,0,foot,0,{glow:24});
+      // Upright fins and level bands give it the look of a pleated screen.
+      const n=near?12:5;
+      for(let i=0;i<=n;i++) {
+        const u=(i/n-.5)*7.3;
+        if(Math.abs(u)<.4) continue;
+        m.box(.13,top-foot,.2,rib,u,foot,2.4);m.box(.13,deck-foot,.2,rib,u,foot,-2.4);
+      }
+      for(const s of sides) for(let i=0;i<=(near?7:3);i++) m.box(.2,top-foot,.13,rib,s*3.72,foot,(i/(near?7:3)-.5)*4.7);
+      for(let y=foot+5.2;y<top;y+=near?5.2:10.4) m.box(7.7,.16,y>deck?1.9:5.1,"#6b6e71",0,y,y>deck?1.6:0);
+      m.box(7.7,.3,5.2,"#dcd8cc",0,deck-.32,0);m.box(7.6,.25,4.9,"#5c5f62",0,top-.2,0);
+      for(const s of sides) for(const v of [-2.3,.4]) m.box(.16,top-deck,.16,rib,s*3.6,deck,v);
+      // The bridge to the gardens
+      m.box(2.8,.34,6.8,"#e4e0d6",1.8,deck-.34,-5.4,{trim:3});
+      for(const s of sides) { m.box(.05,.95,6.4,"#a9b9bd",1.8+s*1.3,deck,-5.4);m.beam([1.8+s*1.3,deck+1.05,-8.5],[1.8+s*1.3,deck+1.05,-2.3],.035,grey); }
     }
   }
 
@@ -1404,48 +1297,6 @@ const harbourSights=(()=>{
     },null,{ry,y:15.2});
   }
 
-  function portomaso() {
-    const ry=-Math.atan2(20.2,20.3);
-    // Paired palms in planted strips lead up to the entrance.
-    for(const s of sides) {
-      for(const v of [11.4,17.6]) {
-        const [dx,dz]=turn(7.75+s*6.79,-7.58-v,ry);
-        W3D.kit("palm_a",40881.9+dx,19739.6+dz,{s:1.31+v*.012,ry:s*v,solid:false});
-      }
-      const [dx,dz]=turn(7.75+s*6.79,-22.4,ry);
-      put(40881.9+dx,19739.6+dz,ry,(m,near)=>{
-        m.box(1.9,.34,11.4,"#d8c5a0",0,-.06,0,{trim:3});
-        m.box(1.62,.05,11.1,"#5b4733",0,.27);
-        for(let j=0;j<(near?9:4);j++) {
-          const v=(j/(near?8:3)-.5)*10.4;
-          m.blob(.66,.46,.72,j%3?"#4e7040":"#5f8147",.1*Math.sin(j*2),.55,v);
-          if(near) for(let k=0;k<3;k++) m.blob(.09,.08,.09,j%2?"#c7455f":"#e8c24b",.5*Math.cos(j+k*2),.88,v+.3*Math.sin(j*3+k*2));
-        }
-      });
-      W3D.block(40881.9+dx,19739.6+dz,1.9,11.4,ry,14,16.1);
-    }
-    const [a,b]=turn(7.75,-7.58,ry);
-    for(const s of sides) for(const [v,r,h] of [[4.16,.27,5],[6.31,.97,.75]]) {
-      const [u,w]=turn(s*5,v,ry+Math.PI);
-      W3D.round(40881.9+a+u,19739.6+b+w,r,h);
-    }
-    put(40881.9+a,19739.6+b,ry+Math.PI,(m,near)=>{
-      m.box(11.18,.31,5.32,"#a6b4b4",0,4.54,2.37);
-      m.box(11.22,.12,5.37,white,0,4.84,2.37);
-      for(const s of sides) {
-        m.cyl(.273,.218,5.58,12,"#b05f3d",s*5,-1,4.16);
-        m.beam([s*5,4.96,4.74],[s*5,7.27,.1],.073,iron);
-        m.cyl(.86,.97,1.02,14,white,s*5,-.27,6.31);
-        m.blob(.96,1.11,.96,"#4d7246",s*5,1.19,6.31);
-      }
-      if(!near) return;
-      for(let i=-3;i<=3;i++) {
-        m.box(1.26,3.89,.19,blue,i*1.36,0,.15,{trim:5});
-        m.box(.085,4.53,.14,iron,i*1.36+.65,0,.25);
-        m.box(.17,.06,4.76,white,i*1.36,4.49,2.53,{glow:NIGHT});
-      }
-    });
-  }
   function pace() {
     for(const side of sides) {
       const [a,b]=turn(64,side*3.36,-Math.PI/4);
@@ -1482,19 +1333,19 @@ const harbourSights=(()=>{
       return [40660.2+dx,20062+dz];
     };
     const limestone="#dec49e",joinery="#7b3540",brass="#a7794d",glass="#486175";
-    const [x,z]=at(6.6,wall);
+    const [x,z]=at(1.8,wall);
     put(x,z,angle,(m,near)=>{
       // Recess the restaurant and lobby behind a colonnade. The upper
       // rooms sit back behind the original limestone house.
-      m.box(23,14.8,12.4,limestone,0,-3.4,-8.29,{trim:1});
-      m.box(23,7.9,2.16,limestone,0,3.51,-1.07,{trim:1});
-      m.box(23,.44,2.96,"#ba905f",0,3.14,-.74,{trim:2});
-      m.box(23,.47,2.6,"#dac9b3",0,-.36,-.76,{trim:3});
-      for(const h of [3.45,3.78,7.14,10.74,11.18])m.box(23.24,.16,1.14,pale,0,h,-.14);
-      m.box(20.5,16.41,10.82,"#e8d8b9",-1,11.39,-7.28,{trim:3});
-      m.box(17,.37,7.2,white,-1,27.82,-6.2);
-      for(let i=0;i<7;i++){
-        const u=i*3.27-9.81;
+      m.box(13.3,14.8,12.4,limestone,0,-3.4,-8.29,{trim:1});
+      m.box(13.3,7.9,2.16,limestone,0,3.51,-1.07,{trim:1});
+      m.box(13.3,.44,2.96,"#ba905f",0,3.14,-.74,{trim:2});
+      m.box(13.3,.47,2.6,"#dac9b3",0,-.36,-.76,{trim:3});
+      for(const h of [3.45,3.78,7.14,10.74,11.18])m.box(13.54,.16,1.14,pale,0,h,-.14);
+      m.box(13.1,16.41,10.82,"#e8d8b9",0,11.39,-7.28,{trim:3});
+      m.box(11,.37,7.2,white,0,27.82,-6.2);
+      for(let i=0;i<4;i++){
+        const u=i*3.27-4.905;
         if(i===3 && near) {
           m.box(3.24,2.96,.35,"#674939",u,.16,-1.91);
           for(const side of sides) {
@@ -1545,7 +1396,7 @@ const harbourSights=(()=>{
         }
         for(let j=0;j<2;j++) {
           const h=4.17+j*3.43;
-          const accent=(i===1||i===3||i===5)&&!j;
+          const accent=!(i%2)&&!j;
           m.pane(1.48,1.96,glass,u,h,.022,{trim:5});
           for(const s of sides) {
             m.box(.43,1.93,.13,accent?joinery:"#637575",u+s*1,h,.06);
@@ -1568,16 +1419,16 @@ const harbourSights=(()=>{
           }
         }
       }
-      for(let i=0;i<=7;i++){
-        const u=(i-3.5)*3.27;
+      for(let i=0;i<=4;i++){
+        const u=(i-2)*3.27;
         m.cyl(.2,.158,3.14,10,"#efdebf",u,0,.01);
         for(const h of [.08,.24,2.94,3.06])m.cyl(.26,.24,.13,10,pale,u,h,.01);
       }
       for(let j=0;j<5;j++){
         const h=11.39+j*3.27;
-        m.box(20.56,.18,1.53,white,-1,h,-1.25);
-        for(let i=0;i<6;i++){
-          const u=i*3.32-9.31;
+        m.box(13.2,.18,1.53,white,0,h,-1.25);
+        for(let i=0;i<4;i++){
+          const u=i*3.28-4.92;
           m.pane(2.58,2.27,"#536872",u,h+.29,-1.84,{trim:5});
           m.box(.124,3.24,1.38,white,u-1.68,h,-1.23);
           m.pane(3.13,.85,"#7d9297",u,h+.19,-.54,{trim:5});
@@ -1585,20 +1436,13 @@ const harbourSights=(()=>{
         }
       }
       if(!near)return;
-      // Raised metal letters on the lintel over the café.
-      m.box(7.89,.641,.065,"#f1e6ce",0,3.053,.798);
-      m.beam([-1.694,3.62,.859],[-1.591,3.683,.859],.024,"#244452");
-      const letters=["44040040","002440 1131","000444 0232","44040040 0232","","0444413001",
-        "040110304144","040040","2420","002440 1131","00044044","2420"];
-      letters.forEach((letter,i)=>{
-        if(!letter)return;
-        for(const line of letter.split(" ")){
-          const p=j=>[(i-5.5)*.58+(line[j]-2)*.094,3.129+line[j+1]*.121,.858];
-          for(let k=2;k<line.length;k+=2)m.beam(p(k-2),p(k),.026,"#244452");
-        }
-      });
-      for(let i=0;i<6;i++){
-        const u=(i<3?i-3:i-2)*3.27;
+      // The restaurant has the black board over its three bays, the hotel the bay beside them.
+      const {letters}=spinola.parts;
+      m.box(9.5,.66,.08,"#1b1b1c",-1.64,3.06,.8);
+      letters(m,"WAGAMAMA",-1.64,3.2,.87,.4,"#f3efe8",NIGHT);
+      letters(m,"HOTEL JULIANI",4.9,3.24,.8,.17,"#244452");
+      for(let i=0;i<3;i++){
+        const u=i*3.27-4.905;
         m.cyl(.36,.36,.05,12,"#bcaa91",u,.85,-.32);
         m.cyl(.06,.076,.78,8,white,u,.11,-.32);
         for(const s of sides) {
@@ -1618,7 +1462,7 @@ const harbourSights=(()=>{
           for(const b of sides)for(const c of sides)m.beam([a+b*.19,.11,-.31+c*.19],[a+b*.14,.5,-.31+c*.14],.024,brass);
         }
       }
-      for(const u of [4.93,8.26]){
+      for(const u of [-4.4,-.9]){
         m.cyl(.045,.034,2.44,8,iron,u,.04,2.12);
         m.cyl(1.47,.106,.37,8,"#eee0be",u,2.38,2.12);
         m.cyl(1.47,1.47,.166,8,"#ded0ae",u,2.218,2.12);
@@ -1632,16 +1476,16 @@ const harbourSights=(()=>{
           m.box(.05,.052,.489,iron,a+s*.257,.918,2.13);
         }
       }
-      m.box(.78,1.02,.092,brass,2.92,.06,2.77,{ry:-.68});
-      m.box(.69,.93,.107,"#223a40",2.92,.116,2.77,{ry:-.68});
-      for(let i=0;i<8;i++)m.box(i===7?.34:i%3?.48:.414,i===7?.064:.014,.01,"#f6e2c6",2.88,.217+i*.099,2.82,{ry:-.68});
-      for(const u of [-9.95,-2.18,9.99]) {
+      m.box(.78,1.02,.092,brass,2.92,.06,2.4,{ry:-.68});
+      m.box(.69,.93,.107,"#223a40",2.92,.116,2.4,{ry:-.68});
+      for(let i=0;i<8;i++)m.box(i===7?.34:i%3?.48:.414,i===7?.064:.014,.01,"#f6e2c6",2.88,.217+i*.099,2.45,{ry:-.68});
+      for(const u of [-6.3,3.4,6.3]) {
         m.cyl(.24,.31,.49,10,"#957953",u,.13,.36);
         for(let i=0;i<6;i++)m.blob(.179,.376,.179,i%2?"#649041":"#4a692f",u+.201*Math.sin(i),.89+.114*Math.cos(3*i),.36+.219*Math.cos(i));
       }
     },3.35);
-    W3D.block(...at(6.6,wall-7),23,14.2,angle,0,32);
-    for(const t of [11.53,14.86])W3D.block(...at(t,wall+2.12),1.91,.82,angle);
+    W3D.block(...at(1.8,wall-7),13.3,14.2,angle,0,32);
+    for(const t of [-2.6,.9])W3D.block(...at(t,wall+2.12),1.91,.82,angle);
     // Asphalt lettering at the loading bay, aligned with the kerb.
     put(...at(14,-2.08),angle,(m,near)=>{
       if(!near)return;
@@ -1940,37 +1784,7 @@ const harbourSights=(()=>{
   // vault on the street, a rubble boundary wall and boats laid up ashore.
   function oldSpinola() {
     const cream="#e6d9ad", hinge="#3c4244", yellow="#d8bb83";
-    put(boats.x,boats.z,boats.ry,(m,near)=>{
-      const n=12,w=boats.w/n,H=6.1,seg=near?12:6;
-      m.box(boats.w,H+1.6,boats.d-.8,yellow,0,-1.6,-boats.d/2-.4,{trim:1});
-      // End walls close the depth of the arches.
-      for(const s of sides) m.box(.4,H+1.6,.86,yellow,s*(boats.w/2-.19),-1.6,-.44,{trim:1});
-      m.box(boats.w+.2,.3,.85,pale,0,H-.62,-.32,{trim:3});m.box(boats.w+.1,.5,.42,yellow,0,H,-.35,{trim:1});m.box(boats.w+.15,.12,.56,pale,0,H+.5,-.35,{trim:3});
-      for(let i=0;i<n;i++) {
-        const x=(i+.5)*w-boats.w/2, r=1.42, spring=3.35, odd=i===4;
-        archWall(m,x-w/2,x+w/2,-1.4,H-.3,-.8,0,x,r,spring,seg,i%3?yellow:"#d2b278","#b59562");
-        archBand(m,x,spring,r,r+.24,0,.09,seg,"#e0c793");
-        m.box(.5,H-.4,.16,"#e0c793",x+w/2,0,.02,{trim:1});m.box(.66,.16,.26,pale,x+w/2,spring-.1,.05);m.box(.62,.3,.28,pale,x+w/2,0,.05);
-        // Fanlight of small panes over a planked double door.
-        m.box(2*r,r+.1,.05,"#49545a",x,spring,-.5,{glow:0});m.box(2*r,.16,.2,cream,x,spring-.14,-.36);
-        const bars=near?5:3;
-        for(let j=1;j<bars;j++) { const u=(j/bars*2-1)*r;m.box(.05,Math.sqrt(r*r-u*u),.07,"#eee8d2",x+u,spring,-.44); }
-        for(const y of [.45,.9]) m.box(2*Math.sqrt(r*r-y*y),.05,.07,"#eee8d2",x,spring+y,-.44);
-        if(odd) { m.box(2*r,spring-.1,.05,"#1d1b19",x,0,-.6);for(const s of sides) m.box(.09,spring-.15,1.15,"#8e9ba0",x+s*(r-.02),0,.4,{trim:2}); continue; }
-        for(const s of sides) {
-          m.box(r-.03,spring-.15,.1,i%5===2?"#e3d5a6":cream,x+s*r/2,.03,-.38,{trim:3});
-          if(!near) continue;
-          for(let j=1;j<7;j++) m.box(.018,spring-.2,.01,"#a5956a",x+s*j*r/7,.05,-.325);
-          for(const y of [.34,1.72,2.98]) { m.box(1.02,.075,.03,hinge,x+s*(r-.52),y,-.315);m.box(.1,.2,.09,hinge,x+s*(r-.03),y-.06,-.3); }
-          m.box(.05,.34,.05,hinge,x+s*.09,1.5,-.3);
-        }
-        if(near) { m.box(.42,.05,.05,hinge,x,1.86,-.29);if(i%2) m.box(1.9,.2,.05,"#a86f4a",x,.04,-.32); }
-      }
-      if(near) for(let i=0;i<60;i++) m.pane(.16+.16*hash2(i,3),.12+.16*hash2(i,6),i%2?"#a98d5d":"#dcc593",(Math.floor(hash2(i,1)*13)-6)*w+(i%2?.42:-.42),.2+2.4*hash2(i,9),.012,{trim:1});
-    });
     {
-      const y=groundH(boats.x,boats.z),[x,z]=from(boats,0,-boats.d/2-.1);
-      W3D.block(x,z,boats.w,boats.d-.2,boats.ry,y-2,y+6.1);W3D.plat(x,z,boats.w,boats.d-.2,boats.ry,y+6.1);
       // Terrace and steps of the pavilion.
       const f=pavilion.floor,plat=(u,v,w,d,h)=>{const [a,b]=from(pavilion,u,v);W3D.plat(a,b,w,d,pavilion.ry,f+h);};
       plat(0,-1.7,6.9,4,1.19);for(let j=0;j<6;j++) plat(0,.38+.3*j,1.5+.12*j,.34,1.15-.19*j);
@@ -2495,7 +2309,7 @@ const harbourSights=(()=>{
     });
   }
   function build() {
-    forts();point();portomaso();pace();loveLetters();oldSpinola();beach();waterfront();
+    forts();point();pace();loveLetters();oldSpinola();beach();waterfront();
   }
   return {build,prepare,draw,level,roof,parts:{archWall,archBand,hull,twinLamp}};
 })();

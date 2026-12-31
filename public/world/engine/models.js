@@ -107,7 +107,7 @@ function coarse(name) {
   if (COARSE[name]) return COARSE[name];
   const m = model(name),
     e = PACK.head[name],
-    size = Math.max(...e.max.map((v, k) => v - e.min[k])) / 9,
+    size = Math.max(...e.max.map((v, k) => v - e.min[k])) / (name === "luzzu" ? 24 : 9), // a long, low hull falls apart in larger boxes
     [lx, ly, lz] = e.min,
     ids = new Map(),
     rep = new Uint16Array(m.p.length / 3),
@@ -117,7 +117,7 @@ function coarse(name) {
   for (let k = 0; k < rep.length; k++) {
     const c = k * 4,
       key =
-        ((Math.floor((m.p[k * 3] - lx) / size) * 16 + Math.floor((m.p[k * 3 + 1] - ly) / size)) * 16 +
+        ((Math.floor((m.p[k * 3] - lx) / size) * 32 + Math.floor((m.p[k * 3 + 1] - ly) / size)) * 32 +
           Math.floor((m.p[k * 3 + 2] - lz) / size)) *
           1024 +
         (m.col[c] >> 5) * 128 +

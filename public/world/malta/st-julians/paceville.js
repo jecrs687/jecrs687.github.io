@@ -19,20 +19,19 @@ const paceville=(()=>{
     [323.7,35.5],[325.2,68.2],[262.3,204.9],[222.6,221.6]
   ].map(p=>key(...p)));
   function include(f) {
-    if(!mercury.prepare(f) || !spinola.prepare(f)) return false;
+    if(!mercury.prepare(f) || !spinola.prepare(f) || !bayStreet.include(f)) return false;
     if(f.type>=100 || f.x0<X-120 || f.x0>X+360 || f.z0<Z-120 || f.z0>Z+245) return true;
     const id=key(f.x0-X,f.z0-Z);
     if(replaced.has(id)) return false;
     if(id===key(74.6,-29.8)) { f.val=18.3;f.pv="park"; }
     if(id===key(-108.2,-1.6)) { f.val=32;f.pv="voco"; }
-    if(id===key(-91.5,-32.8)||id===key(-70.5,-83.9)) { f.type=4; f.pv="bay"; }
-    if(id===key(-10.2,-10.5)) { f.val=3.61; f.pv="bay"; }
     if(id===key(7,-92.8)) { f.val=7.5;f.pv="terrace"; }
     return true;
   }
   // Regrade the cobbled carriageway between the two junctions. Match the
   // stairhead, then blend back into the underlying DEM near the piazza.
   function level(x,z,h) {
+    if(x<40500 && z<19490) return bayStreet.level(x,z,h);
     if(x<40554 || x>40726 || z<19502 || z>19624) return h;
     const [u,v]=frame(x-X,z-Z);
     const street=lerp(23.23+.084*u,h,smooth(5,14,Math.max(Math.abs(v),-u,u-74)));
@@ -45,7 +44,7 @@ const paceville=(()=>{
   }
   const inLane=(x,z)=>{
     const [u,v]=frame(x-X,z-Z);
-    return piazza.open(x,z) || (x>40491 && x<40507 && z>19468 && z<19495) ||
+    return piazza.open(x,z) || bayStreet.inStreet(x,z) || (x>40491 && x<40507 && z>19468 && z<19495) ||
       (u>-5 && u<75 && Math.abs(v)<7) || (x>40611 && x<40662 && z>19563 && z<19594) || (x>40620 && x<40647 && z>=19594 && z<19600) ||
       (x>=40662 && x<40700 && Math.abs(z-19577.8-(x-40629)*.1)<5.25);
   };
@@ -131,7 +130,7 @@ const paceville=(()=>{
   const decked=(style,j)=>j>0 && (/^(resort|sky|express|park)$/.test(style) || style!=="prism" && mirrored.has(style) && j%4!==3);
   function curtain(m,w,h,style,seed,near,front) {
     const club=nightclubs.has(style), glass=mirrored.has(style), prism=style==="prism";
-    const retail=style==="bay" || style==="eden" || style==="terrace";
+    const retail=style==="eden" || style==="terrace";
     const story=storeys(h), pitch=h/story;
     const count=Math.max(1,Math.round(w/(glass?1.64:3.43))),gap=w/count;
     const resort=style==="resort" || style==="sky", express=style==="express";
@@ -216,6 +215,7 @@ const paceville=(()=>{
     if(f.site==="house") return piazza.house(f,m,near,base,top);
     if(f.mer) return mercury.draw(f,m,near);
     if(f.spi) return spinola.draw(f,m,near,base,top);
+    if(f.bay) return bayStreet.draw(f,m,near,base,top);
     if(!f.pv) return false;
     const before=[m.x+m.ox,m.y,m.z+m.oz,m.ry],p=f.pts;
     const faces=THREE.ShapeUtils.triangulateShape(p.map(([x,z])=>new THREE.Vector2(x,z)),[]);
@@ -1174,503 +1174,8 @@ const paceville=(()=>{
       },null,{y,ry});
     }
   }
-  // Keep the sign budget of the old four boards. Two thin strips share
-  // each small tile. Separate UVs keep lettering clear of its neighbour.
-  function bayLettering() {
-    const logo=paintSign(213,53,g=>{
-      g.font="47px Times New Roman, serif";g.textAlign="center";
-      g.shadowColor="#14273b";g.shadowBlur=2;g.shadowOffsetY=2;
-      g.lineWidth=2.1;g.strokeStyle="#aac7ce";g.strokeText("bay street",106,39,205);
-      g.fillStyle="#185579";g.fillText("bay street",106,39,205);
-    },-1);
-    function pair(a,b) {
-      const tile=paintSign(104,48,g=>{
-        for(const [i,[text,bg,fg,font]] of [a,b].entries()) {
-          g.fillStyle=bg;g.fillRect(0,24*i,104,24);
-          g.fillStyle=fg;g.font=font||"bold 16px Arial";
-          g.textAlign="center";g.textBaseline="middle";g.fillText(text,52,i*24+13,97);
-        }
-      },.94);
-      const mid=(tile.v0+tile.v1)/2;
-      return [{...tile,v0:mid+1/2048},{...tile,v1:mid-1/2048}];
-    }
-    const [food,parking]=pair(["McDonald’s","#858d94","#ffffff"],["FREE PARKING @","#123947","#ffffff"]);
-    const [hotel,kebab]=pair(["INTERCONTINENTAL","#ebeeec","#222c3e","bold 15px Georgia"],["KEBAB","#8c1e32","#fff8e8","bold italic 17px Arial"]);
-    const [cafe,shop]=pair(["McCafé","#353535","#ffffff","italic bold 18px Georgia"],["SPRINGFIELD","#ecf2f4","#253443"]);
-    return {logo,food,parking,hotel,kebab,cafe,shop};
-  }
-  // Each panel covers the full depth to the glazing line. Fine seams
-  // are front-facing strips, keeping the balconies open in side views.
-  function bayPanels(m,x,y,w,h,z,depth,col,seam) {
-    m.box(w,h,depth,col,x,y,z-depth/2,{glow:1});
-    for(let i=1;i<h/.46;i++) m.pane(w,.023,seam,x,y+i*.46,z+.018);
-    const cuts=Math.ceil(w/2.93);
-    for(let i=1;i<cuts;i++) m.pane(.026,h,seam,x+w*(i/cuts-.5),y,z+.01);
-  }
-  function bayRail(m,w,x,y,z,deck) {
-    m.box(w,.064,.072,"#d4d8d8",x,y+1.05,z);
-    m.box(w,.092,.091,"#47585a",x,y+.064,z);
-    const n=Math.ceil(w/1.43),d=w/n;
-    for(let i=0;i<n;i++) {
-      const a=x-w/2+d*i;
-      m.box(.043,1,.042,silver,a,y+.06,z);
-      if(deck) {
-        // Leave sightlines through the balustrade. Channelled green glass
-        // shows at the base and high specular edges.
-        m.box(d-.025,.26,.047,"#568687",a+d/2,y+.11,z);
-        m.box(d-.025,.024,.05,"#b6d4d5",a+d/2,y+.88,z);
-        m.box(.1,.085,.11,silver,a+.12,y+.22,z);
-      } else m.pane(d-.018,.91,i%2?"#81a9af":"#648485",a+d/2,y+.14,z,{trim:5});
-    }
-  }
-  function bayArcade(m,w,y,n,cols,front) {
-    const gap=w/cols;
-    m.box(w,n*3.07,.19,"#29343a",0,y,.58);
-    for(let i=0;i<n;i++) {
-      const floor=y+3.07*i;
-      m.box(w,.18,front-.53,"#848882",0,floor,(front+.53)/2);
-      for(let j=0;j<cols;j++) {
-        const x=(j-(cols-1)/2)*gap;
-        m.pane(gap-.24,2.74,"#334e5c",x,floor+.18,.697,{trim:5});
-        m.box(.068,2.72,.109,black,x,floor+.17,.73);
-        bayRail(m,gap-.12,x,floor+.18,front-.1,false);
-      }
-    }
-    for(let j=1;j<cols;j++) m.cyl(.188,.188,n*3.07,10,"#b2b5b4",j*gap-w/2,y,front-.06);
-  }
-  function bayStreet() {
-    const labels=bayLettering(),base=15.54,alloy="#e4e9ec",joint="#757b80";
-    // East elevation of the south wing. The cladding and the lettering
-    // continue around the corner above the open pedestrian street.
-    W3D.put(40489.54,19487,m=>{
-      m.box(12.3,9.15,.65,"#313a45",0,-1,.27);
-      for(let j=-3;j<=3;j++) {
-        const x=j*1.73;
-        for(const y of [-.38,4.78]) m.pane(1.68,3.47,j%3?"#384a52":"#546877",x,y,.69,{trim:5});
-        m.box(.067,8.41,.08,silver,x-.85,-.32,.72);
-      }
-      for(const x of [-6,-1.17,5.97]) m.cyl(.23,.23,9.5,12,"#777f81",x,-.38,1.61);
-      m.box(12.3,.45,1.66,silver,0,3.59,1.15);
-      m.box(12.31,.9,1.36,"#899096",0,4,1.19,{glow:1});
-      m.box(6.13,.91,.19,"#9fa4a3",2.19,5,1.67);
-      m.sign(labels.food,5.91,.97,2.17,5,1.79);
-      m.sign(labels.cafe,2.06,.72,-2.68,5.11,1.91);
-      m.box(1.2,1.03,.091,"#253136",-5,4.98,1.91);
-      for(const dx of [-.2,.2]) for(let i=0;i<8;i++){
-        const p=a=>[-5+dx+.21*Math.cos(a),5.12+.73*Math.sin(a),1.985];
-        m.beam(p(i*Math.PI/8),p((i+1)*Math.PI/8),.041,"#ffc423",{glow:ALWAYS});
-      }
-      bayPanels(m,0,8.19,12.45,6.44,2.05,1.73,alloy,joint);
-      m.sign(labels.logo,11.94,2.91,0,8.51,2.104);
-      for(const s of [-1,1]) bayPanels(m,s*4.665,14.63,3.12,15.33,2.05,1.73,alloy,joint);
-      bayArcade(m,6.21,14.63,5,2,2.04);
-      bayPanels(m,0,29.96,12.45,.92,2.05,2.03,alloy,joint);
-      for(const h of [2.95,7.95]) for(const x of [-5,-1.8,2.1,5.1]) {
-        m.box(.53,.06,.17,"#ffe5be",x,h,1.68,{glow:NIGHT});
-        m.halo(x,h,1.83,1.72,"#eec391",.47);
-      }
-      // Raised circular b on the top corner.
-      const blue="#20618a";
-      for(const [x,y,r] of [[4.59,27.85,1.12],[4.65,27.54,.38]]) {
-        for(let i=0;i<24;i++){
-          const p=a=>[x+r*Math.cos(a),y+r*Math.sin(a),2.13];
-          m.beam(p(i*TAU/24),p((i+1)*TAU/24),.073,blue,{glow:NIGHT});
-        }
-      }
-      m.box(.13,1.46,.1,blue,4.28,27.21,2.13,{glow:NIGHT});
-    },null,{y:base,ry:1.513});
-    // Inside face above the pedestrian passage. Set the openings back
-    // from the corners, mirroring the recessed balconies above the sign.
-    W3D.put(40478.7,19479.4,m=>{
-      m.box(26,9.56,.51,"#545859",0,-1,.08);
-      for(let i=-5;i<=5;i++) {
-        const x=i*2.36;
-        for(const h of [-.21,4.41]) m.pane(2.26,3.31,"#4c5c61",x,h,.38,{trim:5});
-        m.box(.16,8.33,.23,"#84888b",x-1.17,0,.5);
-      }
-      bayPanels(m,0,8.2,26,6.44,1.77,1.66,alloy,joint);
-      for(const x of [-8,8]) bayPanels(m,x,14.64,10,15.34,1.77,1.66,alloy,joint);
-      bayArcade(m,6,14.64,5,2,1.76);
-      bayPanels(m,0,29.98,26,.92,1.77,1.66,alloy,joint);
-    },null,{y:base,ry:Math.PI-.143});
-    // North tower and blue-clad corner shop.
-    W3D.put(40496.1,19470.6,m=>{
-      m.box(10.49,11.28,.6,"#bfae9a",0,-.75,.46);
-      bayPanels(m,0,4.1,9.81,4.14,1.1,.27,"#1976b7","#13518a");
-      bayPanels(m,0,8.24,9.81,2.76,1.1,.27,alloy,joint);
-      for(let i=-2;i<=2;i++) {
-        const x=i*1.9;
-        m.pane(1.81,4.04,"#485c68",x,-.34,.81,{trim:5});
-        m.pane(1.82,2.08,"#628798",x,4.61,1.15,{trim:5});
-      }
-      // Glazed display on the corner. Behind the mullions are recessed
-      // light boxes, hanging clothes and a broad strip of blue spandrel.
-      for(const side of [-1,1]){
-        const x=side*2.62;
-        m.box(2.37,2.59,.12,"#e7ded2",x,.71,.889);
-        m.box(.89,2.38,.041,side>0?"#97393d":"#235170",x+side*.69,.81,.963);
-        for(const dy of [1.06,1.25,1.44])m.box(.72,.073,.027,cream,x+side*.69,dy,.994);
-        m.cyl(.014,.014,2.16,5,silver,x-side*.38,1.1,1);
-        m.box(.49,.79,.13,side>0?"#282435":"#d39968",x-side*.38,1.57,1.091,{tx:1.27});
-        m.box(.67,.175,.119,side>0?"#282435":"#d39968",x-side*.38,2.21,1.1);
-        m.box(.79,.059,.39,"#6a655d",x-side*.38,.93,1.038);
-      }
-      m.sign(labels.shop,6.35,1.01,0,7,1.18);
-      for(const side of [-1,1]){
-        bayPanels(m,side*4.53,-.4,.74,4.48,1.1,.36,"#176aa6","#0f477a");
-        for(const y of [.59,3.56])m.box(3.98,.082,.19,alloy,side*2.06,y,.97);
-      }
-      m.box(8.97,.2,.65,"#0e4b71",0,3.9,1.04);
-      for(let i=-3;i<=3;i++)m.box(.048,3.21,.087,"#5e7990",i*1.12,.63,.943);
-      bayPanels(m,0,11,10.42,3.68,1.31,.83,alloy,joint);
-      for(const s of [-1,1]) bayPanels(m,s*4.11,14.68,2.2,15.34,1.31,.83,alloy,joint);
-      bayArcade(m,6.02,14.68,5,2,1.3);
-      bayPanels(m,0,30.02,10.42,.92,1.31,1.24,alloy,joint);
-    },null,{y:base});
-    W3D.put(40501.95,19464.7,m=>{
-      bayPanels(m,0,-1,12.38,10.58,1.29,1.7,"#236da4","#113a5e");
-      for(let i=0;i<4;i++) m.pane(2.91,3.5,"#293949",(i-1.5)*3,-.12,1.32,{trim:5});
-      // The inset balcony bank continues onto the road-facing return.
-      bayPanels(m,0,9.58,12.38,3.06,1.81,1.82,alloy,joint);
-      for(const side of [-1,1]) {
-        bayPanels(m,side*5.02,12.64,2.34,15.35,1.81,1.82,alloy,joint);
-        for(let j=0;j<5;j++)m.pane(1.36,1.16,"#324759",side*5.02,13.38+j*3.07,1.84,{trim:5});
-      }
-      bayArcade(m,7.7,12.64,5,3,1.8);
-      bayPanels(m,0,27.99,12.38,2.75,1.81,1.82,alloy,joint);
-    },null,{y:base,ry:1.33});
-    bayWalk(labels,base);
-    // The corner café follows the rounded south return.
-    W3D.put(40492.85,19494.42,m=>{
-      for(let i=0;i<7;i++) {
-        const a=.26+i*.39;
-        const [dx,dz]=turn(0,4.44,a);
-        m.box(1.81,.83,.18,alloy,dx,3.44,dz,{ry:a});
-        for(let k=0;k<6;k++) {
-          const [ux,uz]=turn(0,4.56,a);
-          m.box(1.82,.052,.054,"#969ea2",ux,3.56+k*.122,uz,{ry:a});
-        }
-        const [sx,sz]=turn(0,4.57,a);
-        m.pane(1.73,3.63,"#475562",sx,-.23,sz,{ry:a,trim:5});
-        for(const t of [-.86,.86]){
-          const [u,v]=turn(t,4.58,a);
-          m.box(.089,3.84,.085,alloy,u,-.33,v,{ry:a});
-        }
-      }
-      m.box(.18,.85,1.91,"#363a41",4.63,3.36,-.64);
-      m.sign(labels.cafe,1.83,.81,4.77,3.4,-.64,{ry:Math.PI/2});
-    },null,{y:15.2});
-    W3D.round(40492.85,19494.42,4.53,4.4);
-    bayHotel(labels);
-  }
-  // Thin stone courses drape over the sampled slope. Every adjacent
-  // pair of mats shares its end vertices, including at the kerb.
-  function bayPaving(x,z,ry,rows,width) {
-    W3D.put(x,z,m=>{
-      function corner(i,j) {
-        const u=i*.87,v=j*.76,[dx,dz]=turn(u,v,ry);
-        return [u,groundH(x+dx,z+dz)+.042,v];
-      }
-      m.room(rows*width*4,rows*width*6);
-      for(let i=0;i<rows;i++)for(let j=0;j<width;j++) {
-        const n=m.n,tone=hash2(i,j),col=rgbOf(tone<.35?"#bbb6ae":tone<.75?"#b5b1aa":"#c5c2bd");
-        for(const [a,b] of [[0,0],[0,1],[1,0],[1,1]]) m.v(...corner(i+a,j+b),...col,24);
-        m.t(n,n+1,n+2);m.t(n+1,n+3,n+2);
-      }
-    },null,{y:0,ry});
-  }
-  function bayWalk(labels,base) {
-    bayPaving(40490.74,19491.88,1.4,19,6);
-    const deck=base+4.29;
-    // The bridge over Santu Wistin meets the longer, transverse balcony.
-    // Keep the shop passage open at grade under both spans.
-    function span(x,z,width,depth,ry,across) {
-      W3D.plat(x,z,width,depth,ry,deck);
-      // Split the rail at the T junction. Its collision starts on the
-      // upper deck so that both foot traffic and cars can pass below.
-      const rails=across?[[0,width,-1],[0,width,1]]:
-        [[0,width,-1],[-3.25,6.9,1],[5.18,3.04,1]];
-      for(const [centre,w,s] of rails){
-        const [a,b]=turn(centre,s*depth/2,ry);
-        W3D.block(x+a,z+b,w,.068,ry,deck,deck+1.1,false);
-      }
-      W3D.put(x,z,m=>{
-        m.box(width,.29,depth,"#526367",0,-.31,0);
-        if(!LOW) {
-          for(let k=-2;k<=2;k++){
-            const u=k*2.22;
-            m.box(2.16,.039,depth-.37,"#283b43",u,-.431,0);
-            for(const side of [-1,1])m.box(.967,.053,depth-.53,"#c8d9d3",u+side*.52,-.47,0,{glow:NIGHT});
-          }
-        }
-        for(let i=0;i<width-1;i+=1.33) {
-          m.box(.126,.2,depth,"#6a777b",i-width/2,-.41,0);
-          if(i%4<1.33) m.box(1.11,.07,1.22,"#b8d4d2",i-width/2+.67,-.37,0,{glow:NIGHT});
-        }
-        for(const s of [-1,1]) {
-          m.box(width,.35,.13,"#537478",0,-.3,s*depth/2);
-        }
-        for(const [centre,w,s] of rails) bayRail(m,w,centre,0,s*depth/2,true);
-        if(across){
-          m.sign(labels.parking,8.17,.89,.62,.13,depth/2+.065);
-          for(let i=0;i<10;i++){
-            const x=i*.79-2.94;
-            m.box(.013,.23,.04,white,x,.81,depth/2+.084,{glow:NIGHT});
-          }
-        } else {
-          // A printed advertising strip on the glass above the café.
-          m.box(5.94,.72,.033,"#8f3333",-3.18,.267,depth/2+.059);
-          m.sign(labels.food,3.56,.55,-3.04,.346,depth/2+.083);
-          for(const x of [-5.51,-.91]){
-            m.blob(.38,.214,.058,"#e1a153",x,.65,depth/2+.099);
-            m.box(.74,.089,.049,"#69392b",x,.555,depth/2+.157);
-            m.box(.69,.032,.045,"#a4b83b",x,.644,depth/2+.158);
-          }
-          for(let i=0;i<48;i++){
-            const x=i*.264-width/2+.07,h=.24+.6*hash2(i,51);
-            if(x>.2 && x<3.66) continue;
-            m.box(.009,h,.011,"#b4c3b6",x,1.04-h,depth/2+.032);
-            for(let k=0;k<3;k++)m.box(.023,.036,.024,"#ffe8c5",x,1.04-h*(k+1)/3,depth/2+.042,{glow:NIGHT});
-          }
-        }
-      },null,{y:deck,ry});
-    }
-    span(40493.52,19478.3,13.4,4.46,1.516,false);
-    span(40500.93,19478.78,12.19,2.76,-.28,true);
-    // The eastern end steps down to the foot of Santa Rita.
-    const slope=-.28,rise=(deck-groundH(40514.4,19482.6))/24;
-    for(let i=0;i<24;i++) {
-      const t=.164+.33*i,x=40506.76+Math.cos(slope)*t,z=19480.47-Math.sin(slope)*t;
-      W3D.plat(x,z,.34,2.78,slope,deck-i*rise);
-      for(const s of [-1,1]) {
-        const [u,v]=turn(0,1.32*s,slope),top=deck-i*rise;
-        W3D.block(x+u,z+v,.334,.109,slope,top,top+1.03,false);
-      }
-    }
-    W3D.put(40506.76,19480.47,m=>{
-      for(let i=0;i<24;i++){
-        const x=.164+.33*i,y=-rise*i;
-        m.box(.334,.33,2.78,"#c2b6ae",x,y-.33,0);
-        for(const s of [-1,1]) {
-          m.box(.334,.78,.13,"#b99282",x,y-.33,1.32*s);
-          if(i%3===0)m.box(.041,.56,.041,silver,x,y+.47,s*1.32);
-        }
-      }
-      for(const s of [-1,1]) {
-        m.beam([0,1.07,s*1.32],[7.92,1.07-24*rise,s*1.32],.055,silver);
-        m.beam([0,.54,s*1.32],[7.92,.54-24*rise,s*1.32],.081,"#b49686");
-      }
-    },null,{y:deck,ry:slope});
-    // Blue enamel standards, silver collars, projecting banner arms.
-    for(const [i,[x,z]] of [[40494.77,19482.35],[40495.3,19480.81],[40495.51,19475.86],
-      [40495.63,19472.15],[40506.69,19478.92],[40506.12,19482.06]].entries()){
-      const h=i>3?10.81:8.54;
-      W3D.round(x,z,.185,h);
-      W3D.put(x,z,m=>{
-        m.cyl(.184,.174,h,10,i===1||i===2?"#dad6cb":"#0a5291",0,-.16,0);
-        for(let j=1;j<h;j++)m.cyl(.188,.188,.032,10,"#27374b",0,j,0);
-        m.cyl(.142,.139,.46,9,silver,0,h-.16,0);
-        const col=["#7c2230","#d49858","#9cba42","#245e79","#b63838","#196c87"][i];
-        for(const y of [h-3.52,h+.12])m.beam([0,y,0],[1.43,y,0],.035,silver);
-        m.box(.86,3.49,.024,col,.81,h-3.43,0);
-        m.box(.89,.31,.038,white,.81,h-3.38,0);
-        for(let j=0;j<5;j++) m.box(.42+.055*j,.061,.041,white,.81,h-1.6-j*.11,0);
-        m.sign(labels.logo,.79,.32,.81,h-3.38,.024,{both:true});
-      },null,{ry:1.33});
-    }
-    for(const [i,z] of [19474,19481.7,19484.22,19487.07,19490.18].entries()) {
-      const x=40496.1-(z-19474)*.196;
-      W3D.block(x,z,.93,.93,.16,groundH(x,z)-.12,groundH(x,z)+1.42);
-      W3D.put(x,z,m=>{
-        m.box(.93,.89,.93,"#252831",0,-.16,0);
-        for(let j=0;j<8;j++) {
-          const a=j*2.4;
-          m.blob(.32,.32,.28,j%2?"#213618":"#3b4d2a",.23*Math.cos(a),.92+.11*hash2(j,i),.24*Math.sin(a),{rough:.23,glow:6});
-        }
-        for(let j=0;j<(LOW?7:25);j++){
-          const a=2.4*j,d=.39+.06*hash2(j,28);
-          m.tuft(d*Math.cos(a),.79+.43*hash2(i+1,j),d*Math.sin(a),.23,"#263c19","#729c4f");
-        }
-      });
-    }
-    // The café occupies the strip between the curved return and the
-    // passage. A line of reflective stainless posts follows the kerb.
-    for(let j=0;j<7;j++){
-      const x=40494.82+j*.423,z=19491.8-j*1.964;
-      W3D.put(x,z,m=>{
-        m.cyl(.056,.054,.91,9,"#969b9e",0,-.06);
-        m.cyl(.059,.059,.113,9,"#b12a32",0,.694);
-        m.cyl(.061,.059,.06,9,"#e0e0d8",0,.805);
-      });
-    }
-    for(const [x,z] of [[40492.83,19483.32],[40492.83,19486.11],[40492.83,19488.34],
-        [40492.83,19490.34],[40495.58,19485.67],[40494.98,19488.62]]) {
-      W3D.block(x,z,1.96,.91,0,groundH(x,z)-.16,groundH(x,z)+.94);
-      W3D.put(x,z,m=>{
-        m.cyl(.058,.054,.76,6,black,0,-.05,0);
-        m.box(.91,.062,.81,"#b78858",0,.71,0);
-        m.cyl(.27,.26,.043,10,black,0,.021,0);
-        m.cyl(.068,.079,.102,8,cream,-.2,.772,.121);
-        m.cyl(.057,.057,.01,8,"#693f27",-.2,.874,.121);
-        m.box(.136,.16,.043,"#675447",.137,.772,-.2);
-        for(const s of [-1,1]) {
-          const dx=s*.73;
-          m.box(.42,.071,.425,"#868458",dx,.424,0);
-          m.box(.041,.41,.39,"#a29880",dx+s*.188,.536,0);
-          for(let k=0;k<8;k++){
-            const arc=j=>[dx+s*.19,.815+.201*Math.sin(j*Math.PI/8),.207*Math.cos(j*Math.PI/8)];
-            m.beam(arc(k),arc(k+1),.022,silver);
-          }
-          for(const side of [-1,1]) for(const k of [-1,1]){
-            m.cyl(.021,.02,side===s?1:.57,5,silver,dx+side*.18,-.077,k*.2);
-          }
-        }
-      });
-    }
-  }
-  // Earlier InterContinental street elevation on Triq Santu Wistin. The
-  // raised forecourt sits above the retail floor, in front of the rooms.
-  function bayHotel(labels) {
-    const x=40487.5,z=19537.5,ry=Math.PI+Math.atan2(41,37),y=13.68;
-    const alloy="#e4e9ec",peach="#df9468",glass="#174958",steel="#bbc8d1";
-    W3D.put(x,z,m=>{
-      m.box(53.2,26.54,1.44,peach,0,-.18,1.13);
-      m.box(52,7.68,.34,black,0,3.73,2.05);
-      for(let i=-8;i<=8;i++){
-        const u=i*3.02;
-        for(const h of [3.95,7.53])m.pane(2.92,3.44,glass,u,h,2.27,{trim:5});
-        m.box(.11,7.12,.14,"#21343a",u-1.46,3.98,2.32);
-      }
-      for(const h of [3.89,7.41,11.01])m.box(51.98,.126,.18,black,0,h,2.35);
-      // A shallow convex centre section turns back into the end walls.
-      for(let i=0;i<4;i++){
-        const h=11.56+3.17*i;
-        for(let j=-7;j<=7;j++) {
-          const u=j*3.01;
-          m.box(1.97,2.76,.11,"#454444",u,h+.14,1.91);
-          m.pane(1.83,2.56,glass,u,h+.22,1.98,{trim:5});
-          m.box(.071,2.61,.061,black,u,h+.18,2.02);
-        }
-        for(let j=-3;j<=3;j++) {
-          const u=j*6.45,d=3.78-.084*j*j,angle=.026*j;
-          m.box(6.55,.21,d-1.38,alloy,u,h,(d+1.38)*.5,{ry:angle});
-          for(let k=0;k<7;k++)
-            m.box(6.55,k===6?.071:.031,.049,k===6?white:steel,u,h+.35+k*.157,d-.11,{ry:angle});
-          for(const t of [-3.15,0])m.box(.067,1.09,.056,steel,u+t,h+.19,d-.11-angle*t);
-        }
-      }
-      m.box(52.94,.47,2.63,white,0,25.98,1.67);
-      for(let j=-9;j<=9;j++)m.beam([j*2.71,24.29,1.89],[j*2.71,26,2.91],.044,black);
-      for(const side of [-1,1]) {
-        const u=side*24.42;
-        m.box(3.41,13.95,.28,white,u,11.54,1.96);
-        for(let i=0;i<4;i++){
-          const h=11.91+i*3.18;
-          m.pane(2.99,2.93,"#35475d",u,h,2.12,{trim:5});
-          m.box(3.27,.165,1.31,alloy,u,h,2.6);
-          m.box(3.2,.058,.051,steel,u,h+1.23,3.21);
-          for(let j=-7;j<=7;j++) m.box(.03,1.14,.033,black,u+j*.202,h+.1,3.21);
-        }
-      }
-      // Glazed reception doors and the suspended drop-off canopy.
-      m.box(6.8,4.34,1.11,"#122730",-10.9,3.91,2.82);
-      m.sign(labels.hotel,6.23,1.05,-10.9,7.02,3.39);
-      for(const u of [-13.21,-12.14,-11.07,-10,-8.93]){
-        m.pane(1.04,3,"#294750",u,3.94,3.38,{trim:5});
-        m.box(.061,2.99,.072,steel,u-.52,3.96,3.46);
-      }
-      m.box(37.23,.22,6.51,"#8a948d",2.32,9.22,5.57);
-      m.box(37.46,.22,.17,white,2.32,9.22,8.88);
-      for(let j=0;j<10;j++){
-        const u=-11.05+j*3.57;
-        m.box(.14,.31,6.71,steel,u,9.16,5.64);
-        m.beam([u,10.91,2.26],[u,9.39,7.78],.034,silver);
-        m.beam([u,3.86,8.06],[u,10.37,10.01],.113,steel);
-        m.beam([u,9.27,8.83],[u,10.37,10.01],.048,steel);
-        m.beam([u+1.28,4.31,8.37],[u,10.17,9.92],.025,steel);
-        m.box(.28,4.89,.56,white,u,-.37,8.06);
-        m.box(1.32,.057,.29,"#ecdca8",u,9.13,4.81,{glow:NIGHT});
-      }
-      m.box(52.96,.21,6.52,"#d0c3af",0,3.74,5.15);
-      m.box(52.81,5.27,5.81,"#414949",0,-1.51,5.19);
-      for(let j=0;j<12;j++){
-        const u=(j-5.5)*4.33;
-        m.box(4.25,1.16,.31,j===2?"#b33424":j<3?"#afb5b9":peach,u,2.63,8.22);
-        m.pane(4.13,3.42,"#2f4652",u,-.8,8.13,{trim:5});
-        m.box(.08,3.52,.11,black,u,-.8,8.21);
-        if(j%3===2) {
-          // Window display and recessed advertising panel.
-          m.box(1.39,2.31,.08,j===2?"#cf2c27":"#36414c",u+.96,.16,8.25);
-          m.box(1.03,.81,.052,"#d2c6b3",u+.96,.98,8.31);
-          for(let k=0;k<3;k++)m.box(.94-k*.11,.061,.052,white,u+.96,.52+k*.118,8.31);
-        }
-        m.box(.21,5.16,.15,white,u-2.15,-1.42,8.13);
-        if(j>=3) {
-          const col=["#486494","#a0305d","#487775","#c29039"][j%4];
-          m.box(2.58,.54,.09,col,u,2.86,8.43,{glow:NIGHT});
-          for(let k=-4;k<=4;k++)m.box(.14,.18+.12*hash2(k,j),.05,white,u+k*.212,2.97,8.49);
-        }
-        if(j%3!==0) {
-          m.box(2.7,.56,1.03,"#5b5d5a",u,3.92,7.64);
-          for(let k=-2;k<=2;k++)
-            m.blob(.42,.48,.47,k%2?"#365128":"#647435",u+k*.472,4.5,7.64,{rough:.23,glow:6});
-        }
-      }
-      m.box(50.2,.089,.1,white,.63,4.76,8.29);
-      // Limit the palms to the open ends of the drive, clear of the stays.
-      for(const u of [-20.7,23.1]) m.box(2.35,.61,1.72,"#555750",u,3.95,7.15,{trim:1});
-    },null,{y,ry});
-    for(const u of [-20.7,23.1]) {
-      const [a,b]=turn(u,7.16,ry);
-      maltaCanopy.plant("date",x+a,z+b,3.8,{y:y+4.49});
-    }
-    const [dx,dz]=turn(0,5.01,ry);
-    W3D.block(x+dx,z+dz,52.8,6.6,ry,y-1.52,y+3.95);
-    W3D.plat(x+dx,z+dz,52.8,6.6,ry,y+3.95);
-    // Cars waiting at reception sit on the upper slab. Skip axle fitting to the ground below. Their collision
-    // volumes must never reach down into the retail arcade.
-    for(const [u,seed,tint] of [[-18,11,"#eeeae2"],[-5,7,"#b6bdc6"],[8.2,11,"#344d61"]]){
-      const [a,b]=turn(u,5.61,ry),car={...maltaCars.spec(seed),paint:tint};
-      W3D.put(x+a,z+b,m=>maltaCars.draw(m,car,false,true),m=>maltaCars.draw(m,car,true,true),{y:y+3.95,ry});
-      W3D.block(x+a,z+b,car.length,1.68,ry,y+3.95,y+5.45);
-    }
-    const [px,pz]=turn(-26.53,8.2,ry);
-    bayPaving(x+px,z+pz,ry,61,3);
-    // Two palms on the pavement in front of the glass, clear of the wall.
-    for(const [u,v,h] of [[40469.6,19531.2,3.9],[40461.7,19542.6,4.3]]) {
-      maltaCanopy.plant("date",u,v,h);
-      W3D.round(u,v,.39,4.18);
-    }
-    // Street kiosk opposite the raised drive. Keep the pavement clear
-    // in front of the counter and the rounded hotel return behind it.
-    W3D.put(40477.22,19518.29,m=>{
-      m.cyl(1.92,1.92,1.02,18,"#242632",0,-.1,0);
-      m.cyl(2.14,2.11,.24,18,black,0,2.61,0);
-      m.cyl(2.31,2.19,.13,18,white,0,2.84,0);
-      m.cyl(1.99,1.94,.09,18,"#b4afa5",0,.86,0);
-      for(let i=-8;i<9;i++){
-        const a=i*.17,[u,v]=turn(0,2.163,a);
-        m.box(.13,.09,.054,"#89bc62",u,2.68,v,{ry:a,glow:NIGHT});
-      }
-      m.box(1.66,1.65,.51,"#494f54",0,.94,-.31);
-      for(let i=-2;i<3;i++) m.cyl(.073,.072,.23,6,"#e4dad1",i*.3,.95,1.03);
-      for(let i=0;i<6;i++){
-        const dx=1.79*Math.cos(i*TAU/6),dz=1.79*Math.sin(i*TAU/6);
-        m.cyl(.081,.071,1.77,7,silver,dx,.89,dz);
-      }
-      m.box(1.53,1.44,.09,white,0,2.96,1.51);
-      m.sign(labels.kebab,1.38,.71,0,3.32,1.57);
-      for(const s of [-1,1]){
-        m.cyl(.17,.17,6.41,10,"#125285",3.04+s*.74,-.14,1.49);
-      }
-      m.box(1.26,3.39,.18,"#21587c",3.04,1.91,1.49);
-      m.box(1.27,.44,.094,white,3.04,2.59,1.55);
-      m.sign(labels.logo,1.22,.39,3.04,2.61,1.61);
-    },null,{ry:1.87});
-    W3D.round(40477.22,19518.29,1.91,3);
-  }
   function build(row) {
-    blocks(row); nightlife(); square(); piazza.build(); mercury.build(row); spinola.lots(row); spinola.build(); stairTerraces(); bayStreet();
+    blocks(row); bayStreet.lots(row); nightlife(); square(); piazza.build(); mercury.build(row); spinola.lots(row); spinola.build(); stJuliansShopfronts.build(); stairTerraces(); bayStreet.build();
   }
   function paving(g,x,z) {
     if(Math.hypot(x-X-110,z-Z-52)>340) return;
@@ -1679,6 +1184,7 @@ const paceville=(()=>{
     g.restore();mercury.paving(g);piazza.paving(g);
   }
   function populate(stand) {
+    bayStreet.populate(stand);
     for(const [x,z,ry] of [[40617.4,19575,.84],[40618.6,19575.4,4.24],[40636,19568.7,1.87],[40647,19578,-1.52],[40657,19582,1.4]])
       stand(x,z,ry,["Down the steps for the bay, or along Wilġa for a bite?"],{s:.93+.1*hash2(x,z)});
     for(const [j,u] of [8,14,18,25,27,36,42,48,53,55,61,67].entries()) {

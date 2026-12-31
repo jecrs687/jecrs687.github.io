@@ -48,7 +48,7 @@ const maltaShops=(()=>{
     }
     return match;
   }
-  const byHand=f=>f.site || f.monument || f.pv || f.stairClub || f.central || f.harbour || f.north || f.spi || f.mer || f.bars;
+  const byHand=f=>f.site || f.monument || f.pv || f.stairClub || f.central || f.harbour || f.north || f.spi || f.port || f.mer || f.bars;
   // In the order of the map data, so that the result never depends on the way
   // that the player came. "reach" is half the side of the map in memory.
   function assign(x,z,list,roads,reach) {

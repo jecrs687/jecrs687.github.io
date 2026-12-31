@@ -48,6 +48,7 @@
       land: "land.webp?v=1",
       districts: "districts.json.gz?v=3",
       valletta: "valletta-ground.bin.gz?v=1",
+      portomaso: "portomaso-ground.bin.gz?v=1",
     }, MALTA_EARLY = {};
     function maltaFile(name) {
       return fetch("/world/malta/" + MALTA_FILES[name]).then(function (r) {
@@ -221,13 +222,20 @@
 <script src="/world/malta/valletta/triton-water.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/valletta/ground.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/valletta/valletta.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/sights/shelters.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/sights/heritage.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/sights/sites.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/sights/coast-ground.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/sights/coast.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/sights/central.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/sights/northern-ground.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/sights/northern.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/st-julians/spinola.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/sights/rinella.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/sights/harbour.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/st-julians/st-julians.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/st-julians/portomaso.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/st-julians/shopfronts.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/valletta/walls.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/streets/stairs.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/valletta/churches.js" onerror="worldFail(OFFLINE)"></script>
@@ -237,6 +245,7 @@
 <script src="/world/malta/st-julians/mercury.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/st-julians/piazza.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/st-julians/paceville.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/st-julians/bay-street.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/streets/streets.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/streets/tree-forms.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/streets/canopy.js" onerror="worldFail(OFFLINE)"></script>
@@ -247,6 +256,7 @@
 <script src="/world/malta/streets/swieqi.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/streets/shops.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/streets/districts.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/car-parks.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/atlas.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/far-city.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/italy/vesuvio.js" onerror="worldFail(OFFLINE)"></script>

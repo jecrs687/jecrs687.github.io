@@ -14,7 +14,7 @@ Every stop has its own arrival position and camera target. The last column ident
 | --- | --- | --- | --- |
 | 1 | The Point Shopping Mall | `#point` | Limestone arcade, café tables, parasols, shopfronts, rooftop pitch and solar panels |
 | 2 | Mercury Tower | `#mercury` | Twisted tower with pilasters and a pediment on Mercury House |
-| 3 | Portomaso Business Tower | `#portomaso` | Glass podium, stayed canopy and terracotta supports |
+| 3 | Portomaso Business Tower | `#portomaso` | [Measured tower, offices, marina, hotel and flats](PORTOMASO.md) |
 | 4 | Paceville | `#paceville` | Club fronts, steps, hanging lights, street signs and night dancers |
 | 5 | Spinola Bay | `#spinola` | Inverted LOVE letters, brick quay, slipways, café arches and boats |
 | 6 | Balluta Bay | `#balluta` | Carmelite church with two spires and a rose window |
@@ -29,13 +29,13 @@ Every stop has its own arrival position and camera target. The last column ident
 | 10 | St Ursula Street | `#ursula` | Stepped cornices, dark timber and ochre bays, St Michael and parked cars |
 | 11 | Triton Fountain | `#triton` | Three travertine basins, sculpted Tritons, bronze dish and arcing jets |
 | 12 | Valletta City Gate | `#citygate` | Bridge arches, railings, stone cut, masts and broad stairs |
-| 13 | Upper Barrakka Gardens | `#upper` | Two tiers of arches, garden pool, terrace and eight saluting guns |
+| 13 | Upper Barrakka Gardens | `#upper` | Two tiers of arches, garden pool, terrace and eight saluting guns; the Barrakka Lift and the bare walls of Lascaris Bastion towards the harbour |
 | 14 | Lower Barrakka Gardens | `#lower` | Fluted Doric columns, niches, ironwork, fountain and planting |
 | 15 | Fort St Elmo | `#elmo` | Granaries square, gate piers with stone balls and loopholed ramparts |
 | 16 | Casa Rocca Piccola | `#rocca` | Carved entrance, timber galleries, shutters and hanging banner |
 | 17 | Birgu · Fort St Angelo | `#birgu` | Stepped gateway, finials, railings and battery walls |
 | 18 | Gardjola Gardens | `#gardjola` | Domed guardhouse and relief carvings among planted paths |
-| 19 | Fort Rinella | `#rinella` | Circular battery, curved parapet and muzzle-loading gun |
+| 19 | Fort Rinella | `#rinella` | The sunken fort of 1884 at its true place: ditch, bridge, gate, yard and the 100-ton gun |
 
 ## Central & southern Malta
 
@@ -46,26 +46,26 @@ Every stop has its own arrival position and camera target. The last column ident
 | 22 | St Paul’s Cathedral | `#mdinaduomo` | Three portals, clock faces, open belfries and a ribbed red dome |
 | 23 | St Paul’s Catacombs | `#catacombs` | Rust-coloured shelter, slatted screens and railings |
 | 24 | San Anton Gardens | `#anton` | Planted axis, flowering urns, arch and fountain |
-| 25 | Dingli Cliffs | `#dingli` | Broken upper ledge, exposed limestone beds and a lower terrace |
-| 26 | Blue Grotto viewpoint | `#grotto` | Stratified limestone arch spanning the inlet |
-| 27 | Ħaġar Qim | `#qim` | Shelter, framed opening, altar and side chambers |
-| 28 | Mnajdra | `#mnajdra` | Shelter, curved chambers and carved upright |
-| 29 | Tarxien Temples | `#tarxien` | Shelter, spiral reliefs, apses and statue fragment |
+| 25 | Dingli Cliffs | `#dingli` | Measured cliff top at 243 m, sheer upper face, terraces, sea cliff and the radar dome |
+| 26 | Blue Grotto viewpoint | `#grotto` | Measured arch seen from the path 80 m above the sea, with a cave to swim through |
+| 27 | Ħaġar Qim | `#qim` | White shelter on two arches in its surveyed outline, framed opening, altar and side chambers |
+| 28 | Mnajdra | `#mnajdra` | White shelter on two arches in its surveyed outline, chambers that open to the east |
+| 29 | Tarxien Temples | `#tarxien` | White shelter on two crossing arches in its surveyed outline, spiral reliefs, apses and statue fragment |
 | 30 | Ħal Saflieni Hypogeum | `#hypogeum` | Lettered limestone wall, heritage emblem and recessed red door |
 | 31 | Għar Dalam | `#dalam` | Museum portico, planting, stepped approach and rails |
 | 32 | Marsaxlokk | `#marsaxlokk` | Quay, fish stalls, crates, mooring posts and painted boats |
-| 33 | St Peter’s Pool | `#peters` | Irregular shelves around the rocky inlet |
+| 33 | St Peter’s Pool | `#peters` | Measured shelves and faces around the rocky inlet |
 
 ## Northern Malta
 
 | No. | Place | Fragment | Scenery |
 | --- | --- | --- | --- |
 | 34 | Golden Bay | `#golden` | Sand, rescue stand, flag, ring and rows of parasols |
-| 35 | Għajn Tuffieħa Bay | `#tuffieha` | Timber approach, layered rock and scrub |
-| 36 | Popeye Village viewpoint | `#popeye` | Gabled wooden cottages, chimneys, galleries, piers and painted boats |
+| 35 | Għajn Tuffieħa Bay | `#tuffieha` | Concrete stair from the road, crescent of sand, dust paths and thick scrub |
+| 36 | Popeye Village viewpoint | `#popeye` | Tilted timber houses below upright cliffs, street of boards, bathing deck, boulders and breakwater |
 | 37 | Mellieħa Bay | `#mellieha` | Striped shade rows, loungers and sailing boats |
 | 38 | St Agatha’s Red Tower | `#redtower` | Four turrets, raised stair, contrasting portal and ironwork |
-| 39 | Paradise Bay | `#paradise` | Cove rocks, lido terrace, sunshades and beds |
+| 39 | Paradise Bay | `#paradise` | Cove between cliffs, lido terrace, scrub, sunshades and beds |
 | 40 | Malta National Aquarium | `#aquarium` | Five-lobed roof, radial braces, glazed entrance and plaza jets |
 
 ## Gozo & Comino
@@ -77,10 +77,10 @@ Every stop has its own arrival position and camera target. The last column ident
 | 43 | Xewkija Rotunda | `#xewkija` | Niches, belfries, ribbed dome, drum and lantern |
 | 44 | Ġgantija Temples | `#ggantija` | Paired chambers and broken perimeter wall |
 | 45 | Ta’ Kola Windmill | `#kola` | Timber hub, six sails, rigging and shutters |
-| 46 | Ramla Bay | `#ramla` | White statue, stepped pedestal, red sand and dune grass |
-| 47 | Xlendi Bay | `#xlendi` | Waterfront deck, railings and painted boats |
+| 46 | Ramla Bay | `#ramla` | White statue, stepped pedestal, red sand, dune grass and green slopes |
+| 47 | Xlendi Bay | `#xlendi` | Sheer cliff, stone jetty, tables on the promenade and painted boats |
 | 48 | Dwejra Tower | `#dwejra` | Lookout, tower and dressed entrance |
-| 49 | Blue Lagoon · Comino | `#comino` | Rock shelves, timber landing, buoy line and boats |
+| 49 | Blue Lagoon · Comino | `#comino` | Dust roads, white rock, day boats at the landing, kiosks and buoy line |
 | 50 | St Mary’s Tower | `#marytower` | Limestone watchtower, raised stair and plinth |
 
 ## Paceville
@@ -90,6 +90,18 @@ The default view on St George’s Road faces Havana and Footloose. Tap the circu
 The local overlay defines 91 footprints for the east-side lots, nightlife buildings and hotel wings. Some replace merged blocks in the underlying data. A footprint can represent a wing or a group of premises. The plot widths, setbacks and unspecified heights are estimates. The atlas does not establish a definitive building count.
 
 The curved junction, faceted hotel cladding and terrace heights follow [201 St George’s Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9241272,14.4889677&heading=300&pitch=6). The palms, bollards and open hotel balconies follow [the view from 173 St George’s Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9237716,14.4893785&heading=309&pitch=8). These September 2016 views predate some venues. More recent photos and the [Bay Street directory](https://baystreet.com.mt/outlets/), [voco hotel information](https://www.ihg.com/voco/hotels/gb/en/malta/mlamt/hoteldetail/amenities) and [InterContinental gallery](https://www.ihg.com/intercontinental/hotels/us/en/malta/malha/hoteldetail/gallery) informed the storefronts, colour schemes and hotel terraces. Google photos and panoramas are visual references only.
+
+## Car parks
+
+`public/world/malta/streets/car-parks.js` draws every open car park of the map (227 outlines from OpenStreetMap, ODbL).
+
+- **Lanes.** A road that lies mostly inside a car park belongs to it (`aisle`): no kerbs, pavements, street lamps or traffic.
+- **Rows read off the 2018 aerial photo** (`KNOWN`): the Westin, Tigullio, Pembroke Park and Ride, Bisazza Street, Sliema Ferries, Qui-si-Sana, four in Floriana, two in Swieqi and Pjazza Vincenzo Borg. The yard at Swieqi without bays stays empty, as on the photo.
+- **All others** get rows along their edges and double rows down the middle, with bays of 2.5 × 4.9 m and free lanes of 5.4 m. This layout is an estimate. So is how full a car park is.
+- **The Westin** is a level yard behind the old wall. Its outline and the height of the wall come from the laser survey of 2018. The ground of the game is 3 to 7 m higher there than the real one, so the floor slopes from 8.5 m to 2.6 m instead of lying at about 1 m. The site was [rezoned for entertainment in 2022](https://www.maltatoday.com.mt/environment/planning/118197/westin_car_park_now_rezoned_into_paceville_entertainment_hub_); no news of a building was found by December 2026.
+- **Mouths of underground car parks** (`MOUTHS`): Portomaso (two), Pendergardens, Mercury and Spinola. The places, names and height limits (2.2 m, 1.95 m) come from OpenStreetMap. Their form is an estimate, because no open picture shows them.
+
+To add a car park, put a point inside its outline and its rows into `KNOWN`. A row runs from the middle of its first bay to the middle of its last one.
 
 ## How the map is built
 

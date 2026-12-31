@@ -6,7 +6,7 @@
 // Which kerbs of a road take parked vehicles, and how much of it they use.
 // Parking never narrows a street below the width that its traffic needs.
 function maltaKerbs(f) {
-  if(f.type!==100 || f.val<4 || f.val>8 || f.portomaso || f.esplanade || f.shoulder || f.walk || f.flags&32) return [];
+  if(f.type!==100 || f.val<4 || f.val>8 || f.portomaso || f.clearway || f.esplanade || f.shoulder || f.walk || f.flags&32) return [];
   const oneWay=!!(f.flags&16), need=oneWay?2.7:3.8, side=hash2(f.id,22)<.5?-1:1;
   const bikes=f.val-1.95<need;
   if(f.val-(bikes?1:1.95)<need) return [];
@@ -35,7 +35,7 @@ const maltaTraffic=(()=>{
     return [[1,Math.max(a+.95,(a+b)/2-q)],[-1,Math.min(b-.95,(a+b)/2+q)]];
   }
   // Streets of the atlas that belong to people on foot, whatever their width.
-  const carFree=(x,z)=>paceville.inLane(x,z) || maltaStreets.ursulaLane(x,z) ||
+  const carFree=(x,z)=>paceville.inLane(x,z) && !bayStreet.road(x,z) || maltaStreets.ursulaLane(x,z) ||
     maltaRoads.limits(x,z) || maltaStairs.near(x,z,.9);
   // Nothing solid, no steps, no water and no gathering of people on the lane.
   function open(x,z,y) {

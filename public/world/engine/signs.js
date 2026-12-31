@@ -5,7 +5,7 @@
 const ATLAS = (() => {
   const c = document.createElement("canvas");
   c.width = 2048;
-  c.height = 2048;
+  c.height = 2560;
   return { c, y: 0, rows: [], g: c.getContext("2d"), tex: null };
 })();
 function paintSign(w, h, draw, glow = 0) {
@@ -15,7 +15,7 @@ function paintSign(w, h, draw, glow = 0) {
   // wrapping to the top of the sheet and overwriting earlier artwork.
   if (!q && A.y + h > A.c.height) q = A.rows.find(row => h <= row.h && row.x + w <= A.c.width);
   if (!q) {
-    if (A.y + h > 2048) {
+    if (A.y + h > A.c.height) {
       console.warn("world: sign sheet is full");
       A.y = 0;
     }
@@ -32,7 +32,7 @@ function paintSign(w, h, draw, glow = 0) {
   g.translate(x, y);
   draw(g, w, h);
   g.restore();
-  return { u0: (x + 1) / 2048, v1: 1 - (y + 1) / 2048, u1: (x + w - 1) / 2048, v0: 1 - (y + h - 1) / 2048, glow };
+  return { u0: (x + 1) / 2048, v1: 1 - (y + 1) / A.c.height, u1: (x + w - 1) / 2048, v0: 1 - (y + h - 1) / A.c.height, glow };
 }
 function sign(
   text,

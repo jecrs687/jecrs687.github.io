@@ -224,9 +224,10 @@ const maltaStone=(()=>{
         const b=Math.floor((abs+.01)/bed),grain=noise(wx*.15+b*3.7,wz*.15-b*1.9)*(near?1:.5),joint=cleft*smooth(.3,.62,noise((wx+wz)*.33+5,(wx-wz)*.33+abs*.02)),big=noise(wx*.055,wz*.055+abs*.035);
         // Every second line of points is tucked in under the bed above.
         let o=out*(lip*(1-smooth(0,.16,t))+lean*tall*t+(hash2(b,7)-.5)*(near?.7:.5)+grain*.75+big*2.3-joint*.9*Math.min(1,t*6)-(near&&j%2?.3:0));
+        o+=(c.run||0)*Math.min(1,t);
         if(j<0)o=-cap;
         const q=rgb[Math.floor(hash2(b,3)*4)%4],stain=.86+.14*Math.min(1,.55+noise(wx*(near?.5:.13),abs*.06))+.05*grain;
-        const g=j<0?1:stain*(near&&j%2?.72:1)*(1-.1*t)*(abs<wet?.55:1)*(1-.2*joint),drop=j<0?.05:j===0?-.16+.2*grain:0;
+        const g=j<0?1:stain*(near&&j%2?.72:1)*(1-.1*t)*(abs<wet?.55:1)*(1-.2*joint),drop=j<0?(c.rear??c.top+.05)-y:j===0?-.16+.2*grain:0;
         m.v(c.x+c.nx*o,y+drop,c.z+c.nz*o,Math.min(255,q[0]*g),Math.min(255,q[1]*g),Math.min(255,q[2]*g*(1-.05*big)),29);
       }
     }
@@ -289,53 +290,13 @@ const centralSights=(()=>{
     if (f.central==="mdinaduomo") f.parapet=-.2;   // the cornice slab lies on top of the walls
     return true;
   }
-  // The regional elevation grid smooths both scarps at Dingli into a
-  // single slope. Approximate a broken limestone lip over a clay bench.
-  const lip=u=>12+5.1*Math.sin(.112*u)+2.9*Math.sin(.216*u+1.1)+
-    22*Math.exp(-(((u-43)/13)**2))+14*Math.exp(-(((u+36)/11)**2));
-  // Height of the cliff top before it breaks off. (u,v) is the frame of lip.
-  const upland=(u,v,x,z)=>192.8-.044*v-.018*u+.56*noise(x*.117,z*.117);
-  const terrace=13;                                   // width of a field below the cliff
-  const cape=[37643,30945,-2.977],lookout=[37624,30892];
   function level(x,z,h){
-    // The southern lip of the pool is nearly level and undercut. Keep the
-    // upper limestone terrace off the waterline and leave the inlet open.
-    if(Math.abs(x-47185)<64 && Math.abs(z-29636)<46) {
-      const d=malta.distance(x,z),u=x-47185;
-      const shelf=(z>29636?2.85:1.63)+.38*Math.sin(u*.21)+.18*noise(x*.31,z*.31);
-      h=lerp(h,shelf+.097*d,(1-smooth(28,60,Math.abs(u)))*(1-smooth(4,22,d)));
-    }
     if(Math.abs(x-32865.5)<49 && Math.abs(z-23886)<49) {
       const [u,v]=turn(x-32865.5,z-23886,Math.atan2(11.5,29));
       // Steep under the walls and the bridge. Its two ends rise as grass
       // slopes, so anyone who drops in can walk out again.
       h-=ditch*smooth(1.2,2.4,Math.abs(u))*(1-smooth(21,36,Math.abs(u)))*
         smooth(1.4,3.6,v)*(1-smooth(23.4,25.4,v));
-    }
-    if(Math.abs(x-30562)<192 && Math.abs(z-27409)<192) {
-      const a=x-30562,b=z-27409,u=.593*a+.805*b,v=.593*b-.805*a;
-      const weight=(1-smooth(94,129,Math.abs(u)))*smooth(-26,-4,v)*(1-smooth(70,117,v));
-      if(weight>0) {
-        // The grid cannot fall as sharply as rock. It drops a little behind
-        // the modelled face, measured square to the edge, so it never shows.
-        const edge=lip(u),l=Math.hypot(1,(lip(u+1)-lip(u-1))/2),drop=smooth(-3.6,-1,(v-edge)/l);
-        const ledge=upland(u,v,x,z);
-        // The slope below is cut into fields, each a wall lower than the last.
-        const w=(v-edge)/terrace,step=Math.floor(w);
-        const bank=164-1.9*(w>.5?step+smooth(.02,.2,w-step):0)+1.1*noise(x*.05,z*.05);
-        return lerp(h,lerp(ledge,bank,drop),weight);
-      }
-    }
-    // Blue Grotto: a small level lookout high on the north side, and an inlet
-    // that reaches in under the arch.
-    if(Math.abs(x-37640)<70 && Math.abs(z-30950)<70){
-      const [q,w]=turn(x-cape[0],z-cape[1],-cape[2]),a=-q;
-      const [side,back]=turn(x-lookout[0],z-lookout[1],-cape[2]);
-      h=lerp(40,h,smooth(3.4,9,Math.hypot(side,back)));
-      // The ground drops away in front, so the foot of the arch stays in view.
-      h=lerp(h,Math.min(h,40+1.4*Math.min(0,back+2.4)),1-smooth(13,24,Math.abs(side)));
-      if(w>-14&&w<34)h=lerp(h,Math.min(h,-4),smooth(-21,-17,a)*(1-smooth(24,33,w)));
-      return h;
     }
     // Mnajdra stands on a terrace cut into the slope above the sea.
     if(Math.abs(x-35825)<54 && Math.abs(z-30338)<54){
@@ -1063,40 +1024,12 @@ const centralSights=(()=>{
     return out;
   }
   function temple(m,near,name,{h:height,args:[width,depth]}){
-    // Pick up the exact parabolic ribs and span of each existing membrane.
-    // The lower chord and zigzag struts sit below the bright fabric.
-    for(const s of sides){
-      const z=s*depth*.5;
-      const p=(i,dy)=>[(i/18-.5)*width,height-6.1*((i-9)/9)**2+dy,z];
-      for(let i=0;i<18;i++){
-        m.beam(p(i,-.59),p(i+1,-.59),.084,"#cbbd9e");
-        if(near){
-          m.beam(p(i,-.59),p(i+.5,0),.041,"#d8ccb0");
-          m.beam(p(i+.5,0),p(i+1,-.59),.041,"#d8ccb0");
-        }
-      }
-      for(let i=0;i<6;i++){
-        const x=s*width*.5, z0=(i/6-.5)*depth;
-        m.beam([x,height-6.21,z0],[x,height-6.21,z0+depth/6],.09,"#cbbd9e");
-        if(near)for(const end of [0,1])
-          m.beam([x*1.01,height-7.52,z0+end*depth/6],[x,height-6.21,z0+(end?.81:.19)*depth/6],.071,"#cbbd9e");
-      }
-    }
     const qim=name==="qim", tarxien=name==="tarxien";
     const floor=(x,z)=>{
       const [u,v]=turn(x,z,m.ry);
       return groundH(m.ox+m.x+u,m.oz+m.z+v)-m.y;
     };
-    // Lightweight secondary roof structure and the shaded excavation floor.
-    if(near)for(let j=1;j<6;j++){
-      const z=(j/6-.5)*depth;
-      const p=(i,h)=>[(i/18-.5)*width,height-6.1*((i-9)/9)**2+h,z];
-      for(let i=0;i<18;i++){
-        m.beam(p(i,-.38),p(i+1,-.38),.067,"#c4b798");
-        m.beam(p(i,-.38),p(i+.5,0),.039,"#d8ccb0");
-        if(i%3===0)m.beam(p(i,-.38),[...p(i,-.38).slice(0,2),z-depth/6],.042,"#cbbd9e");
-      }
-    }
+    // The shaded excavation floor. The roof is drawn by sights/shelters.js.
     // Match groundH's exact grid and diagonal so the shadow cannot float
     // across hollows on the seaward side of Mnajdra.
     const ox=m.ox+m.x,oz=m.oz+m.z,c=Math.abs(m.c),s=Math.abs(m.s);
@@ -1288,247 +1221,6 @@ const centralSights=(()=>{
       if(near)for(let q=0;q<16;q++)m.leaf(s*3.7+(hash2(q,s)-.5)*3,.5+.2*hash2(q,5),3.4+(q%2?.46:-.1),0,.6,.8,.62,[92,126,58],q+40);
       m.box(4.2,2.5,.5,"#cfa870",s*11.2,-.4,-5.4,{trim:1});
       m.box(4.3,.16,.62,light,s*11.2,2.1,-5.4,{trim:3});
-    }
-  }
-  // A limestone bridge with a continuous soffit and strata that follow the
-  // opening. The rear shoulders overlap the existing headland.
-  // The headland of the Blue Grotto in its own frame: +z faces the lookout.
-  // `a` grows towards the open sea, which lies on the left from up there,
-  // so a runs against the x axis of the model.
-  const C=(a,v)=>at(...cape,-a,v);
-  // Its flat top falls gently towards the sea.
-  const crest=(x,z)=>27.2-.19*Math.max(-17,x)+.01*Math.min(0,z)+5*smooth(0,44,z)+.7*noise(x*.09,z*.09)+.25*noise(x*.31,z*.31);
-  // Plan of the outer wall, of the near cliff, and of the cave at the waterline.
-  const outer=[[21,-1],[21.5,-7],[26,-11],[32,-13],[35,-18],[34,-26],[28,-34],[20,-42],[12,-49],[5,-56],[-8,-67]];
-  const bay=[[-14,50],[-18,40],[-20,30],[-17.5,20],[-20,11],[-19,3]];
-  // Where the plan of the near cliff runs beside v. The roof has to reach it, or there is a slot to walk in under the rock.
-  const brink=v=>{
-    const k=Math.max(1,bay.findIndex(p=>p[1]<=v)),[a,b]=bay[k-1],[c,d]=bay[k];
-    return lerp(a,c,clamp((v-b)/(d-b),0,1));
-  };
-  const hollow=[[-19,2],[-13.6,1.6],[-13,-1],[-10,-11],[7,-11],[11,-1],[21,-1]];
-  // Roof height. On the landward sides it runs out into the natural slope.
-  const brow=(x,z)=>{
-    const ground=groundH(...C(x,z)),tie=smooth(-52,-40,x)*(z<0?Math.max(smooth(-62,-46,z),smooth(-3,8,x)):1-smooth(40,52,z));
-    return Math.max(ground+.02,lerp(ground,crest(x,z),tie));
-  };
-  function grotto(m,near){
-    const N=near?72:52,F=near?14:10,B=near?11:7,pale=rgbOf("#ddd0b2"),gold=rgbOf("#cfae7d"),cave=rgbOf("#8f7657"),wet=rgbOf("#6b5b46"),green=rgbOf("#7d8058");
-    const mix=(a,b,k)=>[lerp(a[0],b[0],k),lerp(a[1],b[1],k),lerp(a[2],b[2],k)];
-    const paint=(x,y,z,c)=>{
-      c=mix(c,wet,1-smooth(-.2,1.6,y+noise(x*.3,z*.3)*.5));
-      return m.v(-x,y,z,...c,29);                      // the shader adds beds and relief
-    };
-    // The opening is broad and round, with its crown towards the land.
-    const mouth=a=>{
-      const c=Math.cos(a),q=Math.sin(a),y=-2+24.4*q**.8;
-      return [14*Math.sign(c)*Math.abs(c)**.86-3.2*q-(c>0?3.4*Math.exp(-((y+1)**2)/14):-1.5*Math.exp(-((y+1)**2)/20)),y];
-    };
-    // Seaward edge of the leg: slender at mid height, flaring to its foot.
-    const flank=y=>19.2+3.4*smooth(9,-1,y)+7*smooth(12,21,y);
-    const rim=k=>{                                     // k runs 0..1 from land to sea
-      if(k<.2)return [-27,lerp(-2,brow(-27,5),k/.2)];
-      if(k<.72){const x=lerp(-27,26,(k-.2)/.52);return [x,brow(x,5)];}
-      const y=lerp(brow(26,5),-2,(k-.72)/.28);
-      return [flank(y),y];
-    };
-    const stand=(x,y)=>4.6+(x>2?6.5*Math.exp(-((y+2)**2)/70)*smooth(2,12,x):3*smooth(-10,-24,x))-.09*Math.max(0,y-13)**1.45;
-    const rough=(x,y,z)=>1.5*noise(x*.12+3,y*.13)+.75*noise(x*.37,y*.5);
-    // Front of the arch, then on over the edge of the roof and round the leg.
-    const back=near?4:2,W=F+back+1,start=m.n;
-    m.room((N+1)*W,N*(W-1)*6);
-    for(let i=0;i<=N;i++){
-      const k=i/N,[ix,iy]=mouth(Math.PI*(1-k)),[ox,oy]=rim(k);
-      for(let j=0;j<W;j++){
-        const t=Math.min(1,j/F),b=Math.max(0,j-F)/back;
-        let x=lerp(ix,ox,t),y=lerp(iy,oy,t);
-        const lip=1-t,e=rough(x,y,0);
-        let z=stand(x,y)+e-1.5*lip**6;
-        if(b){
-          z=stand(ox,oy)+e-b*13;
-          if(k>.72){x-=3.4*Math.sin(b*2.3)*smooth(20,8,y)*(.25+.75*smooth(-1,8,y));x+=e*.6;}
-          else if(k>=.2)y=brow(x,z)+.08;
-        }else if(j>0&&j<F){x+=.8*noise(y*.4,x*.2+9);y+=.5*noise(x*.33,y*.3+4);}
-        const scrub=smooth(.12,.45,noise(x*.21+7,y*.19+z*.17))*.75*smooth(1,5,y);
-        paint(x,y,z,mix(mix(pale,gold,lip**2*.8),green,b&&k<.72?.35+scrub*.4:scrub));
-      }
-    }
-    for(let i=0;i<N;i++)for(let j=0;j<W-1;j++){
-      const a=start+i*W+j,c=a+W;
-      m.t(a,a+1,c+1);m.t(a,c+1,c);
-    }
-    // The cave is one great hollow behind the arch, closed by a round wall.
-    const inner=m.n;
-    m.room((N+1)*(B+1),N*B*6);
-    for(let i=0;i<=N;i++){
-      const [ix,iy]=mouth(Math.PI*(1-i/N));
-      for(let j=0;j<=B;j++){
-        const d=Math.sin(j/B*Math.PI/2),q=j===B?0:Math.cos(j/B*Math.PI/2)**.6,e=j&&j<B?rough(ix+9,iy+d*20,0)*.8:0;
-        const z0=stand(ix,iy)+rough(ix,iy,0)-1.5;
-        const x=(ix+1.6)*q*(1+.1*Math.sin(d*3.1))-1.6+e*.7,y=-2+(iy+2)*lerp(1,q,.4)+(iy>0?e*.4:0);
-        paint(x,y,j===B?-13:z0-d*(z0+13)+e,mix(gold,cave,smooth(0,.4,d)));
-      }
-    }
-    for(let i=0;i<N;i++)for(let j=0;j<B;j++){
-      const a=inner+i*(B+1)+j,c=a+B+1;
-      m.t(a,c+1,a+1);m.t(a,c,c+1);
-    }
-    // Roof of the headland, tied to the hillside on its landward sides.
-    // A second sheet carries it round the inlet towards the lookout.
-    const verge=x=>x<24.5?2.4:x<33?-12-(x-24.5)*.3:-14.6-(x-33)*3,rear=x=>x<-2?-62:-60+x;
-    for(const [x0,x1,low,high] of [[-52,35,rear,verge],[-52,-17,()=>2.4,()=>52]]){
-      const X=Math.round((x1-x0)/(near?2.4:3.6)),Z=near?26:17,sheet=m.n;
-      m.room((X+1)*(Z+1),X*Z*6);
-      for(let i=0;i<=X;i++)for(let j=0;j<=Z;j++){
-        const line=lerp(x0,x1,i/X),z=lerp(low(line),high(line),j/Z),x=x1<0?lerp(x0,brink(z),i/X):line;
-        const veil=smooth(-.45,.25,noise(x*.13,z*.13)+.9*noise(x*.47,z*.47));
-        paint(x,brow(x,z)-.06-(brow(x,z)-groundH(...C(x,z))<.1?.5:0),z,mix([184,171,144],[92,98,64],veil*.85*(1-smooth(.5,1.1,Math.abs(brow(x,z+1)-brow(x,z-1))/2))));
-      }
-      for(let i=0;i<X;i++)for(let j=0;j<Z;j++){
-        const a=sheet+i*(Z+1)+j,c=a+Z+1;
-        m.t(a,c+1,a+1);m.t(a,c,c+1);
-      }
-    }
-    // Outer walls of the blunt seaward block, round to the open coast.
-    const wall=(path,step,bed=3.2)=>{
-      // Round the corners of the plan twice, so no bay is a flat panel.
-      for(let k=0;k<2;k++)path=[path[0],...path.slice(1).flatMap(([c,d],i)=>{
-        const [a,b]=path[i];return [[lerp(a,c,.25),lerp(b,d,.25)],[lerp(a,c,.75),lerp(b,d,.75)]];
-      }),path[path.length-1]];
-      const cols=[];
-      for(let k=0;k+1<path.length;k++){
-        const [a,b]=path[k],[c,d]=path[k+1],n=Math.max(1,Math.round(Math.hypot(c-a,d-b)/step));
-        for(let i=0;i<n+(k===path.length-2?1:0);i++)cols.push([lerp(a,c,i/n),lerp(b,d,i/n)]);
-      }
-      maltaStone.face(m,near,cols.map(([x,z],i)=>{
-        const p=cols[Math.max(0,i-1)],q=cols[Math.min(cols.length-1,i+1)],l=Math.hypot(q[0]-p[0],q[1]-p[1]);
-        return {x:-x,z,nx:(q[1]-p[1])/l,nz:(q[0]-p[0])/l,top:brow(x,z)+.1,bottom:-2};
-      }).reverse(),{bed,out:1.25,lip:.5,lean:.03,cap:2.4,wet:.8,cleft:.3,tint:["#ddd0b2","#d3c4a2","#e0d4b8","#cfbf9c"]});
-    };
-    wall(outer,near?2.5:5);
-    // The near cliff, from below the lookout to the landward pier.
-    wall(bay,near?1.5:2.5,1.9);
-    // One rock stands in the pool. Dark bushes grip the roof.
-    maltaStone.megalith(m,near,-3,-2,17,6.2,3.6,3.8,.4,5,"#d3bf97",{laid:true,fine:1,tag:29});
-    for(let i=0;i<(near?46:22);i++){
-      const x=-30+hash2(i,31)*62,z=-56+hash2(i,32)*52,w=.8+hash2(i,33)*1.5;
-      if(z>verge(x)-3||z<rear(x)+3)continue;
-      m.blob(w,w*.5,w*.85,"#7c7d58",-x,brow(x,z)+.2,z,{rough:.4});
-    }
-  }
-
-  function dingli(){
-    const yaw=-.936,D=(u,v)=>at(30562,27409,yaw,u,v);
-    // The columns follow the same curve as the walkable ground above.
-    const column=(u,x0,y0,z0)=>{
-      const k=(lip(u+.5)-lip(u-.5)),l=Math.hypot(k,1),v=lip(u);
-      const [x,z]=D(u-k/l*1.1,v+1.1/l),[ax,az]=D(-k/l,1/l),nx=ax-30562,nz=az-27409;
-      const [ox,oz]=D(u-k/l*6,v+6/l),top=upland(u,v,x,z)+.06,bottom=Math.min(top-.6,groundH(ox,oz)-1.4);
-      return {x:x-x0,z:z-z0,nx,nz,top:top-y0,bottom:bottom-y0,wx:x,wz:z,wy:y0};
-    };
-    // Shortest way from a point on the cliff top to its edge.
-    const inland=(u,v)=>{
-      let d=99;
-      for(let q=-9;q<=9;q+=.75)d=Math.min(d,Math.hypot(q,lip(u+q)-v));
-      return d;
-    };
-    // Bare stone near the lip breaks up into patches among thin soil. The
-    // uneven rim dips under the turf, so the sheet has no edge of its own.
-    const crown=(m,near,i,x0,y0,z0)=>{
-      const n=near?10:5,rows=near?14:8,start=m.n,bare=rgbOf("#d8c59d"),soil=rgbOf("#6d624c"),turf=rgbOf("#3c3729");
-      m.room((n+1)*(rows+1),n*rows*6);
-      for(let k=0;k<=n;k++)for(let j=0;j<=rows;j++){
-        const u=i*8+8*k/n,v=lip(u)-14*(j/rows)**1.15,[x,z]=D(u,v),d=inland(u,v);
-        const rim=7+.9*noise(x*.4,z*.4),patch=.9*noise(x*.33,z*.33)+.6*noise(x*.9+4,z*.9);
-        const g=smooth(-.3,.35,patch+(3.1-d)/2.7),e=.93+.1*noise(x*.7,z*.7),q=smooth(3.6,6.3,d+1.6*patch);
-        const y=(d<6?upland(u,v,x,z):groundH(x,z))+.1-.5*smooth(rim-1.1,rim+.5,d);
-        m.v(x-x0,y-y0,z-z0,...bare.map((c,a)=>lerp(lerp(soil[a],c,g),turf[a],q)*e),29);
-      }
-      for(let k=0;k<n;k++)for(let j=0;j<rows;j++){
-        const a=start+k*(rows+1)+j,b=a+rows+1;
-        m.t(a,b,b+1);m.t(a,b+1,a+1);
-      }
-      if(near)for(let k=0;k<9;k++){
-        const u=(i+hash2(i,k+60))*8,v=lip(u)-3.5-hash2(k,i+61)*5,[x,z]=D(u,v),d=inland(u,v),w=.3+.45*hash2(i,k+62);
-        if(d<2.5||d>8||Math.hypot(x-30523.6,z-27392.1)<1.8)continue;
-        const y=(d<6?upland(u,v,x,z):groundH(x,z))-y0;
-        if(k%3)m.tuft(x-x0,y,z-z0,w,"#6f7040","#a5a060");
-        else maltaStone.slab(m,false,x-x0,y-.12,z-z0,w*2.2,.16+w*.3,w*1.6,k,i*9+k,"#cdb58c",29);
-      }
-    };
-    for(let i=-15;i<15;i++){
-      const mid=(i+.5)*8,[x,z]=D(mid,lip(mid)),y=upland(mid,lip(mid),x,z);
-      place(x,z,0,(m,near)=>{
-        const n=near?7:5,cols=[];
-        for(let k=0;k<=n;k++)cols.push(column(i*8+8*k/n,x,y,z));
-        // A tall face is seen from its foot before the near model loads, so
-        // the far one keeps the undercut beds and only has fewer columns.
-        maltaStone.face(m,true,cols,{bed:2.1,lip:1.1,lean:.05,cap:2.2});
-        crown(m,near,i,x,y,z);
-        if(near)for(let k=0;k<3;k++){
-          const c=cols[1+k*2],h=hash2(i,k);
-          maltaStone.scrub(m,c.x-c.nx*(1.4+h),c.top,c.z-c.nz*(1.4+h),.4+.35*h,i*5+k);
-          // Caper and samphire hang from the joints.
-          const t=c.top-3-h*14;
-          if(t>c.bottom+2)for(let q=0;q<5;q++)m.leaf(c.x+c.nx*(1.5+.1*q),t-.22*q,c.z+c.nz*(1.5+.1*q),c.nx,.4,c.nz,.9,[86,104,62],i*9+k+q);
-        }
-      },y);
-      // The overhang carries a walker to the very edge.
-      for(let k=0;k<4;k++){
-        const u=i*8+1+k*2,c=column(u,0,0,0);
-        // Three short lengths, each as high and as steep as the sheet above
-        // it. The last lies level with the turf, where the ground takes over.
-        for(const q of [.9,3.5,6.1])slope(c.x-c.nx*q,c.z-c.nz*q,5,2.9,Math.atan2(c.nx,c.nz),(x,z)=>{
-          const a=x-30562,b=z-27409;
-          return upland(.593*a+.805*b,.593*b-.805*a,x,z)+(q<5?.1:.05);
-        });
-      }
-    }
-    // Fallen blocks and dark scrub lie thick below the face, then thin out.
-    for(let i=0;i<150;i++){
-      const u=186*hash2(i,194)-93,r=hash2(i,196),v=lip(u)+6+r*r*58,[x,z]=D(u,v),w=(1-r)*2.6+.7+hash2(i,198)*1.5;
-      if(i%5<3)W3D.mass(x,z,w*1.15,w*.9,i,groundH(x,z)-1,groundH(x,z)+.2+w*.62);
-      place(x,z,0,(m,near)=>{
-        if(i%5<3)maltaStone.megalith(m,near,0,-.5,0,w*1.25,.7+w*.62,w,i,i,i%2?"#c0ab84":"#ad9a78",{laid:i%4>1,fine:1,tag:29});
-        else{
-          m.blob(w*.8,w*.52,w*.74,"#5f6b45",0,w*.3,0,{rough:.4});
-          if(near)m.tuft(w*.6,0,.5,.8,"#7c7a45","#a3a262");
-        }
-      });
-    }
-    // Rubble walls hold the narrow fields that step down towards the sea.
-    for(let k=1;k<5;k++)for(let i=-11;i<=11;i++){
-      if(hash2(i,k*7)<.1)continue;
-      const u=i*7.6,v=lip(u)+terrace*k+1.2,[x,z]=D(u,v);
-      const y=groundH(...D(u,v-2.6)),ry=yaw-Math.atan((lip(u+3)-lip(u-3))/6);
-      W3D.mass(x,z,8.2,.7,ry,y-3.15,y+.6);
-      place(x,z,ry,(m,near)=>{
-        m.box(8.2,3.6,.8,"#d9bf91",0,-3.15,0,{trim:1,tz:.72});
-        if(near)for(let j=0;j<9;j++)
-          m.box(.78+.2*hash2(j,i),.3+.16*hash2(i,j),.72,["#e6cfa4","#cfb385","#f0dcb6"][j%3],-3.7+j*.92,.42,0,{ry:hash2(j,k)*.3-.15,tx:.84,glow:7});
-        if(near)for(let j=0;j<4;j++)m.tuft(-3+j*2+hash2(i,j),-.2,-1-hash2(j,i),.55,"#6d7440","#a2a65c");
-      },y);
-    }
-    // Carob and olive trees shelter behind the lower walls.
-    for(let i=0;i<13;i++){
-      const u=-80+i*13.4+5*hash2(i,51),v=lip(u)+20+hash2(i,52)*44,[x,z]=D(u,v);
-      W3D.kit(i%3?"tree_small":"tree_oak",x,z,{s:.8+.5*hash2(i,53),ry:i*1.7,solid:false});
-    }
-  }
-
-  function rubble(x,z,ry,count){
-    for(let j=0;j<count;j++){
-      const [u,v]=at(x,z,ry,j*2.53,0);
-      W3D.mass(u,v,2.55,.7,ry,groundH(u,v)-1,groundH(u,v)+.82);
-      place(u,v,ry,(m,near)=>{
-        if(!near){m.box(2.61,1.48,.82,buff,0,-.69,0,{tx:.94,tz:.65,trim:1});return;}
-        for(let r=0;r<4;r++)for(let k=0;k<4;k++){
-          const seed=4*r+k+16*j;
-          maltaStone.slab(m,false,k*.631-1.07+(r%2)*.29,r*.283-.31+.036*hash2(9,seed),0,
-            .75,.36,.86-r*.077,.28*hash2(seed,3)-.14,seed,hash2(seed,1)<.48?buff:stone);
-        }
-        m.tuft(.54,.01,.45,.82,"#645634","#abb45f");
-      });
     }
   }
   // Norfolk Island pine: level whorls of feathered boughs on a straight stem.
@@ -1756,15 +1448,6 @@ const centralSights=(()=>{
         W3D.kit(j%3?"tree_small":"tree_oak",x,z,{s:1.01+hash2(j,side)*.46,ry:j,solid:false});
       }
     }
-    // Low cliff-edge plants are small enough to see the span between them.
-    for(let j=0;j<12;j++){
-      const [x,z]=at(...lookout,cape[2],(j<6?-1:1)*(5.4+j%6*1.12),-2.6+hash2(43,j));
-      if(malta.distance(x,z)<2)continue;
-      W3D.put(x,z,m=>{
-        m.blob(.93,.52,.78,j%2?"#c3ae86":"#cfbd97",0,.047,0,{rough:.22,glow:29});
-        for(let k=-2;k<=2;k++)m.tuft(k*.246,.19,.37,.63+hash2(j,k)*.54,"#646943","#9f9956");
-      },null);
-    }
   }
   function build(){
     const lettering=(title,subtitle,w)=>paintSign(w,62,(g,width)=>{
@@ -1835,14 +1518,12 @@ const centralSights=(()=>{
       });
       W3D.block(x,z,2.9,.7,mosta,groundH(x,z)-1,groundH(x,z)+1.18,false);
     }
-    // Flank the walks at Dingli, Delimara, the Grotto and the covered sites.
-    for(const args of [[30562,27409,-.936,3.3,40,18],[47181,29633,1.63,3.75,18,9],
-      [...lookout,cape[2],4.4,10,5],[36376,30257,-2.29,4.6,24,10],
-      [35859,30368,-2.29,4.9,24,10],[42621,25649,2.31,5.5,16,6],
+    // Flank the walks at the covered sites and the cave.
+    for(const args of [[36376,30257,-2.29,4.6,24,10],[35859,30368,-2.29,4.9,24,10],[42621,25649,2.31,5.5,16,6],
       [44062,29307,2.55,3.36,44,13]])maltaStone.verge(...args);
     maltaStone.groundCover(44080,29280,20,40,"#cdb58c",29);
     // Every standing stone stops the player. The passages stay open.
-    const temples=[["qim",36343,30229,-.33,42,44],["mnajdra",35825,30338,-.61,53,66],["tarxien",42652,25621,.49,78,45]];
+    const temples=[["qim",36343,30229,.8,42,44],["mnajdra",35825,30338,1.45,53,66],["tarxien",42652,25621,.49,78,45]];
     for(const [name,x,z,ry,w,d] of temples){
       // The floor under the shelter, the worn slabs in the doorways and the timber walk at Tarxien.
       const pave=(u,v,w,d,rise)=>W3D.skin([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>at(x,z,ry,u+a*w*.5,v+b*d*.5)),rise);
@@ -1961,109 +1642,8 @@ const centralSights=(()=>{
       W3D.block(x,z,w,d,.56,groundH(x,z)-1,groundH(36905,22618)+h,false);
     }
     for(const [u,v,q] of [[0,-2.4,4.5],[-4.4,-3,3.1],[4.4,-3,3.1]])W3D.round(...at(36905,22618,.56,u,v),q,.62);
-    // Two broken walls frame the lookout and leave the central footpath free.
-    for(const side of sides){
-      const [x,z]=at(30562,27409,-.936,4.82*side,4.51);
-      rubble(x,z,-.936+(side<0?Math.PI:0),5);
-    }
-    rubble(30560,27417,-.936,6);
-    rubble(30546,27397,-.936,6);
-    maltaStone.verge(30537,27378,-.936,6.2,19,11);
-    dingli();
-    place(...cape,grotto,0);
-    // Nobody walks or swims through the rock into the empty inside.
-    for(const path of [outer,bay,hollow])for(let k=1;k<path.length;k++){
-      // The beds of the two outer faces are drawn 1.25 m in front of the plan, and their bodies go with them.
-      // The seaward one is thicker, because the square slabs of the roof leave notches along its slanted line.
-      const thick=path===outer?3.4:1.6,shift=path===hollow?0:1.7-thick/2;
-      const [i,j]=path[k-1],[p,q]=path[k],l=Math.hypot(p-i,q-j),s=-(q-j)*shift/l,t=(p-i)*shift/l;
-      // Short pieces reach up to just below the roof, so Emma cannot step in behind them from its edge either.
-      for(let n=Math.ceil(l/(q>25?1.1:3.3)),e=0;e<n;e++){
-        const u=lerp(i,p,(e+.5)/n),v=lerp(j,q,(e+.5)/n),[x,z]=C(u+s,v+t),[x0,z0]=C(i,j),[x1,z1]=C(p,q);
-        const roof=Math.min(...[0,.5,1].map(o=>brow(lerp(i,p,(e+o)/n),lerp(j,q,(e+o)/n))))-.3;
-        W3D.block(x,z,l/n+.6,thick,Math.atan2(z0-z1,x1-x0),-8,roof);
-      }
-    }
-    W3D.block(...C(16.4,3.5),7,9,cape[2],-8,16);         // the broad foot of the leg, on the seaward side of the cave
-    // On the landward side a sloping shoulder of rock stands out below the roof.
-    W3D.block(...C(-15.4,3.5),4.2,3.2,cape[2],-8,16);
-    W3D.ramp(...C(-15,3.8),5,3.4,cape[2],20.06,.73,-1.3);
-    // The roof carries walkers. Boulders have piled up under the near cliff.
-    // A steep bank beside the rock must not tilt the slabs: there the soil itself is the floor. They are half as
-    // large where the roof runs out into that bank.
-    const lid=(a,v)=>Math.min(brow(a,v),crest(a,v));
-    for(const [size,from,to,end] of [[3.3,-66.9,35.4,36],[1.65,35.4,53,-13]])
-      for(let v=from+size/2;v<to;v+=size)for(let left=-52;left<end;left+=size){
-        // The last slab of a row ends at the edge of the near cliff.
-        const edge=v>2.4?brink(v)+1:36,right=Math.min(left+size,edge),a=(left+right)/2,w=right-left,h=size/2;
-        if(w<.4||v<=2.4&&a>23&&v>-11||v<a-62.6)continue;
-        const [x,z]=C(a,v),steep=(da,dv)=>(lid(a+da,v+dv)-lid(a-da,v-dv))/size;
-        if(![[a,v],[left,v-h],[right,v-h]].some(p=>brow(...p)>groundH(...C(...p))+.2))continue;
-        const p=steep(h,0),q=steep(0,h),g=groundH(x,z),low=lid(a,v)-.06-Math.abs(p)*w/2-Math.abs(q)*h;
-        W3D.ramp(x,z,w+.1,size+.1,cape[2],lid(a,v)-.06,-p,q);
-        // Along the rim a body fills the gap down to the soil, or Emma slips in below the slab.
-        if(low>g+.1&&low<g+5)W3D.block(x,z,w,size,cape[2],g-2,low,false);
-      }
-    for(let i=0;i<90;i++){
-      const a=-17+hash2(i,81)**1.6*24,[x,z]=C(a,9+hash2(i,82)*22),w=.6+hash2(i,83)**3*2.6;
-      if(groundH(x,z)>1.5)continue;
-      if(.15+w*.5>groundH(x,z)+.15)W3D.mass(x,z,w*1.1,w*.85,i,-3,.15+w*.5);
-      place(x,z,i,(m,near)=>maltaStone.megalith(m,near,0,-1.2-w*.2,0,w*1.3,1.5+w*.7,w,0,i,["#c2ad86","#ad9a78","#d2bf98"][i%3],{laid:i%3>0,fine:1,tag:29}),0);
-    }
-    // Low rubble walls flank the lookout and leave its edge open.
-    for(const s of sides){
-      const [x,z]=at(...lookout,cape[2],5.2*s,1.6);
-      rubble(x,z,cape[2]+(s<0?Math.PI:0),3);
-    }
-    maltaStone.groundCover(47180,29622,40,20,"#d6c5a0",29);
-    // Bedrock follows the two sides of the horseshoe. Keep the channel clear.
-    // The two opposing edges are sampled from the coastline and joined into
-    // one face of thin pale beds, undercut and dark where the sea works.
-    for(const side of sides){
-      const edge=[];
-      for(let i=0;i<63;i++){
-        const x=47161+i*1.2,mid=29639+Math.sin(i*.115)*1.9;
-        let z=mid;
-        while(malta.distance(x,z)<.85&&Math.abs(z-mid)<36)z+=.25*side;
-        if(Math.abs(z-mid)<35.5)edge.push([x,z]);
-      }
-      // The line of the lip: where it is, which way it looks and how high it stands.
-      const rim=edge.map(([a,b],k)=>{
-        const p=edge[Math.max(0,k-2)],q=edge[Math.min(edge.length-1,k+2)],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;
-        const nx=side*(q[1]-p[1])/l,nz=-side*(q[0]-p[0])/l;
-        return {a,b,nx,nz,top:Math.max(.9,groundH(a-nx*3.4,b-nz*3.4)+.1)};
-      });
-      // The flat rock behind the lip, nine metres deep, rises 20 cm away from the water. Below it the rock is solid back to
-      // where the ground is as high. Every eighteen lengths two stay open, for swimmers to come ashore.
-      for(let k=1;k<rim.length;k++){
-        const p=rim[k-1],q=rim[k],nx=(p.nx+q.nx)/2,nz=(p.nz+q.nz)/2,x=(p.a+q.a)/2,z=(p.b+q.b)/2,top=(p.top+q.top)/2;
-        const w=Math.hypot(q.a-p.a,q.b-p.b)+.2,ry=Math.atan2(nx,nz);
-        W3D.ramp(x-nx*3.5,z-nz*3.5,w,9.8,ry,top-.055,0,-.02);
-        if(k%18>1)W3D.block(x-nx*1.5,z-nz*1.5,w,5.4,ry,-5,top-.12,false);
-      }
-      for(let i=0;i+1<edge.length;i+=6){
-        const part=rim.slice(i,i+7),{a:x,b:z}=part[part.length>>1];
-        place(x,z,0,(m,near)=>{
-          // A wide low cave opens in the south shelf, as at the pool.
-          const cols=part.map(({a,b,nx,nz,top})=>({x:a-x+nx*1.1,z:b-z+nz*1.1,nx,nz,top,bottom:-1.6,wx:a,wz:b,wy:0}));
-          maltaStone.face(m,near,side<0?cols:cols.reverse(),{bed:.55,out:.42,lip:2.2,lean:-.22,cap:9,wet:.35,
-            tint:["#e0cea8","#d3bd93","#e6d6b2","#ccb48a"]});
-        },0);
-      }
-    }
-    // Rain and spray have worn shallow basins into the flat shelf.
-    for(let i=0;i<34;i++){
-      const x=47160+hash2(i,61)*36,z=29617+hash2(i,62)*36;
-      if(malta.distance(x,z)<3.4)continue;
-      const w=.7+hash2(i,63)*1.5;
-      place(x,z,i,(m,near)=>{
-        disc(m,0,.06,0,w,i%3?"#a9a383":"#d2bf95",near?12:7);
-        if(near)for(let k=0;k<9;k++){
-          const a=k*.7,h=hash2(i,k+9);
-          maltaStone.megalith(m,false,Math.cos(a)*w*1.08,-.2,Math.sin(a)*w*1.08,w*.62,.3+.12*h,.42+.2*h,-a+Math.PI/2,i*9+k,"#ddc9a2",{laid:true,fine:0,tag:29});
-        }
-      });
-    }
+    wildCoast.build();
+    maltaShelters.build();
     // Twin runs of guardrail follow the valley path in short level sections.
     const ry=Math.atan2(-37,55);
     for(let i=0;i<11;i++){

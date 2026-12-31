@@ -19,37 +19,15 @@ const maltaHeritage=(()=>{
     m.at(...prev);
   }
   const stone="#d2af7f",both=[-1,1];
-  // Pale tensile roof on slender steel. The fabric lets daylight through,
-  // so its underside stays bright. centralSights.temple stands below it.
-  function shelter(m,near,h,w,d) {
-    const steel="#cbbd9e",cloth=rgbOf("#fbf8ec");
-    const point=(i,j)=>[(i/18-.5)*w,h-6.1*((i-9)/9)**2-.36*Math.sin(j*Math.PI/2)**2,(j/12-.5)*d];
-    for(let j=0;j<=12;j++) {
-      for(let i=0;i<18;i++) {
-        const a=point(i,j), b=point(i+1,j);
-        if(j%2===0) m.beam(a,b,.11,steel);
-        if(j===12) continue;
-        const k=m.n;
-        m.room(8,12);
-        for(const under of [0,1]) for(const p of [a,b,point(i+1,j+1),point(i,j+1)])
-          m.v(...p,...cloth,under?120:0,under?88:0);
-        for(const [a,b,c] of [[0,1,2],[0,2,3]]) { m.t(k+c,k+b,k+a);m.t(k+4+a,k+4+b,k+4+c); }
-      }
-      if(j%2===0) for(const i of [0,18]) {
-        const p=point(i,j);
-        m.beam([p[0]*1.05,-9,p[2]],p,.12,steel);
-      }
-    }
-  }
   // Drawn by malta/sights/northern.js. The entries here hold their position and roof.
   const drawnNorth=()=>{};
   register(27385.2,13900.3,27395,13911,.166,11,drawnNorth);
   register(26197.6,10319.1,26215,10337,-.464,12,drawnNorth);
   register(13782.5,5600.2,13789,5607,-.238,8.5,drawnNorth);
   register(20526.6,5562.6,20535,5571,.245,6.8,drawnNorth);
-  register(36320,30204.1,36343,30229,-.33,10,shelter,42,44);
-  register(35795.3,30307.2,35825,30338,-.61,13,shelter,53,66);
-  register(42610.8,25593.7,42652,25621,.49,11,shelter,78,45);
+  register(36320,30204.1,36343,30229,.8,10,maltaShelters.draw,42,44,"qim");
+  register(35795.3,30307.2,35825,30338,1.45,13,maltaShelters.draw,53,66,"mnajdra");
+  register(42610.8,25593.7,42652,25621,.49,11,maltaShelters.draw,78,45,"tarxien");
   register(42300,22668.6,42316.3,22686.4,0,7,vallettaSights.fountain);
   register(43147.7,22473.3,43153.15,22478.7,-1.272,11.68,vallettaSights.memorial);
   register(34617.3,15669.4,34644,15694,.25,9.3,drawnNorth);

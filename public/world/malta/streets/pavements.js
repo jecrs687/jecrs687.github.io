@@ -167,7 +167,7 @@ const maltaPavements=(()=>{
   function barred(s) {
     const {x,z,nx,nz}=s;
     return malta.distance(x,z)<.7 || maltaRoads.limits(x,z) || maltaStreets.ursulaLane(x,z) || paceville.inLane(x,z) ||
-      stJuliansSights.roundabout(x,z) || maltaStairs.near(x,z,1.3) || Math.abs(terrain(x+nx,z+nz)-terrain(x,z))>.22 || median(s);
+      portomaso.roundabout(x,z) || maltaStairs.near(x,z,1.3) || Math.abs(terrain(x+nx,z+nz)-terrain(x,z))>.22 || median(s);
   }
   const within=(x,z,r)=>Math.abs(x-cx)<REACH+r && Math.abs(z-cz)<REACH+r;
   let crossings=[], footways=[];
@@ -260,7 +260,7 @@ const maltaPavements=(()=>{
   function corners(g) {
     eachPiece((a,b)=>{
       if(Math.max(sample(raw,a.x,a.z),sample(raw,b.x,b.z))<.03 || a.of.road.gravel) return;
-      g.fillStyle=a.of.road.setts?"#ff30a8":"#ff00ff";
+      g.fillStyle=a.of.road.aisle || (a.of.road.setts?"#ff30a8":"#ff00ff");
       g.beginPath();
       g.moveTo(a.x,a.z); g.lineTo(b.x,b.z);
       g.lineTo(b.x-b.nx*1.1,b.z-b.nz*1.1); g.lineTo(a.x-a.nx*1.1,a.z-a.nz*1.1);

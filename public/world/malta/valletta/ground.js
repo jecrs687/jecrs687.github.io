@@ -1,8 +1,8 @@
-// The measured ground of south-west Valletta, from City Gate to Upper Barrakka: the ditch, the bastions and the
-// streets on them. A height every 2 m, one for each point of the game's own grid, so that walls stay upright.
-// tools/malta-survey/valletta_ground.py writes the file.
+// The measured ground of two places. South-west Valletta, from City Gate to Upper Barrakka: the ditch, the bastions and
+// the streets on them. And Portomaso, from Church Street to the marina. A height every 2 m, one for each point of the
+// game's own grid, so that walls stay upright. valletta_ground.py and portomaso_ground.py in tools/malta-survey write them.
 "use strict";
-const vallettaGround = (() => {
+function measuredGround() {
   const CELL = 2,
     EDGE = 26; // metres over which it passes into the coarse heights around it
   let west = 0,
@@ -39,4 +39,6 @@ const vallettaGround = (() => {
     return lerp(h, y, smooth(0, EDGE / CELL, Math.min(u, v, columns - 1 - u, rows - 1 - v)));
   }
   return { load, at, level };
-})();
+}
+const vallettaGround = measuredGround(),
+  portomasoGround = measuredGround();

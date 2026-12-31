@@ -40,7 +40,8 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `malta/st-julians/mercury.js` | Mercury's two squares, shops and hotel, the towers at the roundabout, the Exchange and the VITA hotel |
 | `malta/st-julians/spinola.js` | Spinola Bay: quays, slipways, boatyard, the café arches, the houses round the water and the moored boats |
 | `malta/st-julians/piazza.js` | The Paceville junction: setts, the evacuated block, the Wilġa corner, Mercury House, palms, barriers and building sites |
-| `malta/st-julians/paceville.js` | Street blocks, shopfronts, club signs and hotel wings between Bay Street and the eastern side streets |
+| `malta/st-julians/paceville.js` | Street blocks, shopfronts and club signs between Bay Street and the eastern side streets |
+| `malta/st-julians/bay-street.js` | [Bay Street](BAY-STREET.md): hotel wings, courtyard, gallery, bridge and café |
 | `malta/streets/districts.js`, `malta/streets/swieqi.js` | [Named streets](STREETS.md), venue frontage, palace courtyards, hotel approaches and Swieqi houses |
 | `malta/streets/roads.js` | Msida cutting, traffic and Lija cemetery approach |
 | `malta/valletta/triton-plaza.js`, `malta/valletta/triton-water.js` | Triton Fountain basins, statuary material, plume and jets |
@@ -49,19 +50,23 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `malta/minimap.js` | Cached Malta minimap, heading arrow, walking waypoint and street-scale map detail |
 | `game/journeys.js`, `ui/journeys.css` | Region selector, street map, pins, fast travel and return home |
 | `malta/atlas.js` | The [map around the player](MALTA.md#how-the-map-is-built): coordinates, terrain, ground picture, houses and their collisions |
+| `malta/streets/car-parks.js` | [Car parks](MALTA.md#car-parks): bays, parked cars, lamps, the walled yard at the Westin and the mouths of the underground ones |
 | `malta/streets/furniture.js` | Surveyed street furniture, wall segments, planted verges, utility lines, parking, drains and manhole covers |
 | `malta/streets/pavements.js` | Kerb lines, raised paving, paint up to the houses, and the height people stand on |
 | `malta/streets/shops.js` | Which wall each venue gets, shopfronts and their names |
 | `malta/streets/canopy.js`, `malta/streets/tree-forms.js` | Malta's trees and palms: where they stand, their limbs, leaves and wind |
 | `malta/streets/stairs.js`, `malta/valletta/walls.js` | Mapped staircases; Valletta's bastions |
 | `malta/streets/facades.js` | Façades and galleries of the mapped houses, bins, benches and other single pieces of street furniture |
-| `malta/sights/landmarks.js` | Mosta Rotunda, Portomaso Tower, the plain front of St John’s, and the floor of every roof (`maltaDeck`) |
+| `malta/sights/landmarks.js` | Mosta Rotunda, the plain front of St John’s, and the floor of every roof (`maltaDeck`) |
 | `malta/valletta/st-johns.js`, `malta/valletta/churches.js` | The detailed St John’s Co-Cathedral; the Carmelite dome and the spire of St Paul’s in Valletta |
 | `malta/stops.js` | Highlight names, regions, arrivals and camera targets |
 | `malta/sights/sites.js`, `malta/sights/heritage.js` | The Point, Mercury Tower, selected monuments, temple shelters and coastal details |
 | `malta/streets/streets.js` | Santa Rita steps and club fronts, Swieqi gardens, Republic Street paving and St John’s Square |
+| `malta/st-julians/portomaso.js` | [Portomaso](PORTOMASO.md): marina, flats, tower, Hilton and Laguna on measured ground |
+| `malta/st-julians/shopfronts.js` | Named shops and restaurants of Spinola Bay and Portomaso on the houses built by hand |
 | `malta/st-julians/beggars.js` | Walkable bar, VIP lounge and neighbouring frontage on Triq Schreiber |
 | `malta/valletta/valletta.js`, `malta/sights/harbour.js`, `malta/sights/central.js`, `malta/sights/northern.js` | Regional geometry, terrain, building replacements and site furniture for the 50 highlights |
+| `malta/sights/northern-ground.js` | Measured heights of five northern bays, a point every 4 m |
 | `malta/traffic.js` | Lanes, moving cars and buses, rights of way and the kerbs where parking is allowed |
 | `malta/cars.js`, `malta/vehicle-rig.js` | Car, van and bus bodies; wheels, steering, springs and the ground under each axle |
 | `malta/far-city.js` | The simple far city beyond the detailed streets: houses, roads, trees, sea and lamps in 1024 m squares |
