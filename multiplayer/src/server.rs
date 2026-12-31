@@ -10,12 +10,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 
 use crate::http::{self, Answer, Request};
 use crate::limits::{Disguise, Limiter, Rate};
-use crate::room::{Figure, MOST_PLAYERS, No, Place, Room};
-use crate::streams::{self, Listener};
+use crate::room::{Figure, MOST_PLAYERS, No, Pass, Room};
+use crate::sockets::{self, Arrival};
 
 const SITE: &str = "https://jecrs687.github.io";
 const WORKERS: usize = 6;
@@ -24,8 +23,8 @@ const QUEUE: usize = 64;
 const STACK: usize = 256 * 1024;
 const REMEMBERED: usize = 2048;
 const REQUESTS: Rate = Rate { per_second: 50.0, burst: 100.0 };
-const JOINS: Rate = Rate { per_second: 0.25, burst: 12.0 };
-const BUSY: &str = r#"{"ok":false,"slowDown":true}"#;
+const JOINS: Rate = Rate { per_second: 0.25, burst: 24.0 };
+pub const BUSY: &str = r#"{"ok":false,"slowDown":true}"#;
 
 pub struct World {
     room: Mutex<Room>,
@@ -53,6 +52,16 @@ impl World {
         lock(&self.room)
     }
 
+    /// `wish` comes as it was sent.
+    pub fn join(&self, wish: &str, visitor: u64, now: Instant) -> Result<Pass, No> {
+        if !lock(&self.limits).joins.allow(visitor, now) {
+            return Err(No::TooMany);
+        }
+        let mut wish: Join = serde_json::from_str(wish).map_err(|_| No::Nonsense)?;
+        let token = wish.token.take();
+        self.room().join(wish.figure().ok_or(No::Nonsense)?, visitor, token.as_deref(), now)
+    }
+
     pub fn sweep(&self, now: Instant) {
         self.room().sweep(now);
         let mut limits = lock(&self.limits);
@@ -61,11 +70,13 @@ impl World {
     }
 }
 
-/// Somebody from the cast (who) or a figure of one's own (look).
+/// Somebody from the cast (who) or a figure of one's own (look). The token belongs to whoever was here before and comes back
+/// or changes.
 #[derive(Deserialize)]
 struct Join {
     who: Option<String>,
     look: Option<Vec<u8>>,
+    token: Option<String>,
 }
 
 impl Join {
@@ -78,34 +89,6 @@ impl Join {
     }
 }
 
-#[derive(Deserialize)]
-struct Known {
-    token: String,
-}
-
-#[derive(Deserialize)]
-struct Move {
-    token: String,
-    #[serde(flatten)]
-    place: Place,
-}
-
-enum Outcome {
-    Answer(Answer),
-    Stream(usize, u64),
-}
-
-impl From<No> for Answer {
-    fn from(no: No) -> Self {
-        match no {
-            No::Unknown => Answer::new(401, r#"{"ok":false}"#),
-            No::Taken => Answer::new(409, r#"{"ok":false,"taken":true}"#),
-            No::Full => Answer::new(409, r#"{"ok":false,"full":true}"#),
-            No::TooMany | No::TooFast => Answer::new(429, BUSY),
-        }
-    }
-}
-
 /// The site itself, and a copy of it on somebody's own machine.
 fn allowed(origin: &str) -> bool {
     let local = |rest: &str| {
@@ -114,71 +97,40 @@ fn allowed(origin: &str) -> bool {
     origin == SITE || ["http://localhost", "http://127.0.0.1"].iter().any(|start| origin.strip_prefix(start).is_some_and(local))
 }
 
-fn body<T: DeserializeOwned>(request: &Request) -> Result<T, Answer> {
-    serde_json::from_slice(&request.body).map_err(|_| Answer::new(400, r#"{"ok":false}"#))
+enum Outcome {
+    Answer(Answer),
+    Socket(String, u64),
 }
 
-fn yes() -> Answer {
-    Answer::new(200, r#"{"ok":true}"#)
-}
-
-fn answer(world: &World, request: &Request, now: Instant) -> Result<Outcome, Answer> {
+fn answer(world: &World, request: Request, now: Instant) -> Outcome {
+    let say = |status: u16, body: &str| Outcome::Answer(Answer::new(status, body));
     if (request.method.as_str(), request.path.as_str()) == ("GET", "/health") {
-        return Ok(Outcome::Answer(yes()));
+        return say(200, r#"{"ok":true}"#);
     }
     let visitor = world.disguise.of(&request.address);
     if !lock(&world.limits).requests.allow(visitor, now) {
-        return Err(Answer::new(429, BUSY));
+        return say(429, BUSY);
     }
+    // For a WebSocket no browser checks this, so it has to happen here.
     if !request.origin.as_deref().is_some_and(allowed) {
-        return Err(Answer::new(403, r#"{"ok":false}"#));
+        return say(403, r#"{"ok":false}"#);
     }
-    let answer = match (request.method.as_str(), request.path.as_str()) {
-        ("OPTIONS", _) => Answer::new(204, ""),
+    match (request.method.as_str(), request.path.as_str()) {
         ("GET", "/players") => {
             let room = world.room();
             let (taken, people) = (room.taken(), room.people());
-            Answer::new(200, serde_json::json!({ "ok": true, "taken": taken, "people": people, "full": people >= MOST_PLAYERS }).to_string())
+            say(200, &serde_json::json!({ "ok": true, "taken": taken, "people": people, "full": people >= MOST_PLAYERS }).to_string())
         }
-        ("GET", "/events") => {
-            let ticket = request.query.strip_prefix("ticket=").unwrap_or_default();
-            let (who, stream) = world.room().listen(ticket, now)?;
-            return Ok(Outcome::Stream(who, stream));
-        }
-        ("POST", "/join") => {
-            let wish: Join = body(request)?;
-            if !lock(&world.limits).joins.allow(visitor, now) {
-                return Err(Answer::new(429, BUSY));
-            }
-            let figure = wish.figure().ok_or_else(|| Answer::new(400, r#"{"ok":false}"#))?;
-            let pass = world.room().join(figure, visitor, now)?;
-            Answer::new(200, format!(r#"{{"ok":true,"id":{},"token":"{}","ticket":"{}"}}"#, pass.id, pass.token, pass.ticket))
-        }
-        ("POST", "/ticket") => {
-            let Known { token } = body(request)?;
-            let ticket = world.room().ticket(&token, now)?;
-            Answer::new(200, format!(r#"{{"ok":true,"ticket":"{ticket}"}}"#))
-        }
-        ("POST", "/move") => {
-            let Move { token, place } = body(request)?;
-            if !place.fits() {
-                return Err(Answer::new(400, r#"{"ok":false}"#));
-            }
-            world.room().moved(&token, place, now)?;
-            yes()
-        }
-        ("POST", "/leave") => {
-            let Known { token } = body(request)?;
-            world.room().leave(&token);
-            yes()
-        }
-        (_, "/health" | "/players" | "/events" | "/join" | "/ticket" | "/move" | "/leave") => Answer::new(405, r#"{"ok":false}"#),
-        _ => Answer::new(404, r#"{"ok":false}"#),
-    };
-    Ok(Outcome::Answer(answer))
+        ("GET", "/socket") => match request.key {
+            Some(key) => Outcome::Socket(key, visitor),
+            None => say(400, r#"{"ok":false}"#),
+        },
+        (_, "/health" | "/players" | "/socket") => say(405, r#"{"ok":false}"#),
+        _ => say(404, r#"{"ok":false}"#),
+    }
 }
 
-fn handle(world: &World, arrivals: &SyncSender<Listener>, mut socket: TcpStream) {
+fn handle(world: &World, arrivals: &SyncSender<Arrival>, mut socket: TcpStream) {
     let _ = socket.set_nodelay(true);
     let request = match http::read(&mut socket) {
         Ok(request) => request,
@@ -189,25 +141,23 @@ fn handle(world: &World, arrivals: &SyncSender<Listener>, mut socket: TcpStream)
             return;
         }
     };
-    let origin = request.origin.as_deref().filter(|origin| allowed(origin));
-    let outcome = catch_unwind(AssertUnwindSafe(|| answer(world, &request, Instant::now()).unwrap_or_else(Outcome::Answer)))
+    let origin = request.origin.clone().filter(|origin| allowed(origin));
+    let outcome = catch_unwind(AssertUnwindSafe(|| answer(world, request, Instant::now())))
         .unwrap_or_else(|_| Outcome::Answer(Answer::new(500, r#"{"ok":false}"#)));
     match outcome {
         Outcome::Answer(answer) => {
-            let _ = http::write(&mut socket, &answer, origin);
+            let _ = http::write(&mut socket, &answer, origin.as_deref());
             let _ = socket.shutdown(Shutdown::Write);
         }
-        Outcome::Stream(who, stream) => {
-            let head = format!("{}X-Accel-Buffering: no\r\n\r\nretry: 5000\n\n", http::head(200, "text/event-stream", origin));
-            let started = socket.set_write_timeout(Some(Duration::from_secs(3))).is_ok() && socket.write_all(head.as_bytes()).is_ok();
-            if !started || arrivals.try_send(Listener { socket, who, stream }).is_err() {
-                world.room().hung_up(who, stream, Instant::now());
+        Outcome::Socket(key, visitor) => {
+            if http::upgrade(&mut socket, &key).is_ok() {
+                let _ = arrivals.try_send(Arrival { socket, visitor });
             }
         }
     }
 }
 
-fn work(world: &World, arrivals: &SyncSender<Listener>, visitors: &Mutex<Receiver<TcpStream>>) {
+fn work(world: &World, arrivals: &SyncSender<Arrival>, visitors: &Mutex<Receiver<TcpStream>>) {
     loop {
         let next = lock(visitors).recv();
         let Ok(socket) = next else { return };
@@ -218,7 +168,7 @@ fn work(world: &World, arrivals: &SyncSender<Listener>, visitors: &Mutex<Receive
 /// Serves until `stop` is set.
 pub fn run(listener: TcpListener, stop: &AtomicBool) {
     let world = Arc::new(World::new(Instant::now()));
-    let (arrive, arrivals) = mpsc::sync_channel::<Listener>(streams::MOST_STREAMS);
+    let (arrive, arrivals) = mpsc::sync_channel::<Arrival>(sockets::MOST_SOCKETS);
     let (enter, visitors) = mpsc::sync_channel::<TcpStream>(QUEUE);
     let visitors = Arc::new(Mutex::new(visitors));
     for number in 0..WORKERS {
@@ -247,10 +197,10 @@ pub fn run(listener: TcpListener, stop: &AtomicBool) {
             }
         })
         .expect("the system gives no threads");
-    // A mistake in the streams must not end the program while people play.
+    // A mistake in the sockets must not end the program while people play.
     while !stop.load(Ordering::Relaxed) {
-        if catch_unwind(AssertUnwindSafe(|| streams::run(&world, &arrivals, stop))).is_err() {
-            eprintln!("the streams failed and start again");
+        if catch_unwind(AssertUnwindSafe(|| sockets::run(&world, &arrivals, stop))).is_err() {
+            let _ = writeln!(std::io::stderr(), "the sockets failed and start again");
         }
     }
 }

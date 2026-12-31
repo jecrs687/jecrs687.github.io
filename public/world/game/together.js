@@ -42,7 +42,7 @@ const together = (() => {
   const me = {
     who: known(remember("who")) || remember("who") === "own" ? remember("who") : null, look: remember("look") && saved(),
     online: remember("online") !== "0", mapped: remember("mapped") !== "0",
-    id: 0, token: "", stream: null, taken: [], up: false, wait: 0, timer: 0,
+    id: 0, token: "", line: null, asked: 0, taken: [], up: false, wait: 0, timer: 0,
   };
   if (me.who === "own" && !me.look) me.who = null;
   const others = new Map(); // number from the server: somebody else
@@ -50,88 +50,81 @@ const together = (() => {
     myName = () => (me.who === "own" ? myFigure().name : known(me.who)?.name || "Emma");
 
   // ---------- talking to the server ----------
-  // status 0: no answer. The body is plain text for the browser, so it asks for no permission first.
-  async function ask(path, what, patience = 6000) {
-    try {
-      const r = await fetch(SERVER + path, {
-        method: what ? "POST" : "GET",
-        body: what && JSON.stringify(what),
-        signal: AbortSignal.timeout(patience),
-        credentials: "omit",
-        cache: "no-store",
-      });
-      return { ...(await r.json().catch(() => ({}))), status: r.status };
-    } catch {
-      return { status: 0 };
-    }
-  }
-  async function look(patience) {
-    const r = me.online ? await ask("/players", null, patience) : { status: 0 };
-    me.up = r.status === 200 && Array.isArray(r.taken);
+  async function look(patience = 6000) {
+    let r = {};
+    if (me.online)
+      try {
+        const answer = await fetch(SERVER + "/players", { signal: AbortSignal.timeout(patience), credentials: "omit", cache: "no-store" });
+        if (answer.ok) r = await answer.json();
+      } catch {} // no answer: alone
+    me.up = Array.isArray(r.taken);
     if (me.up) me.taken = r.taken.filter(known);
     return me.up;
   }
   const first = location.search[1] === "/" ? Promise.resolve(false) : look(PATIENCE);
 
-  // Asks to be who I am. Gives the status of the answer
-  async function join() {
-    const r = await ask("/join", me.who === "own" ? { look: me.look } : { who: me.who });
-    if (r.status !== 200) return r.full ? 503 : r.status;
-    quit();
-    Object.assign(me, { id: r.id, token: r.token, up: true, wait: 0 });
-    listen(r.ticket);
-    return 200;
+  // Asks to be who I am. The answer: "ok", "taken", "full", "slow", or "" when there is none. With the token of the last time
+  // I am the same person again, or the same person with a new figure. A newer question makes an older one void.
+  function join() {
+    const mine = ++me.asked;
+    return new Promise(done => {
+      const line = new WebSocket(SERVER.replace("http", "ws") + "/socket"),
+        end = answer => {
+          clearTimeout(late);
+          if (answer !== "ok") {
+            line.onmessage = line.onclose = null;
+            line.close();
+          }
+          done(answer);
+        },
+        late = setTimeout(end, 6000, "");
+      line.onopen = () => line.send(JSON.stringify({ ...(me.who === "own" ? { look: me.look } : { who: me.who }), token: me.token || undefined }));
+      line.onclose = () => end("");
+      line.onmessage = e => {
+        const r = JSON.parse(e.data);
+        if (mine !== me.asked) return end("");
+        if (!r.ok) return end(r.taken ? "taken" : r.full ? "full" : r.slowDown ? "slow" : "");
+        hangUp();
+        Object.assign(me, { id: r.id, token: r.token, up: true, wait: 0, line });
+        sent.x = NaN;
+        line.onclose = () => line === me.line && lost();
+        line.onmessage = e => line === me.line && news(e.data);
+        end("ok");
+      };
+    });
   }
   function quit() {
-    if (me.token) ask("/leave", { token: me.token });
+    me.asked++;
     me.token = "";
     hangUp();
   }
-  function listen(ticket) {
-    const s = (me.stream = new EventSource(`${SERVER}/events?ticket=${encodeURIComponent(ticket)}`));
-    s.onmessage = e => {
-      if (s !== me.stream) return;
-      me.wait = 0;
-      news(e.data);
-    };
-    s.onerror = () => s === me.stream && lost();
-  }
   function hangUp() {
-    me.stream?.close();
-    me.stream = null;
+    const { line } = me;
+    me.line = null;
+    line?.close();
     clearTimeout(me.timer);
     for (const id of [...others.keys()]) goodbye(id);
     crew();
   }
-  // The connection broke: play goes on alone, and now and then it tries again without a word
+  // The connection broke: play goes on alone, and now and then it tries again without a word. Not everybody at once
   function lost(least = 0) {
     hangUp();
     me.wait = Math.min(60000, Math.max(least, me.wait * 2, 2000));
-    if (!document.hidden && me.online) me.timer = setTimeout(again, me.wait * (0.8 + 0.4 * Math.random()));
+    if (!document.hidden && me.online) me.timer = setTimeout(again, me.wait * (0.5 + Math.random()));
   }
   async function again() {
-    if (me.stream || !me.who || !me.online) return;
-    const { token } = me,
-      r = token ? await ask("/ticket", { token }) : { status: 401 };
-    if (me.stream || token !== me.token || !me.online) return;
-    if (r.status === 200) return listen(r.ticket);
-    if (r.status === 401) {
-      // the server let go of me, or started anew
-      me.token = "";
-      const status = await join();
-      if (status === 200 || me.stream || status === 409) return; // 409: somebody else is that now
-    }
-    lost(r.status === 429 ? 5000 : 0);
+    if (me.line || !me.who || !me.online) return;
+    const mine = me.asked + 1,
+      answer = await join();
+    if (answer !== "ok" && mine === me.asked) lost(answer ? 15000 : 0);
   }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return clearTimeout(me.timer);
-    if (me.wait && !me.stream) again();
+    if (me.wait && !me.line) again();
   });
   addEventListener("pagehide", () => {
-    if (!me.token) return;
-    navigator.sendBeacon(SERVER + "/leave", JSON.stringify({ token: me.token }));
-    me.token = "";
-    hangUp();
+    if (!me.line) return;
+    quit();
     me.wait = 1;
   });
   addEventListener("pageshow", e => {
@@ -139,10 +132,11 @@ const together = (() => {
   });
 
   // ---------- my own place ----------
-  const sent = { x: NaN, at: 0, open: 0, rest: 0 };
+  const sent = { x: NaN, at: 0 };
   function tellPlace(force) {
     const now = performance.now();
-    if (!me.stream || !me.token || sent.open > 2 || now < sent.rest) return;
+    // what a slow connection has not taken yet would only arrive too late
+    if (me.line?.readyState !== WebSocket.OPEN || me.line.bufferedAmount > 1000) return;
     const p = RIG.position,
       v = DRIVE.now,
       place = {
@@ -160,13 +154,7 @@ const together = (() => {
     for (const k in place) same = same && place[k] === sent[k];
     if (same) return;
     Object.assign(sent, place, { at: now });
-    sent.open++;
-    const { token } = me;
-    ask("/move", { token, ...place, when: Math.round(now) }).then(r => {
-      sent.open--;
-      if (r.status === 429) sent.rest = performance.now() + 2500;
-      if (r.status === 401 && token === me.token && me.stream) lost();
-    });
+    me.line.send(JSON.stringify({ ...place, when: Math.round(now) }));
   }
   // also behind an open screen, where no picture is drawn
   setInterval(() => {
@@ -175,12 +163,7 @@ const together = (() => {
 
   // ---------- the others ----------
   function news(text) {
-    let n;
-    try {
-      n = JSON.parse(text);
-    } catch {
-      return;
-    }
+    const n = JSON.parse(text);
     if (Array.isArray(n.here)) {
       const here = new Map(n.here.filter(e => Array.isArray(e) && Number.isInteger(e[0]) && (known(e[1]) || Array.isArray(e[1]))));
       me.taken = [...here.values()].filter(known);
@@ -422,7 +405,7 @@ const together = (() => {
     mapDue = 0;
   ON.step.push((dt, t) => {
     if (mirror.on) mirror.draw(dt);
-    if (!me.stream) return;
+    if (!me.line) return;
     if ((due += dt) > OFTEN) {
       due %= OFTEN;
       tellPlace();
@@ -472,31 +455,31 @@ const together = (() => {
   }
   // Goes among the others as who I am now. Whoever cannot be reached is not mentioned: the game goes on alone
   async function enter() {
-    if (!me.online) return 0;
+    if (!me.online) return "";
     box.classList.add("busy");
-    const status = await join();
+    const answer = await join();
     box.classList.remove("busy");
-    return status;
+    return answer;
   }
   async function choose(who, looks) {
     if (box.classList.contains("busy")) return;
-    if (who === me.who && !looks && me.stream) return box.close();
+    if (who === me.who && !looks && me.line) return box.close();
     const before = { who: me.who, look: me.look };
     Object.assign(me, { who, look: looks || me.look });
-    const status = me.up ? await enter() : 0;
-    if (status === 409) {
+    const answer = me.up ? await enter() : "";
+    if (answer === "taken") {
       Object.assign(me, before);
       await look();
       show("choose", `Somebody else is ${known(who).name} right now. Who else would you like to be?`);
       return;
     }
     become(who, looks);
-    if (status !== 200) {
+    if (answer !== "ok") {
       quit(); // not under the old name either
-      if (status) lost(5000);
+      if (me.up) lost(5000);
     }
     box.close();
-    if (status === 503) tell("The world is full right now, so you play alone for the moment");
+    if (answer === "full") tell("The world is full right now, so you play alone for the moment");
   }
 
   // Somebody else was quicker
@@ -679,9 +662,9 @@ const together = (() => {
         remember("online", on ? "1" : "0");
         if (!on) quit();
         else look().then(async up => {
-          const status = up ? await enter() : 0;
-          if (status === 409) giveUp();
-          else if (status !== 200) lost(5000);
+          const answer = up ? await enter() : "";
+          if (answer === "taken") giveUp();
+          else if (answer !== "ok") lost(5000);
         });
         refresh();
       }),
@@ -694,7 +677,7 @@ const together = (() => {
       place.textContent = whereIs(o);
       go.hidden = o.fresh || o.hidden;
     }
-    note.textContent = !me.online ? "You play alone." : !me.stream ? "The others can’t be reached right now." : others.size ? "" : "Nobody else is here right now.";
+    note.textContent = !me.online ? "You play alone." : !me.line ? "The others can’t be reached right now." : others.size ? "" : "Nobody else is here right now.";
   }
   function setMapped(on) {
     me.mapped = on;
@@ -736,7 +719,7 @@ const together = (() => {
   }
   function crew() {
     const b = $("whoBtn"),
-      n = me.stream ? others.size + 1 : 0,
+      n = me.line ? others.size + 1 : 0,
       m = $("mapMates");
     b.querySelector("b").textContent = n > 1 ? n : "";
     b.setAttribute("aria-label", n > 1 ? `Players: ${n}` : "Players and who you are");
@@ -747,7 +730,7 @@ const together = (() => {
   setInterval(() => {
     if (!box.open || document.hidden || box.classList.contains("busy")) return;
     if (page === "players") refresh();
-    else if (page === "choose" && !me.stream && me.up) {
+    else if (page === "choose" && !me.line && me.up) {
       const before = String(me.taken);
       look().then(() => page === "choose" && String(me.taken) !== before && chooser());
     }
@@ -777,13 +760,13 @@ const together = (() => {
     if (location.search[1] === "/") return;
     if (me.who) wear();
     const up = await first,
-      status = me.who && up ? await join() : 0;
+      answer = me.who && up ? await join() : "";
     crew();
-    if (me.who && status !== 409) {
-      if (up && status !== 200) lost(5000);
+    if (me.who && answer !== "taken") {
+      if (up && answer !== "ok") lost(5000);
       return;
     }
-    if (status === 409) giveUp();
+    if (answer === "taken") giveUp();
     else show("choose");
     if (box.open) await new Promise(done => (closed = done));
     closed = () => {};

@@ -5,22 +5,21 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
-use crate::limits::{Bucket, Rate};
+use crate::server::BUSY;
 
 /// One person can be each of them; everybody else makes a figure of their own. The game knows the same names (public/world/game/together.js).
 pub const CAST: [&str; 10] = ["emma", "dani", "erich", "camilo", "dion", "ysr", "olivia", "glenn", "keith", "daniela"];
 
 /// So many people fit into the world.
 pub const MOST_PLAYERS: usize = 24;
-pub const PER_VISITOR: usize = 4;
+/// Everybody in one house has the same address.
+pub const PER_VISITOR: usize = 12;
 /// A figure is a list of choices (hair, colours, clothes…). What each number means is up to the game.
 const MOST_CHOICES: usize = 24;
 const CHOICE_END: u8 = 64;
-const MOVES: Rate = Rate { per_second: 12.0, burst: 24.0 };
 const SILENCE: Duration = Duration::from_secs(30);
-/// How long a character waits for its stream, after joining and after the connection broke.
+/// How long a character waits for its player after the connection broke.
 const GRACE: Duration = Duration::from_secs(10);
-const TICKET_LIFE: Duration = Duration::from_secs(10);
 /// Further apart than this (in metres) people hear of each other once a second instead of ten times.
 const NEAR: f64 = 400.0;
 
@@ -92,29 +91,39 @@ struct Player {
     figure: Figure,
     token: String,
     visitor: u64,
-    ticket: Option<(String, Instant)>,
-    stream: Option<u64>,
+    line: Option<u64>,
     /// Since when nobody listens for this character.
     alone: Option<Instant>,
     heard: Instant,
-    moves: Bucket,
     place: Option<Place>,
     version: u64,
 }
 
 #[derive(Debug, PartialEq)]
 pub enum No {
-    Unknown,
+    Nonsense,
     Taken,
     Full,
     TooMany,
-    TooFast,
+}
+
+impl No {
+    pub fn text(&self) -> &'static str {
+        match self {
+            No::Nonsense => r#"{"ok":false}"#,
+            No::Taken => r#"{"ok":false,"taken":true}"#,
+            No::Full => r#"{"ok":false,"full":true}"#,
+            No::TooMany => BUSY,
+        }
+    }
 }
 
 pub struct Pass {
     pub id: u64,
     pub token: String,
-    pub ticket: String,
+    /// The seat, and the number of the line that speaks for it.
+    pub who: usize,
+    pub line: u64,
 }
 
 /// What one listener has heard so far.
@@ -130,7 +139,7 @@ pub struct Room {
     joined: u64,
     roster: u64,
     version: u64,
-    streams: u64,
+    lines: u64,
 }
 
 /// 128 random bits. Without them nobody can be let in, so a failure stops the request and not more.
@@ -151,7 +160,7 @@ fn same(one: &str, other: &str) -> bool {
 impl Room {
     #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
-        Room { players: Default::default(), joined: 0, roster: 1, version: 0, streams: 0 }
+        Room { players: Default::default(), joined: 0, roster: 1, version: 0, lines: 0 }
     }
 
     pub fn taken(&self) -> Vec<&'static str> {
@@ -163,96 +172,73 @@ impl Room {
         self.players.iter().flatten().count()
     }
 
-    pub fn join(&mut self, figure: Figure, visitor: u64, now: Instant) -> Result<Pass, No> {
+    /// With the token of somebody who is here already the seat stays the same: they come back, or change their figure.
+    pub fn join(&mut self, figure: Figure, visitor: u64, token: Option<&str>, now: Instant) -> Result<Pass, No> {
         self.sweep(now);
-        if matches!(figure, Figure::Cast(_)) && self.players.iter().flatten().any(|player| player.figure == figure) {
+        let before = token.and_then(|token| self.players.iter().position(|player| player.as_ref().is_some_and(|player| same(&player.token, token))));
+        let others = || self.players.iter().enumerate().filter(|(who, _)| Some(*who) != before).filter_map(|(_, player)| player.as_ref());
+        if matches!(figure, Figure::Cast(_)) && others().any(|player| player.figure == figure) {
             return Err(No::Taken);
         }
-        if self.players.iter().flatten().filter(|player| player.visitor == visitor).count() >= PER_VISITOR {
+        if others().filter(|player| player.visitor == visitor).count() >= PER_VISITOR {
             return Err(No::TooMany);
         }
-        let seat = self.players.iter_mut().find(|seat| seat.is_none()).ok_or(No::Full)?;
-        self.joined += 1;
-        let pass = Pass { id: self.joined, token: secret(), ticket: secret() };
-        *seat = Some(Player {
-            id: pass.id,
-            figure,
-            token: pass.token.clone(),
-            visitor,
-            ticket: Some((pass.ticket.clone(), now)),
-            stream: None,
-            alone: Some(now),
-            heard: now,
-            moves: Bucket::full(MOVES, now),
-            place: None,
-            version: 0,
-        });
-        self.roster += 1;
-        Ok(pass)
-    }
-
-    fn holder(&mut self, token: &str) -> Option<usize> {
-        self.players.iter().position(|player| player.as_ref().is_some_and(|player| same(&player.token, token)))
-    }
-
-    /// A new ticket for a stream that broke.
-    pub fn ticket(&mut self, token: &str, now: Instant) -> Result<String, No> {
-        let who = self.holder(token).ok_or(No::Unknown)?;
-        let player = self.players[who].as_mut().ok_or(No::Unknown)?;
-        if !player.moves.take(MOVES, now) {
-            return Err(No::TooFast);
-        }
-        let ticket = secret();
-        player.ticket = Some((ticket.clone(), now));
-        Ok(ticket)
-    }
-
-    /// Opens the stream that belongs to a ticket. A ticket works once.
-    pub fn listen(&mut self, ticket: &str, now: Instant) -> Result<(usize, u64), No> {
-        let fits = |player: &Player| {
-            player.ticket.as_ref().is_some_and(|(known, since)| now.saturating_duration_since(*since) < TICKET_LIFE && same(known, ticket))
+        let who = before.or_else(|| self.players.iter().position(Option::is_none)).ok_or(No::Full)?;
+        let token = secret();
+        let old = self.players[who].take();
+        let id = match &old {
+            Some(old) if old.figure == figure => old.id,
+            _ => {
+                self.joined += 1;
+                self.roster += 1;
+                self.joined
+            }
         };
-        let who = self.players.iter().position(|player| player.as_ref().is_some_and(fits)).ok_or(No::Unknown)?;
-        self.streams += 1;
-        let stream = self.streams;
-        if let Some(player) = &mut self.players[who] {
-            player.ticket = None;
-            player.stream = Some(stream);
-            player.alone = None;
-            player.heard = now;
-        }
-        Ok((who, stream))
+        self.lines += 1;
+        self.version += 1;
+        self.players[who] = Some(Player {
+            id,
+            figure,
+            token: token.clone(),
+            visitor,
+            line: Some(self.lines),
+            alone: None,
+            heard: now,
+            place: old.and_then(|old| old.place),
+            version: self.version,
+        });
+        Ok(Pass { id, token, who, line: self.lines })
     }
 
-    pub fn moved(&mut self, token: &str, place: Place, now: Instant) -> Result<(), No> {
-        let who = self.holder(token).ok_or(No::Unknown)?;
-        let player = self.players[who].as_mut().ok_or(No::Unknown)?;
-        if !player.moves.take(MOVES, now) {
-            return Err(No::TooFast);
-        }
+    fn on_line(&mut self, who: usize, line: u64) -> Option<&mut Player> {
+        self.players[who].as_mut().filter(|player| player.line == Some(line))
+    }
+
+    pub fn moved(&mut self, who: usize, line: u64, place: Place, now: Instant) {
+        let version = self.version + 1;
+        let Some(player) = self.on_line(who, line) else { return };
         player.heard = now;
         if !player.place.is_some_and(|before| place.repeats(&before)) {
-            self.version += 1;
-            player.version = self.version;
+            player.version = version;
             player.place = Some(place);
+            self.version = version;
         }
-        Ok(())
     }
 
-    pub fn leave(&mut self, token: &str) {
-        if let Some(who) = self.holder(token) {
+    pub fn leave(&mut self, who: usize, line: u64) {
+        if self.on_line(who, line).is_some() {
             self.players[who] = None;
             self.roster += 1;
         }
     }
 
-    pub fn holds(&self, who: usize, stream: u64) -> bool {
-        self.players[who].as_ref().is_some_and(|player| player.stream == Some(stream))
+    pub fn holds(&self, who: usize, line: u64) -> bool {
+        self.players[who].as_ref().is_some_and(|player| player.line == Some(line))
     }
 
-    pub fn hung_up(&mut self, who: usize, stream: u64, now: Instant) {
-        if let Some(player) = self.players[who].as_mut().filter(|player| player.stream == Some(stream)) {
-            player.stream = None;
+    pub fn hung_up(&mut self, who: usize, line: u64, now: Instant) {
+        if let Some(player) = self.on_line(who, line) {
+            player.line = None;
             player.alone = Some(now);
         }
     }
@@ -330,38 +316,46 @@ mod tests {
         start + Duration::from_secs(seconds)
     }
 
+    fn enter(room: &mut Room, figure: Figure, visitor: u64, now: Instant) -> Pass {
+        room.join(figure, visitor, None, now).ok().unwrap()
+    }
+
+    fn own() -> Figure {
+        Figure::own(vec![1, 2, 3]).unwrap()
+    }
+
     #[test]
     fn a_character_belongs_to_one_person() {
         let now = Instant::now();
         let mut room = Room::new();
-        let pass = room.join(cast("dani"), 1, now).ok().unwrap();
-        assert_eq!(room.join(cast("dani"), 2, now).err(), Some(No::Taken));
+        let pass = enter(&mut room, cast("dani"), 1, now);
+        assert_eq!(room.join(cast("dani"), 2, None, now).err(), Some(No::Taken));
+        assert_eq!(room.join(cast("dani"), 2, Some("guess"), now).err(), Some(No::Taken));
         assert_eq!(Figure::cast("<b>"), None);
-        room.leave(&pass.token);
-        assert!(room.join(cast("dani"), 2, now).is_ok());
+        room.leave(pass.who, pass.line);
+        assert!(room.join(cast("dani"), 2, None, now).is_ok());
     }
 
     #[test]
-    fn one_visitor_cannot_take_every_character() {
+    fn one_visitor_cannot_fill_the_world() {
         let now = Instant::now();
         let mut room = Room::new();
-        let joined = CAST.iter().filter(|name| room.join(cast(name), 7, now).is_ok()).count();
-        assert_eq!(joined, PER_VISITOR);
-        assert!(room.join(cast("daniela"), 8, now).is_ok());
+        let passes: Vec<_> = (0..PER_VISITOR).map(|_| enter(&mut room, own(), 7, now)).collect();
+        assert_eq!(room.join(own(), 7, None, now).err(), Some(No::TooMany));
+        assert!(room.join(cast("emma"), 7, Some(&passes[3].token), now).is_ok(), "changing is still possible");
+        assert!(room.join(own(), 8, None, now).is_ok());
     }
 
     #[test]
     fn many_can_have_a_figure_of_their_own_until_the_world_is_full() {
         let now = Instant::now();
         let mut room = Room::new();
-        let own = || Figure::own(vec![1, 2, 3]).unwrap();
         for visitor in 0..MOST_PLAYERS as u64 {
-            assert_eq!(room.join(own(), visitor, now).ok().unwrap().id, visitor + 1);
+            assert_eq!(enter(&mut room, own(), visitor, now).id, visitor + 1);
         }
-        assert_eq!(room.join(own(), 99, now).err(), Some(No::Full));
+        assert_eq!(room.join(own(), 99, None, now).err(), Some(No::Full));
         assert!(room.taken().is_empty() && room.people() == MOST_PLAYERS);
-        room.sweep(later(now, 11));
-        assert_eq!(room.join(own(), 99, now).ok().unwrap().id, MOST_PLAYERS as u64 + 1);
+        assert_eq!(enter(&mut room, own(), 99, later(now, 31)).id, MOST_PLAYERS as u64 + 1);
     }
 
     #[test]
@@ -373,63 +367,69 @@ mod tests {
     }
 
     #[test]
-    fn a_ticket_works_once_and_not_for_long() {
-        let now = Instant::now();
-        let mut room = Room::new();
-        let pass = room.join(cast("emma"), 1, now).ok().unwrap();
-        assert!(room.listen(&pass.ticket, now).is_ok());
-        assert_eq!(room.listen(&pass.ticket, now).err(), Some(No::Unknown));
-        let next = room.ticket(&pass.token, now).unwrap();
-        assert_eq!(room.listen(&next, later(now, 11)).err(), Some(No::Unknown));
-        assert_eq!(room.listen("", now).err(), Some(No::Unknown));
-    }
-
-    #[test]
     fn whoever_goes_quiet_is_freed() {
         let now = Instant::now();
         let mut room = Room::new();
-        let pass = room.join(cast("emma"), 1, now).ok().unwrap();
-        let (who, stream) = room.listen(&pass.ticket, now).unwrap();
+        let Pass { who, line, .. } = enter(&mut room, cast("emma"), 1, now);
         room.sweep(later(now, 29));
         assert_eq!(room.taken(), ["emma"]);
-        room.moved(&pass.token, at(1.0, 1.0), later(now, 29)).unwrap();
+        room.moved(who, line, at(1.0, 1.0), later(now, 29));
         room.sweep(later(now, 58));
         assert_eq!(room.taken(), ["emma"]);
-        room.hung_up(who, stream, later(now, 58));
+        room.hung_up(who, line, later(now, 58));
         room.sweep(later(now, 59));
         assert_eq!(room.taken(), ["emma"]);
         room.sweep(later(now, 70));
-        assert!(room.taken().is_empty());
-        assert_eq!(room.moved(&pass.token, at(1.0, 1.0), later(now, 70)).err(), Some(No::Unknown));
+        assert!(room.taken().is_empty() && !room.holds(who, line));
     }
 
     #[test]
-    fn a_newer_stream_replaces_the_old_one() {
+    fn whoever_comes_back_is_the_same_person() {
         let now = Instant::now();
         let mut room = Room::new();
-        let pass = room.join(cast("emma"), 1, now).ok().unwrap();
-        let (who, old) = room.listen(&pass.ticket, now).unwrap();
-        let ticket = room.ticket(&pass.token, now).unwrap();
-        let (_, new) = room.listen(&ticket, now).unwrap();
-        assert!(!room.holds(who, old) && room.holds(who, new));
-        room.hung_up(who, old, now);
+        let old = enter(&mut room, cast("emma"), 1, now);
+        room.moved(old.who, old.line, at(3.0, 4.0), now);
+        let new = room.join(cast("emma"), 5, Some(&old.token), now).ok().unwrap();
+        assert!(new.id == old.id && new.who == old.who && new.token != old.token);
+        assert!(!room.holds(old.who, old.line) && room.holds(new.who, new.line));
+        // whatever still comes from the old line changes nothing
+        room.moved(old.who, old.line, at(9.0, 9.0), now);
+        room.hung_up(old.who, old.line, now);
+        room.leave(old.who, old.line);
         room.sweep(later(now, 20));
-        assert!(room.holds(who, new));
+        assert!(room.holds(new.who, new.line));
+        assert_eq!(room.join(cast("emma"), 5, Some(&old.token), now).err(), Some(No::Taken));
+    }
+
+    #[test]
+    fn a_new_figure_is_a_new_person_in_the_same_place() {
+        let now = Instant::now();
+        let mut room = Room::new();
+        let dani = enter(&mut room, cast("dani"), 2, now);
+        let emma = enter(&mut room, cast("emma"), 1, now);
+        room.moved(emma.who, emma.line, at(3.0, 4.0), now);
+        let mut heard = Heard::default();
+        room.news(dani.who, &mut heard, true);
+        assert_eq!(room.join(cast("dani"), 1, Some(&emma.token), now).err(), Some(No::Taken));
+        assert!(room.holds(emma.who, emma.line), "a refused change leaves everything as it was");
+        room.join(own(), 1, Some(&emma.token), now).ok().unwrap();
+        let news = room.news(dani.who, &mut heard, true).unwrap();
+        assert_eq!(news, r#"{"here":[[1,"dani"],[3,[1,2,3]]],"at":{"3":[3.00,1.00,4.00,0.50,0,0,0,0,7]}}"#);
     }
 
     #[test]
     fn news_tells_of_others_and_only_once() {
         let now = Instant::now();
         let mut room = Room::new();
-        let emma = room.join(cast("emma"), 1, now).ok().unwrap();
-        let dani = room.join(Figure::own(vec![5, 0, 12]).unwrap(), 2, now).ok().unwrap();
-        room.moved(&emma.token, at(0.0, 0.0), now).unwrap();
-        room.moved(&dani.token, at(3.0, 4.0), now).unwrap();
+        let emma = enter(&mut room, cast("emma"), 1, now);
+        let dani = enter(&mut room, Figure::own(vec![5, 0, 12]).unwrap(), 2, now);
+        room.moved(emma.who, emma.line, at(0.0, 0.0), now);
+        room.moved(dani.who, dani.line, at(3.0, 4.0), now);
         let mut heard = Heard::default();
         let news = room.news(0, &mut heard, false).unwrap();
         assert_eq!(news, r#"{"here":[[1,"emma"],[2,[5,0,12]]],"at":{"2":[3.00,1.00,4.00,0.50,0,0,0,0,7]}}"#);
         assert_eq!(room.news(0, &mut heard, true), None);
-        room.moved(&dani.token, Place { when: 99, ..at(3.0, 4.0) }, now).unwrap();
+        room.moved(dani.who, dani.line, Place { when: 99, ..at(3.0, 4.0) }, now);
         assert_eq!(room.news(0, &mut heard, true), None);
         assert!(!news.contains(&dani.token));
     }
@@ -438,23 +438,14 @@ mod tests {
     fn people_far_away_come_once_a_second_but_nothing_is_lost() {
         let now = Instant::now();
         let mut room = Room::new();
-        let emma = room.join(cast("emma"), 1, now).ok().unwrap();
-        let dani = room.join(cast("dani"), 2, now).ok().unwrap();
-        room.moved(&emma.token, at(0.0, 0.0), now).unwrap();
+        let emma = enter(&mut room, cast("emma"), 1, now);
+        let dani = enter(&mut room, cast("dani"), 2, now);
+        room.moved(emma.who, emma.line, at(0.0, 0.0), now);
         let mut heard = Heard::default();
         room.news(0, &mut heard, true);
-        room.moved(&dani.token, at(40_000.0, 0.0), now).unwrap();
+        room.moved(dani.who, dani.line, at(40_000.0, 0.0), now);
         assert_eq!(room.news(0, &mut heard, false), None);
         assert!(room.news(0, &mut heard, true).unwrap().contains("40000.00"));
-    }
-
-    #[test]
-    fn moving_too_often_is_refused() {
-        let now = Instant::now();
-        let mut room = Room::new();
-        let pass = room.join(cast("emma"), 1, now).ok().unwrap();
-        let through = (0..100).filter(|step| room.moved(&pass.token, at(f64::from(*step), 0.0), now).is_ok()).count();
-        assert_eq!(through, 24);
     }
 
     #[test]

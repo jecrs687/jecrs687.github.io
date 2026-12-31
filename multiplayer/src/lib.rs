@@ -4,4 +4,4 @@ pub mod http;
 pub mod limits;
 pub mod room;
 pub mod server;
-pub mod streams;
+pub mod sockets;

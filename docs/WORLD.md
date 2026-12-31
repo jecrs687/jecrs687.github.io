@@ -370,7 +370,7 @@ The stick measures movement from the first touch even near a screen edge. Openin
 
 ## Several people in one world
 
-Everybody who opens the page is somebody: Emma (the large first choice), an avatar of their own, or one of nine friends. The choice is kept in the browser (`emma-who`, `emma-look`). Emma and each friend can be only one person at a time; any number of people can have their own avatar, up to 24 players in all. The server is a small Rust program in [`multiplayer/`](../multiplayer/README.md). It keeps nothing but who is here and where, in memory.
+Everybody who opens the page is somebody: Emma (the large first choice), an avatar of their own, or one of nine friends. The choice is kept in the browser (`emma-who`, `emma-look`). Emma and each friend can be only one person at a time; any number of people can have their own avatar, up to 24 players in all and 12 on one internet connection. The server is a small Rust program in [`multiplayer/`](../multiplayer/README.md). It keeps nothing but who is here and where, in memory.
 
 **Without the server** the game is the usual one for a single player. It waits at most 2.5 s for the first answer, while the world loads. When the connection breaks during play the others disappear, play goes on, and it tries again after 2 s, then less and less often up to once a minute. No message mentions any of this; only the list of players says that the others can’t be reached.
 
@@ -378,7 +378,7 @@ Everybody who opens the page is somebody: Emma (the large first choice), an avat
 | --- | --- |
 | Avatars | `AVATAR.PARTS` lists every choice. An avatar is a row of numbers, one per part, in that order. **New options go at the end of their list, new parts at the end of `PARTS`**, or everybody’s avatar changes. The name is picked from a list: nobody can write to other players |
 | Figures | `sewFigure` puts a friend’s or an avatar’s clothes on Emma’s bones, so all of his movements fit everybody. The poses take the person they move as an argument: `ME` or one of the others |
-| Places | My place is sent at most 8 times a second and only when it changed, and every 10 s as a sign of life. The others are drawn 260 ms late, between two known places |
+| Places | One WebSocket carries everything. My place is sent at most 8 times a second and only when it changed, and every 10 s as a sign of life. The others are drawn 260 ms late, between two known places |
 | Maps | The others are dots on the small map and on all large maps, with their names. The switch *Players on the map* is on at first. Off, I see nobody on my maps and nobody sees me on theirs. People nearby still see me in the world |
 | Players | The button with the people opens the list: who is here, near which place and how far away, *Go there*, *Change*, and the two switches |
 

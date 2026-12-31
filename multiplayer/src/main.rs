@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::net::{Ipv4Addr, TcpListener};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,6 +10,11 @@ static STOP: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn asked_to_stop(_signal: libc::c_int) {
     STOP.store(true, Ordering::Relaxed);
+}
+
+/// Unlike println! this goes on when nobody reads the log any more.
+fn note(text: std::fmt::Arguments) {
+    let _ = writeln!(std::io::stdout(), "{text}");
 }
 
 fn main() -> ExitCode {
@@ -36,8 +42,12 @@ fn main() -> ExitCode {
         libc::signal(libc::SIGTERM, handler);
         libc::signal(libc::SIGINT, handler);
     }
-    println!("listening on 127.0.0.1:{port}");
+    // With PORT=0 the system picks a free one, which the tests read here.
+    match listener.local_addr() {
+        Ok(address) => note(format_args!("listening on {address}")),
+        Err(problem) => note(format_args!("no address: {problem}")),
+    }
     server::run(listener, &STOP);
-    println!("stopped");
+    note(format_args!("stopped"));
     ExitCode::SUCCESS
 }
