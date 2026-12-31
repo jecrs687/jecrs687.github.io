@@ -66,28 +66,80 @@ function softSkin(m) {
 }
 // the original face, repainted sharp: big dark eyes, thick black brows and a small closed mouth. Drawn flat in metres
 // (x to the viewer's right, y up) and projected onto the front of the head
-function facePaint({ x0, y0, size }) {
+const LASH = "#1a1210";
+function paintOval(g, x, y, a, b, c, q = 0) { g.beginPath(); g.ellipse(x, y, a, b, q, 0, TAU); g.fillStyle = c; g.fill(); }
+function paintCurve(g, w, c, x, y, ...q) { g.beginPath(); g.moveTo(x, y); for (let i = 0; i < q.length; i += 4) g.quadraticCurveTo(q[i], q[i + 1], q[i + 2], q[i + 3]); g.lineWidth = w; g.strokeStyle = c; g.stroke(); }
+function paintShape(g, c, x, y, ...q) { g.beginPath(); g.moveTo(x, y); for (let i = 0; i < q.length; i += 4) g.quadraticCurveTo(q[i], q[i + 1], q[i + 2], q[i + 3]); g.fillStyle = c; g.fill(); }
+// row: 0 open, 1 half closed, 2 closed, 3 squeezed shut with joy. A closed eye is only its lashes: the skin is underneath
+function paintEyes(g, row) {
+  for (const s of [-1, 1]) {
+    g.save(); g.translate(s * .087, .832); g.scale(s, 1);      // +x is toward the ear
+    const lids = () => { g.beginPath(); g.moveTo(-.036, -.006); g.quadraticCurveTo(-.024, .033, .004, .033); g.quadraticCurveTo(.033, .031, .039, -.002); g.quadraticCurveTo(.026, -.03, .001, -.0305); g.quadraticCurveTo(-.026, -.029, -.036, -.006); };
+    if (row > 1) { row > 2 ? paintCurve(g, .006, LASH, -.036, -.013, -.02, .016, .002, .017, .026, .016, .039, -.011) : paintCurve(g, .0056, LASH, -.037, -.007, -.02, -.0195, .002, -.02, .026, -.0185, .0415, -.004); g.restore(); continue; }
+    const top = row ? .011 : .033;                             // the upper lid
+    if (row) { g.save(); g.beginPath(); g.moveTo(-.037, -.005); g.quadraticCurveTo(-.024, top, .004, top); g.quadraticCurveTo(.033, top - .002, .0415, -.001); g.lineTo(.05, -.05); g.lineTo(-.05, -.05); g.clip(); }
+    lids(); g.fillStyle = "#fbf1e8"; g.fill(); g.save(); g.clip();
+    paintOval(g, 0, .002, .0275, .0295, "#17100d"); paintOval(g, 0, -.007, .0225, .0185, "#4a2f22"); paintOval(g, 0, -.013, .016, .0105, "#74503a"); paintOval(g, 0, .003, .0155, .0175, "#0d0908");
+    paintOval(g, s * .0095, .0145, .0068, .0074, "#fff"); paintOval(g, -s * .0095, -.0115, .0032, .0032, "rgba(255,255,255,.75)");
+    g.fillStyle = "rgba(50,28,20,.22)"; g.fillRect(-.05, .021, .1, .02); g.restore();
+    if (row) g.restore();
+    paintCurve(g, .0052, LASH, -.037, -.005, -.024, top, .004, top, .033, top - .002, .0415, -.001); paintCurve(g, .0015, "rgba(120,70,52,.5)", -.028, -.019, -.014, -.0305, .001, -.0305, .02, -.03, .034, -.012);
+    g.restore();
+  }
+}
+// cell: 0 closed, 1 a little open, 2 a smile
+function paintMouth(g, cell) {
+  if (cell === 1) {
+    paintShape(g, "#5b2a26", -.031, .7155, 0, .7115, .031, .7155, .015, .7045, 0, .7045, -.015, .7045, -.031, .7155);
+    paintShape(g, "#d98d80", -.028, .7125, 0, .7015, .028, .7125, .015, .6965, 0, .6965, -.015, .6965, -.028, .7125);
+    paintShape(g, "#c4746a", -.034, .716, -.012, .7275, 0, .7235, .012, .7275, .034, .716, 0, .711, -.034, .716);
+    paintCurve(g, .0018, "#8a453d", -.036, .717, -.03, .7145, -.02, .7142, 0, .7118, .02, .7142, .03, .7145, .036, .717);
+    return;
+  }
+  if (cell === 2) {
+    paintShape(g, "#c4746a", -.037, .7195, -.012, .7275, 0, .7225, .012, .7275, .037, .7195, 0, .708, -.037, .7195);
+    paintShape(g, "#d98d80", -.034, .7175, 0, .7065, .034, .7175, .018, .6995, 0, .6995, -.018, .6995, -.034, .7175);
+    paintCurve(g, .0022, "#8a453d", -.043, .7245, -.035, .7165, -.02, .7128, 0, .7088, .02, .7128, .035, .7165, .043, .7245);
+    return;
+  }
+  g.beginPath(); g.moveTo(-.034, .716); g.quadraticCurveTo(-.012, .7275, 0, .7235); g.quadraticCurveTo(.012, .7275, .034, .716); g.quadraticCurveTo(0, .711, -.034, .716); g.fillStyle = "#c4746a"; g.fill();
+  g.beginPath(); g.moveTo(-.031, .7155); g.quadraticCurveTo(0, .711, .031, .7155); g.quadraticCurveTo(.016, .7015, 0, .7015); g.quadraticCurveTo(-.016, .7015, -.031, .7155); g.fillStyle = "#d98d80"; g.fill();
+  paintCurve(g, .0021, "#8a453d", -.037, .7185, -.03, .7145, -.02, .7142, 0, .7118, .02, .7142, .03, .7145, .037, .7185);
+}
+// A face that moves: the eyes in four rows and the mouth in three cells on one small sheet, as sharp as the painted face.
+// The material picks a row and a cell and lifts the brows; emma/face.js of the game decides which.
+function liveFace(m, { x0, y0, size }) {
+  const k = (LOW ? 768 : 1280) / size, W = .32, H = .37;     // metres on the face: rows of .32 x .08, cells of .107 x .05
+  const sheet = canvasTex(Math.round(W * k), Math.round(H * k), g => {
+    const at = (x, y, w, h, px, py) => { g.setTransform(k, 0, 0, -k, (px - x) * k, (py + y + h) * k); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.lineCap = g.lineJoin = "round"; };
+    for (let i = 0; i < 4; i++) { g.save(); at(-.16, .794, W, .08, 0, i * .08); paintEyes(g, i); g.restore(); }
+    for (let i = 0; i < 3; i++) { g.save(); at(-W / 6, .692, W / 3, .05, i * W / 3, .32); paintMouth(g, i); g.restore(); }
+  });
+  const face = { sheet: { value: sheet }, eyes: { value: 0 }, mouth: { value: 0 }, brow: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uSheet = face.sheet; sh.uniforms.uEyes = face.eyes; sh.uniforms.uMouth = face.mouth; sh.uniforms.uBrow = face.brow;
+    sh.fragmentShader = "uniform sampler2D uSheet;\nuniform float uEyes, uMouth, uBrow;\n" + sh.fragmentShader.replace("#include <map_fragment>", `
+      vec2 fp = vUv * ${size.toFixed(4)} + vec2(${x0.toFixed(4)}, ${y0.toFixed(4)});
+      vec4 look = texture2D(map, vUv - vec2(0., uBrow * smoothstep(.87, .883, fp.y) / ${size.toFixed(4)}));
+      vec4 eyes = texture2D(uSheet, vec2((fp.x + .16) / .32, 1. - (.874 - fp.y + uEyes * .08) / .37));
+      vec4 lips = texture2D(uSheet, vec2((fp.x + (uMouth + .5) * .32 / 3.) / .32, 1. - (1.062 - fp.y) / .37));
+      if (abs(fp.x) < .158 && fp.y > .796 && fp.y < .872) look = eyes;
+      if (abs(fp.x) < .052 && fp.y > .694 && fp.y < .740) look = lips;
+      diffuseColor *= look;`);
+  };
+  return face;
+}
+// live: brows and nose only; the eyes and the mouth come from the sheet of liveFace
+function facePaint({ x0, y0, size }, live) {
   const N = LOW ? 768 : 1280, k = N / size;
   return canvasTex(N, N, g => {
     g.setTransform(k, 0, 0, -k, -x0 * k, (y0 + size) * k); g.lineCap = g.lineJoin = "round";
-    const oval = (x, y, a, b, c, q = 0) => { g.beginPath(); g.ellipse(x, y, a, b, q, 0, TAU); g.fillStyle = c; g.fill(); };
-    const curve = (w, c, x, y, ...q) => { g.beginPath(); g.moveTo(x, y); for (let i = 0; i < q.length; i += 4) g.quadraticCurveTo(q[i], q[i + 1], q[i + 2], q[i + 3]); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
+    if (!live) { paintEyes(g, 0); paintMouth(g, 0); }
     for (const s of [-1, 1]) {
-      g.save(); g.translate(s * .087, .832); g.scale(s, 1);      // +x is toward the ear
-      const lids = () => { g.beginPath(); g.moveTo(-.036, -.006); g.quadraticCurveTo(-.024, .033, .004, .033); g.quadraticCurveTo(.033, .031, .039, -.002); g.quadraticCurveTo(.026, -.03, .001, -.0305); g.quadraticCurveTo(-.026, -.029, -.036, -.006); };
-      lids(); g.fillStyle = "#fbf1e8"; g.fill(); g.save(); g.clip();
-      oval(0, .002, .0275, .0295, "#17100d"); oval(0, -.007, .0225, .0185, "#4a2f22"); oval(0, -.013, .016, .0105, "#74503a"); oval(0, .003, .0155, .0175, "#0d0908");
-      oval(s * .0095, .0145, .0068, .0074, "#fff"); oval(-s * .0095, -.0115, .0032, .0032, "rgba(255,255,255,.75)");
-      g.fillStyle = "rgba(50,28,20,.22)"; g.fillRect(-.05, .021, .1, .02); g.restore();
-      curve(.0052, "#1a1210", -.037, -.005, -.024, .033, .004, .033, .033, .031, .0415, -.001); curve(.0015, "rgba(120,70,52,.5)", -.028, -.019, -.014, -.0305, .001, -.0305, .02, -.03, .034, -.012);
-      g.restore();
       g.save(); g.translate(s * .078, .897); g.scale(s, 1);
       g.beginPath(); g.moveTo(-.042, -.008); g.quadraticCurveTo(-.045, .006, -.032, .0095); g.quadraticCurveTo(.004, .0165, .034, .004); g.quadraticCurveTo(.044, -.001, .046, -.0095); g.quadraticCurveTo(.024, -.001, .002, -.0025); g.quadraticCurveTo(-.022, -.0035, -.042, -.008); g.fillStyle = "#17120f"; g.fill(); g.lineWidth = .002; g.strokeStyle = "#17120f"; g.stroke(); g.restore();
-      oval(s * .011, .7655, .0056, .0028, "rgba(120,62,46,.6)", s * .3);
+      paintOval(g, s * .011, .7655, .0056, .0028, "rgba(120,62,46,.6)", s * .3);
     }
-    g.beginPath(); g.moveTo(-.034, .716); g.quadraticCurveTo(-.012, .7275, 0, .7235); g.quadraticCurveTo(.012, .7275, .034, .716); g.quadraticCurveTo(0, .711, -.034, .716); g.fillStyle = "#c4746a"; g.fill();
-    g.beginPath(); g.moveTo(-.031, .7155); g.quadraticCurveTo(0, .711, .031, .7155); g.quadraticCurveTo(.016, .7015, 0, .7015); g.quadraticCurveTo(-.016, .7015, -.031, .7155); g.fillStyle = "#d98d80"; g.fill();
-    curve(.0021, "#8a453d", -.037, .7185, -.03, .7145, -.02, .7142, 0, .7118, .02, .7142, .03, .7145, .037, .7185);
   });
 }
 // the T-shirt print: a capybara with a yuzu on its head
@@ -105,8 +157,8 @@ function capyPrint() {
     blob(196, 122, 41, 37, 0, "#ffc629"); blob(184, 110, 13, 9, -.5, "#ffe587"); x.beginPath(); x.moveTo(198, 88); x.quadraticCurveTo(222, 58, 248, 74); x.quadraticCurveTo(230, 98, 198, 88); x.fillStyle = "#4e9a3d"; x.fill();
   });
 }
-async function loadEmma(E, file) {                    // file: emma.bin when it is already here, or a promise of it
-  const buf = (await file) || await fetchBin("/film/emma.bin?v=3");
+async function loadEmma(E, file, live) {              // file: emma.bin when it is already here, or a promise of it; live: a face that moves
+  const buf = (await file) || await fetchBin("/film/emma.bin?v=4");
   const { head: H, base } = readPack(buf), B = {}, skel = new THREE.Group();
   for (const b of H.bones) B[b.name] = new THREE.Bone();
   skel.add(B.body);
@@ -123,8 +175,9 @@ async function loadEmma(E, file) {                    // file: emma.bin when it 
   const cut = o => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, ...o }), decal = (map, o) => new THREE.MeshStandardMaterial({ map, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, ...o });
   const mats = {
     skin: softSkin(cut({ roughness: .9, flatShading: false })), hair: cut({ roughness: .8, side: THREE.DoubleSide }), cloth: cut({ roughness: .9 }), gloss: cut({ roughness: .35, flatShading: false }),
-    face: decal(facePaint(H.faceUV)), print: decal(capyPrint(), { flatShading: true }),
+    face: decal(facePaint(H.faceUV, live)), print: decal(capyPrint(), { flatShading: true }),
   };
+  if (live) E.face = liveFace(mats.face, H.faceUV);
   for (const [name, e] of Object.entries(H.parts)) {
     const g = new THREE.BufferGeometry(), solid = !mats[name].transparent;
     g.setAttribute("position", new THREE.BufferAttribute(dequant(buf, base, e), 3));
@@ -141,7 +194,7 @@ async function loadEmma(E, file) {                    // file: emma.bin when it 
   const F = new THREE.Object3D(); F.position.copy(B.head.worldToLocal(V3(...H.face))); B.head.add(F);   // the face, for the reaction cam
   const none = () => new THREE.Object3D();
   const arm = (k, s) => ({ shoulder: B["shoulder." + k], elbow: B["elbow." + k], hand: B["hand." + k], fingers: [], thumb: none(), s });
-  const leg = (k, s) => ({ thigh: B["thigh." + k], knee: B["knee." + k], foot: B["foot." + k], s });
+  const leg = (k, s) => ({ thigh: B["thigh." + k], knee: B["knee." + k], foot: B["foot." + k], rest: B["thigh." + k].rotation.z, s });
   B.body.userData.base = 0;
   E.rig = { body: B.body, hips: B.hips, chest: B.chest, tee: none(), neck: B.neck, head: B.head, F, arms: { L: arm("L", -1), R: arm("R", 1) }, legs: { L: leg("L", -1), R: leg("R", 1) } };
   E.height = H.height;
@@ -212,13 +265,13 @@ const mixArm = (A, to, a) => { for (const k in to) A[k] = lerp(A[k], to[k], a); 
 function addWave(P, t, a, side) { // one arm up, open palm to camera
   if (a <= 0) return;
   const s = side === "R" ? 1 : -1;
-  mixArm(P.arms[side], { sx: -.25, sz: s * 2.5, ex: -.4, ez: s * (.2 + .45 * Math.sin(t * 10)), hy: s * 1.4, curl: 0, thumb: .3 }, a);
+  mixArm(P.arms[side], { sx: -.3, sz: s * 2.3, ex: -.4, ez: s * (-.15 + .4 * Math.sin(t * 10)), hy: s * 1.4, curl: 0, thumb: .3 }, a); // beside the hair, never in it
   P.headZ += -s * .1 * a; P.smile = Math.max(P.smile, a); P.brow += .4 * a; P.hipRoll += s * .04 * a;
 }
 function addHips(P, a) { // hands on hips, chest out
   if (a <= 0) return;
-  mixArm(P.arms.L, { sx: .15, sz: -.95, ez: 2.0, ex: -.2, curl: 1.1, thumb: 1.2 }, a);
-  mixArm(P.arms.R, { sx: .15, sz: .95, ez: -2.0, ex: -.2, curl: 1.1, thumb: 1.2 }, a);
+  mixArm(P.arms.L, { sx: .15, sz: -1.1, ez: 1.72, ex: -.2, curl: 1.1, thumb: 1.2 }, a);
+  mixArm(P.arms.R, { sx: .15, sz: 1.1, ez: -1.72, ex: -.2, curl: 1.1, thumb: 1.2 }, a);
   P.lean += -.05 * a; P.headX += -.04 * a; P.smile = Math.max(P.smile, a);
 }
 function addCheek(P, a, side) { // hand to cheek with a big open smile
@@ -230,8 +283,8 @@ function addCheek(P, a, side) { // hand to cheek with a big open smile
 function addJoy(P, t, a) { // both arms up, eyes squeezed shut, big grin
   if (a <= 0) return;
   const bounce = Math.max(0, Math.sin(t * 7));
-  mixArm(P.arms.L, { sx: -.15, sz: -2.45, ex: -.35, ez: -.25 * Math.sin(t * 7), hy: -1.4, curl: 0, thumb: .3 }, a);
-  mixArm(P.arms.R, { sx: -.15, sz: 2.45, ex: -.35, ez: .25 * Math.sin(t * 7 + 1), hy: 1.4, curl: 0, thumb: .3 }, a);
+  mixArm(P.arms.L, { sx: -.15, sz: -2.3, ex: -.35, ez: -.25 * Math.sin(t * 7), hy: -1.4, curl: 0, thumb: .3 }, a);
+  mixArm(P.arms.R, { sx: -.15, sz: 2.3, ex: -.35, ez: .25 * Math.sin(t * 7 + 1), hy: 1.4, curl: 0, thumb: .3 }, a);
   P.y += .025 * bounce * a; P.eyes = a > .5 ? "happy" : P.eyes; P.grin = Math.max(P.grin, a); P.headX += -.06 * a; P.headZ += .05 * Math.sin(t * 3.5) * a;
 }
 function addTalk(P, t, a, side) {
@@ -257,9 +310,9 @@ function applyPose(C, P) {
     for (const [i, f] of A.fingers.entries()) { f.base.rotation.z = -A.s * p.curl * (.9 + i * .06); f.tip.rotation.z = -A.s * p.curl * 1.1; }
     A.thumb.rotation.x = p.thumb;
     const L = rig.legs[k], q = P.legs[k];
-    L.thigh.rotation.set(q.hx, q.hy, q.hz); L.knee.rotation.x = q.kx; L.foot.rotation.x = -(q.hx + q.kx) * .6;
+    L.thigh.rotation.set(q.hx, q.hy, q.hz); L.knee.rotation.x = q.kx; L.foot.rotation.set(-(q.hx + q.kx) * .6, 0, 0);
   }
-  if (!rig.eyes) return;               // the painted model keeps its face; only rigs with face parts animate it
+  if (!rig.eyes) return;               // the painted model has no face parts; see liveFace
   const b = clamp(P.blink, 0, 1), happy = P.eyes === "happy";
   for (const e of rig.eyes) {
     const u = e.userData;
@@ -552,7 +605,7 @@ function buildPopcorn() {
 function addPull(P, t, a) {   // a hand on the suitcase handle, the other on the hip
   if (a <= 0) return;
   mixArm(P.arms.R, { sx: -.05, sz: .42, ex: -.12, ez: 0, hy: 0, curl: 1.15, thumb: 1.2 }, a);
-  mixArm(P.arms.L, { sx: .15, sz: -.95, ez: 2.0, ex: -.2, curl: 1.1, thumb: 1.2 }, a);
+  mixArm(P.arms.L, { sx: .15, sz: -1.1, ez: 1.72, ex: -.2, curl: 1.1, thumb: 1.2 }, a);
   P.headZ += .06 * a; P.smile = Math.max(P.smile, 1); P.headY += -.15 * a;
 }
 function addPiano(P, t, a) {  // both hands on the keys, wider than typing, swaying with the music
@@ -625,7 +678,7 @@ function addPet(P, t, a) {    // reaching down to pet the capybara's head
 }
 
 function buildProps(E) {
-  const world = new THREE.Group();   // follows Emma's position and scale, but not her turn
+  const world = new THREE.Group();   // follows Emma's position and scale, but not his turn
   const desk = buildDesk(); desk.position.set(0, 0, .3); world.add(desk);
   const cards = buildCards(); cards.scale.setScalar(1.4); cards.position.y = -.42; world.add(cards);
   const capy = buildCapy(); capy.scale.setScalar(1.5); capy.position.set(.56, 0, .24); capy.rotation.y = -Math.PI / 2 - .25; world.add(capy);
