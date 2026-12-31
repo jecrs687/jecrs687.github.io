@@ -31,7 +31,7 @@ let ready = false,
   action = null;
 const WAVE = { label: "Wave", yaw: 0, pose: (P, t, a) => addWave(P, t, a, "R") };
 let spotNow = null;
-const open = () => busy || dance.on || TALK.on || $("map").open || $("goals").open || $("pause").open;
+const open = () => busy || dance.on || TALK.on || $("map").open || $("goals").open || $("pause").open || $("who").open;
 addEventListener("keydown", e => {
   if (!ready || open() || e.ctrlKey || e.metaKey || e.altKey) return;
   const onBtn = e.target.closest("button, a");

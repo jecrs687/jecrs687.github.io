@@ -1547,7 +1547,7 @@ const rideLegs = (P, a, hx, kx, hz) => {
     L.hy = lerp(L.hy, 0, a);
   }
 };
-function ridePose(v, P, t, dt) {
+function ridePose(v, P, t, dt, { flying, pushes } = ME) {
   const a = smooth(0, 1, v.in),
     st = v.st,
     fast = clamp(v.sp / v.top, 0, 1.3),
@@ -1556,7 +1556,7 @@ function ridePose(v, P, t, dt) {
   P.smile = Math.max(P.smile, 0.7 + fast * 0.3);
   if (v.kind === "skate") {
     const crouch = clamp(0.28 + dip + (flying ? 0.55 : 0) + (v.sp > 9 ? 0.35 : 0) + (v.grind ? 0.3 : 0), 0, 1.1),
-      push = !flying && !v.grind && INP.go && INP.y < 0.5 && v.sp < v.top * 0.93 && v.sl > -0.08 ? 1 : 0;
+      push = !flying && !v.grind && pushes && v.sp < v.top * 0.93 && v.sl > -0.08 ? 1 : 0;
     v.kick = (v.kick || 0) + (push - (v.kick || 0)) * ease(6, dt);
     v.kickP = (v.kickP || 0) + dt * 6.4;
     P.y += 0.115 * a - (1 - Math.cos(crouch * 0.8)) * 0.16 + (v.flip > 0 ? 0.05 : 0);
@@ -1644,8 +1644,27 @@ const rideMesh = g => {
   m.receiveShadow = true;
   return m;
 };
+// A ridden vehicle is drawn in pieces that move; parked ones are a single piece.
+function rideModel(kind, paint) {
+  const D = DRAW[kind],
+    body = rideMesh(rideGeo(kind, "body", paint)),
+    model = { body };
+  if (D.steer) {
+    model.steer = rideMesh(rideGeo(kind, "steer", paint));
+    model.steer.position.set(...D.pivot);
+    body.add(model.steer);
+  }
+  if (D.wheels) {
+    const w = (model.wheels = new THREE.InstancedMesh(rideGeo(kind, "wheel", ""), RIDE_MAT, D.wheels.length));
+    w.castShadow = true;
+    w.frustumCulled = false;
+    model.travel = D.wheels.map(() => 0);
+    body.add(w);
+  }
+  scene.add(body);
+  return model;
+}
 function rideParts(v) {
-  // the ridden vehicle is drawn in pieces that move; parked ones are a single piece
   if (RP.now) {
     scene.remove(RP.now.body);
     if (RP.now.wheels) RP.now.wheels.dispose();
@@ -1653,24 +1672,26 @@ function rideParts(v) {
     RP.now = null;
   }
   if (!v) return;
-  const D = DRAW[v.kind],
-    body = rideMesh(rideGeo(v.kind, "body", v.paint));
   RP.v = v;
-  RP.now = { body };
-  if (D.steer) {
-    const s = (RP.now.steer = rideMesh(rideGeo(v.kind, "steer", v.paint)));
-    s.position.set(...D.pivot);
-    body.add(s);
-  }
-  if (D.wheels) {
-    const w = (RP.now.wheels = new THREE.InstancedMesh(rideGeo(v.kind, "wheel", ""), RIDE_MAT, D.wheels.length));
-    w.castShadow = true;
-    w.frustumCulled = false;
-    RP.now.travel = D.wheels.map(() => 0);
-    body.add(w);
-  }
+  RP.now = rideModel(v.kind, v.paint);
   if (v.mesh) v.mesh.visible = false;
-  scene.add(body);
+}
+// Turns the handlebar and the wheels, and lets each wheel find the floor
+function rideTurn(now, v, dt, who) {
+  const { e } = RP,
+    D = DRAW[v.kind],
+    turned = v.sea ? v.st * 0.42 : v.steer;
+  if (now.steer) now.steer.rotation.set(0, v.kind === "kart" ? 0 : -turned, v.kind === "kart" ? turned * 2.6 : 0);
+  if (!now.wheels) return;
+  D.wheels.forEach((w, i) => {
+    RP.m.compose(
+      tmp.set(w[0], w[1] + wheelTravel(now, v, w, i, dt, who), w[2]),
+      quat.setFromEuler(e.set((v.wheel / w[3]) % TAU, w[5] ? -turned : 0, 0, "YXZ")),
+      siz.setScalar(w[3]),
+    );
+    now.wheels.setMatrixAt(i, RP.m);
+  });
+  now.wheels.instanceMatrix.needsUpdate = true;
 }
 ON.draw.push((dt, t) => {
   const v = DRIVE.now;
@@ -1715,26 +1736,14 @@ ON.draw.push((dt, t) => {
       R.position.y += Math.sin(v.flip * Math.PI) * 0.2;
     }
   }
-  const turned = v.sea ? v.st * 0.42 : v.steer;
-  if (now.steer) now.steer.rotation.set(0, v.kind === "kart" ? 0 : -turned, v.kind === "kart" ? turned * 2.6 : 0);
-  if (now.wheels) {
-    D.wheels.forEach((w, i) => {
-      RP.m.compose(
-        tmp.set(w[0], w[1] + wheelTravel(v, w, i, dt), w[2]),
-        quat.setFromEuler(e.set((v.wheel / w[3]) % TAU, w[5] ? -turned : 0, 0, "YXZ")),
-        siz.setScalar(w[3]),
-      );
-      now.wheels.setMatrixAt(i, RP.m);
-    });
-    now.wheels.instanceMatrix.needsUpdate = true;
-  }
+  rideTurn(now, v, dt, { flying, at: p });
   shade.visible = shade.visible && !v.sea;
   shade.scale.multiplyScalar(v.kind === "skate" ? 1.1 : 1.9);
 });
 RP.z = V3(0, 0, 1);
 // The springs hold each wheel on the floor under it, whatever the body does: up to 16 cm up into the body and 5 cm down
-function wheelTravel(v, w, i, dt) {
-  const { now, a } = RP,
+function wheelTravel(now, v, w, i, dt, { flying, at: { y: floor } }) {
+  const { a } = RP,
     { position: at, quaternion: q } = now.body,
     [x, y, z, r, wide] = w;
   let to = -0.05;
@@ -1743,7 +1752,7 @@ function wheelTravel(v, w, i, dt) {
       up = a.set(0, 1, 0).applyQuaternion(q).y,
       low = (r * Math.sqrt(1 - side * side) + (wide / 2) * Math.abs(side)) / Math.cos(v.pitch);
     a.set(x, y, z).applyQuaternion(q).add(at);
-    to = clamp((rideFloor(a.x, a.z, RIG.position.y + 0.3) + low - a.y) / Math.max(0.5, up), -0.05, 0.16);
+    to = clamp((rideFloor(a.x, a.z, floor + 0.3) + low - a.y) / Math.max(0.5, up), -0.05, 0.16);
   }
   const was = now.travel[i];
   return (now.travel[i] = to > was ? to : was + (to - was) * ease(30, dt));

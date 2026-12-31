@@ -6,7 +6,10 @@
 // rolls off the toe and swings forward. So a shoe has a place in the world, and the leg is bent to reach it (after the poses,
 // which only move the rest of the body). Legs that a pose moves itself, in a jump or a dance step, are left to that pose.
 const stepRate = v => (v < 2 ? v * 7.2 : 14.4 + (v - 2) * 0.72); // how fast `phase` runs: a shoe comes down at every half turn
-const TREAD = {
+// Whose feet these are: Emma's (ME in emma/poses.js) or those of another player (game/together.js). plantFeet sets both.
+let WHO = null,
+  TREAD = null;
+const newTread = () => ({
   w: 0, // 1 while the ground holds him
   drop: 0, // how much the body comes down so both shoes reach
   phase: 0,
@@ -33,7 +36,7 @@ const TREAD = {
     from: [0, 0, 0, 0], // the ankle when it left: ahead, sideways, height, tilt
     ankle: new THREE.Vector3(),
   })),
-};
+});
 const LEG = 0.275, // hip to ankle with the knee almost straight
   ANKLE = 0.0537,
   SOLE = [
@@ -48,7 +51,7 @@ const LEG = 0.275, // hip to ankle with the knee almost straight
   APART = 0.076; // the ankle beside the middle line
 
 // arms, hips and the rise and fall of the body for a step; the legs follow in plantFeet
-function addStride(P, w, run, fast) {
+function addStride(P, w, run, fast, { phase, speed }) {
   if (w < 0.003) return;
   const s = Math.cos(phase + 0.35), // 1 when the left leg is ahead
     lift = Math.cos(2 * (phase - 0.55)), // 1 in the middle of a contact
@@ -86,7 +89,7 @@ function rollShoe(tilt) {
 }
 // the ground for a shoe; past the edge of something high he keeps the height he stands on
 function groundFor(x, z) {
-  const y = RIG.position.y,
+  const y = WHO.at.y,
     h = standAt(x, z, y);
   return h < y - 0.34 ? y : h;
 }
@@ -124,9 +127,9 @@ function setDown(f, x, z, yaw) {
   f.down = true;
 }
 function liftOff(f, going, turn) {
-  const p = RIG.position,
-    s = Math.sin(rotY),
-    c = Math.cos(rotY),
+  const p = WHO.at,
+    s = Math.sin(WHO.rotY),
+    c = Math.cos(WHO.rotY),
     dx = f.ankle.x - TREAD.x,
     dz = f.ankle.z - TREAD.z;
   f.down = false;
@@ -139,11 +142,12 @@ function liftOff(f, going, turn) {
 }
 // where is this shoe now? Leaves the answer in f.ankle, f.tilt and f.yaw
 function moveShoe(f, other, dt, spin) {
-  const going = speed > 0.3,
+  const { speed, phase, rotY, mv } = WHO,
+    going = speed > 0.3,
     s = Math.sin(rotY),
     c = Math.cos(rotY),
-    dx = going ? MV.vx / speed : s,
-    dz = going ? MV.vz / speed : c,
+    dx = going ? mv.vx / speed : s,
+    dz = going ? mv.vz / speed : c,
     fast = smooth(4.5, 9, speed),
     ahead = lerp(0.13, 0.11, fast),
     behind = lerp(0.2, 0.27, smooth(0, 3, speed)),
@@ -304,13 +308,15 @@ function restOnGround(rig, root) {
   let low = 9;
   for (const f of TREAD.feet) if (f.w < 0.95) low = Math.min(low, shoeOver(rig.legs[f.k].foot));
   if (low < 0) root.position.y -= low;
-  else if (low < 9 && (MV.skid > 0 || MV.dashT > 0 || MV.bump > 0)) root.position.y -= low * TREAD.w;
+  else if (low < 9 && (WHO.mv.skid > 0 || WHO.mv.dashT > 0 || WHO.mv.bump > 0)) root.position.y -= low * TREAD.w;
 }
 // after the pose has been put on: place both shoes, lower the body if a leg is too short, bend the legs
-function plantFeet(P, dt) {
-  const on = MV.mode === "ground" && !riding && MV.roll <= 0,
-    p = RIG.position,
-    { root, rig } = EMMA,
+function plantFeet(P, dt, who) {
+  WHO = who;
+  TREAD = who.tread;
+  const { mv, rotY, phase, at: p } = who,
+    { root, rig } = who.body,
+    on = mv.mode === "ground" && !who.riding && mv.roll <= 0,
     spin = Math.max(0, phase - TREAD.phase),
     moved = Math.hypot(p.x - TREAD.was[0], p.z - TREAD.was[1]) > 1.2,
     s = Math.sin(rotY),
@@ -326,7 +332,7 @@ function plantFeet(P, dt) {
       f.lost = true;
       f.w = 0;
     }
-    if (MV.mode === "slide") restOnGround(rig, root);
+    if (mv.mode === "slide") restOnGround(rig, root);
     return;
   }
   for (const f of TREAD.feet) {

@@ -259,6 +259,40 @@ const faceOf = (() => {
     if (outfit === 3) clothes = line("#834728", 4, "M45 49 21 65") + line("#ffd56e", 3, "M32 55 35 59");
     return { back, fringe, accessories, clothes };
   }
+  // An avatar borrows the hair of whoever wears it like that
+  function avatarLook(F) {
+    const { choice: c, hair, shirt, hatColour } = F,
+      like = { 1: "eric", 2: "camilo", 3: "ryo", 7: "dion", 8: "olivia", 9: "daniela", 10: "yesir", 11: "diana" }[c.hair],
+      from = like && LOOKS[like] ? LOOKS[like](F) : plainLook(F, { 5: 1, 6: 3 }[c.hair] ?? 0, { 1: 0, 7: 1 }[c.top] ?? -1),
+      none = c.hair === 12,
+      hats = [
+        "",
+        shape(hatColour, "M12 19Q13 4 32 4T52 19Z") + shape(hatColour, "M10 18H54L51 22Q33 19 13 22Z") + dot(ivory, 32, 11, 3),
+        shape(hatColour, "M12 19Q12 3 32 3T52 19Z") + line(hatColour, 6, "M14 19H50") + line("#0002", 1.5, "M12 16H52") + dot(ivory, 32, 3, 3.5),
+        shape("#e8c277", "M17 17Q18 3 32 3T47 17Z") + line("#e8c277", 4.5, "M6 19H58") + line(hatColour, 4, "M18 15H46"),
+        shape(hatColour, "M17 2H47L46 17H18Z") + line(hatColour, 4.5, "M9 18H55") + line("#1d1b22", 3.5, "M18 14H46"),
+        shape("#f0bb3f", "M14 17 12 5 21 10 26 3 32 9 38 3 43 10 52 5 50 17Z"),
+        line("#242128", 3.5, "M12 30Q10 4 32 4T52 30") + line(hatColour, 7, "M12 27V36M52 27V36"),
+        [0, 1, 2, 3, 4].map(i => dot(hatColour, 18 + 5 * Math.sin(i * 1.26), 14 - 5 * Math.cos(i * 1.26), 3.4)).join("") + dot(gold, 18, 14, 2.6),
+      ];
+    return {
+      back: none ? "" : from.back,
+      fringe: none ? "" : from.fringe,
+      clothes:
+        (from.clothes && !like ? from.clothes : "") +
+        (c.top === 2 ? line(ivory, 4, "M11 56H53") : "") +
+        (c.top === 4 ? shape(c.topColour ? ivory : "#242128", "M26 46H38L36 64H28Z") : "") +
+        (c.extra === 4 ? line("#b92d3a", 7, "M20 48Q32 54 44 48") : ""),
+      accessories:
+        (c.beard > 1 ? beard(hair) : c.beard ? line(hair, 3, "M26 36Q32 33 38 36") : "") +
+        (c.extra === 6 ? line(gold, 2, "M15 33a4 4 0 1 0 .1 0M49 33a4 4 0 1 0 .1 0") : "") +
+        hats[c.hat],
+      frames: [null, "#2b2430", "#8a6238", "#17161c"][c.glasses],
+      iris: F.costume.iris,
+      lashes: !!c.lashes,
+      mouth: c.lashes ? "#c65a63" : undefined,
+    };
+  }
   return F => {
     const { id, shirt, hair, skin } = F,
       [cut, outfit, glasses] = F.style || people.styles[id] || [0, 0, 0];
@@ -271,7 +305,7 @@ const faceOf = (() => {
       iris = ink,
       mouth = "#632d33",
       lashes = false,
-    } = LOOKS[id] ? LOOKS[id](F) : plainLook(F, cut, outfit);
+    } = F.choice ? avatarLook(F) : LOOKS[id] ? LOOKS[id](F) : plainLook(F, cut, outfit);
     if (frames)
       accessories += `<g fill="none" stroke="${frames}" stroke-width="2.2">
     <rect x="16" y="24" width="14" height="12" rx="5"/><rect x="34" y="24" width="14" height="12" rx="5"/>
@@ -297,7 +331,7 @@ const faceOf = (() => {
 const talk = { who: null, lines: [], i: 0, n: 0, s: "", done: null, pick: 0 };
 function talkLine() {
   const q = talk.lines[talk.i];
-  talk.s = q.ask || q;
+  talk.s = together.named(q.ask || q);
   talk.n = 0;
   talk.said = 0;
   $("talkText").textContent = "";

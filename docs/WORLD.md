@@ -26,6 +26,7 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `engine/fittings.js` | Fittings for packed props, football panels, chest, bounce pad, yuzu and delivery bag |
 | `emma/controls.js` | Keys, thumbs, gamepad and the buttons under the right thumb |
 | `emma/move.js`, `emma/poses.js`, `emma/camera.js` | How Emma moves, the poses, and the camera behind him |
+| `emma/avatars.js`, `emma/bodies.js` | The parts an avatar is made of; Emma’s skeleton dressed as a friend or an avatar |
 | `emma/feet.js` | His steps: where each shoe stands, two-bone legs that reach it, and the swing of arms and hips. Runs after the poses |
 | `emma/face.js` | His face: blinking, brows and mouth. The pictures are painted by `liveFace` in `public/film/emma.js` |
 | `engine/daylight.js` | Heights of roofs and ground around the player in Malta, the light between buildings and the pools of the street lamps |
@@ -74,6 +75,7 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `island/town.js` | City roofs, crane, park, market, Tokyo roofs, neon tower, garden, the train and everything that moves there |
 | `game/story.js` | The named people (`FRIENDS`), what they ask and what Emma says (`LIGHTS`), capybara, arrows, football, dance, deliveries, photos, saved progress |
 | `game/quests.js` | The reason to play: coins, lights, challenges, rivals, combos, unlocks, hints, the guide and the goals screen |
+| `game/together.js`, `ui/together.css` | [Several people in one world](#several-people-in-one-world): the connection, the other players, the choice of who you are, the avatar maker and the list of players |
 | `game/festa.js` | Talking (`TALK`), the opening, Nico's stall, the two music games and the ending |
 | `public/world/world.pack` | Emma and only the models the island uses, zipped. Made by `python3 tools/pack-world.py` |
 | `public/film/emma.js`, `props.bin`, `emma.bin` | Emma, the poses and the prop models, shared with the film. The island reads its copies from `world.pack` |
@@ -360,9 +362,27 @@ All shaders read one value, `U.uWeather`: how closed the sky is, how wet the gro
 
 ### Playing on a phone
 
+A phone keeps its screen for the world. On top are only the place, the players and the pause button, and on the home island the map. In Malta the small map opens the large one. The pause menu holds the goals, the website and, folded, the settings for controls and picture. Coins appear for a moment when there are more of them.
+
 The stick measures movement from the first touch even near a screen edge. Opening a dialog, losing focus, rotating or hiding the page releases held controls. The left-handed setting mirrors the controls. Map pins group nearby targets into selectable lists.
 
 **Map** filters missions, friends, yuzu, lost pups, photo spots and uncollected coins. Select a pin to preview the route, distance and direction. “Show the way” sets the mission or a temporary destination. Reaching the destination or cancelling the detour brings the saved mission back. **Goals** groups missions by area and status, with progress, unlock requirements, medal targets and replay actions. Yuzu, pup and selfie missions open their own map layers directly. The pup card counts those already home, following Emma and still missing.
+
+## Several people in one world
+
+Everybody who opens the page is somebody: Emma (the large first choice), an avatar of their own, or one of nine friends. The choice is kept in the browser (`emma-who`, `emma-look`). Emma and each friend can be only one person at a time; any number of people can have their own avatar, up to 24 players in all. The server is a small Rust program in [`multiplayer/`](../multiplayer/README.md). It keeps nothing but who is here and where, in memory.
+
+**Without the server** the game is the usual one for a single player. It waits at most 2.5 s for the first answer, while the world loads. When the connection breaks during play the others disappear, play goes on, and it tries again after 2 s, then less and less often up to once a minute. No message mentions any of this; only the list of players says that the others can’t be reached.
+
+| Part | How it works |
+| --- | --- |
+| Avatars | `AVATAR.PARTS` lists every choice. An avatar is a row of numbers, one per part, in that order. **New options go at the end of their list, new parts at the end of `PARTS`**, or everybody’s avatar changes. The name is picked from a list: nobody can write to other players |
+| Figures | `sewFigure` puts a friend’s or an avatar’s clothes on Emma’s bones, so all of his movements fit everybody. The poses take the person they move as an argument: `ME` or one of the others |
+| Places | My place is sent at most 8 times a second and only when it changed, and every 10 s as a sign of life. The others are drawn 260 ms late, between two known places |
+| Maps | The others are dots on the small map and on all large maps, with their names. The switch *Players on the map* is on at first. Off, I see nobody on my maps and nobody sees me on theirs. People nearby still see me in the world |
+| Players | The button with the people opens the list: who is here, near which place and how far away, *Go there*, *Change*, and the two switches |
+
+To try it on one machine, start the server (`cd multiplayer && cargo run`) and open the local site with `/?play=http://127.0.0.1:8795` in two browsers. `?play=` only works on `localhost` and `127.0.0.1`.
 
 ## Things that move on their own
 
@@ -544,6 +564,7 @@ In Playwright this belongs into `page.addInitScript`, and Chrome also gets the a
 
 Useful in the console of the development page:
 
+- On a first visit the game asks who you are and waits. Set `localStorage['emma-who'] = 'emma'` before the page loads to skip that, and `['emma-online'] = '0'` to stay alone.
 - `ready` is true when the first picture stands. `settle(x, z)` builds everything around a point, `put0({ id, name, at: [x, z, facing] })` moves Emma there.
 - `setLevel(n)` sets the quality step (0 is the best); `gl.info.render` has the calls and triangles of the last pass.
 - `floorAt(x, z, y)` tells what carries Emma at a point. `farCity.squares`, `farCity.stats`, `maltaCanopy.standing` and `maltaTraffic.lanes` are only there for checks like these.

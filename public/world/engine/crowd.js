@@ -213,9 +213,10 @@ function tube(b, plain, col, x, z, all, { closed = 0, foot = 0.88 } = {}) {
     if (closed & 2) b.t(top, top + j + 1, top + j);
   }
 }
-// The rig of the crowd, or of one friend with all the details. plain: the version without what cannot be seen from afar.
-function makePeople(guest = null, plain = false) {
-  const costume = GUEST_LOOK[guest?.id];
+// The shape of the crowd, or of one friend or avatar (emma/avatars.js) with all the details. plain: the version without what
+// cannot be seen from afar.
+function peopleShape(guest = null, plain = false) {
+  const costume = guest?.costume || GUEST_LOOK[guest?.id];
   // One rig for the whole crowd. Store a colour source, swing direction, joint
   // and optional wardrobe piece per vertex. Each instance picks its own outfit.
   const b = new Builder(),
@@ -236,7 +237,7 @@ function makePeople(guest = null, plain = false) {
     head = 5,
     eyes = 6,
     foot = 7;
-  const style = guest && people.styles[guest.id];
+  const style = guest && (guest.pieces || people.styles[guest.id]);
   const add = (kind, joint, fn, swing = 0, piece = 0) => {
     if (guest && piece) {
       if (!style) return;
@@ -254,8 +255,8 @@ function makePeople(guest = null, plain = false) {
       hand = s * 0.195;
     // Both parts of the leg end in the same ring at the knee, where the pose turns them alike.
     const knee = [0.26, 0.061, 0.07];
-    add(pants, leg, () => limb(W, x, 0, [knee, [0.36, 0.064, 0.074], [0.475, 0.066, 0.078]], { foot: 0.95 }), s);
-    add(pants, shin, () => limb(W, x, 0, [[0.076, 0.053, 0.059], [0.17, 0.056, 0.063], knee], { foot: 0.84 }), s);
+    add(costume?.skirt ? skin : pants, leg, () => limb(W, x, 0, [knee, [0.36, 0.064, 0.074], [0.475, 0.066, 0.078]], { foot: 0.95 }), s);
+    add(costume?.shorts ? skin : pants, shin, () => limb(W, x, 0, [[0.076, 0.053, 0.059], [0.17, 0.056, 0.063], knee], { foot: 0.84 }), s);
     add(
       fixed,
       foot,
@@ -274,7 +275,7 @@ function makePeople(guest = null, plain = false) {
       },
       s,
     );
-    if (guest && !["diana", "samuel"].includes(guest.id)) {
+    if (guest && !costume?.bare) {
       add(pants, shin, () => b.box(0.12, 0.031, 0.132, "#cfccd9", x, 0.11, 0), s);
       add(pants, leg, () => b.beam([x + s * 0.064, 0.26, 0.017], [x + s * 0.067, 0.437, 0.017], 0.005, "#b3acbe"), s);
     }
@@ -380,7 +381,7 @@ function makePeople(guest = null, plain = false) {
     );
   }
   extra(fixed, head, () => b.beam([-0.019, 1.063, 0.205], [0.019, 1.063, 0.205], 0.006, ink), 0, 8);
-  if (guest?.id !== "keith")
+  if (!costume?.bald)
     add(hair, head, () => {
       b.blob(0.205, 0.157, 0.2, W, 0, 1.146, -0.032, { rough: 0.074 });
       b.blob(0.193, 0.185, 0.119, W, 0, 1.047, -0.11, { rough: 0.06 });
@@ -421,7 +422,7 @@ function makePeople(guest = null, plain = false) {
     9,
   );
   if (guest)
-    (costume ? dressGuest : dressResident)(b, guest, (joint, fn, swing) => add(fixed, joint, fn, swing), {
+    (guest.dress || (costume ? dressGuest : dressResident))(b, guest, (joint, fn, swing) => add(fixed, joint, fn, swing), {
       head,
       torso,
       leg,
@@ -432,6 +433,10 @@ function makePeople(guest = null, plain = false) {
   const shape = b.geometry();
   shape.setAttribute("part", new THREE.BufferAttribute(Float32Array.from(part), 4));
   shape.computeVertexNormals();
+  return shape;
+}
+function makePeople(guest = null, plain = false) {
+  const shape = peopleShape(guest, plain);
   const batch = peopleBatch(shape, PEOPLE_MAT, guest ? 1 : MAXP, !!guest);
   // Each close-up mesh has one instance. Three r149 tests the geometry's
   // sphere, so track that one instance for both the main and mirror cameras.
@@ -897,6 +902,10 @@ function movePeople(dt, t) {
   if (++people.frame % 3 === 0) giveWay(people.awake);
   people.awake.length = 0;
   for (const w of inMalta ? maltaPeople.select() : people.order) {
+    if (inMalta && w.friend && together.played(w.friend)) {
+      w.seen = undefined;
+      continue;
+    }
     if (w.nap > 0) {
       w.nap -= dt;
       if (w.pts) w.d += w.v * w.dir * dt;
@@ -969,11 +978,13 @@ function callOut(near, dt) {
   if (near && near !== talker && talkT < 1.2 && walked > 4 && !race.on && !TALK.on && !fete.on) {
     talker = near;
     talkT = 3.4;
-    $("say").textContent = near.person
-      ? near.words[0]
-      : near.friend
-        ? `${FRIENDS[near.friend].name}: ${QUESTS.callers.has(near.friend) ? "Emma! Got a minute?" : "Oi, Emma!"}`
-        : near.words[(near.said = ((near.said ?? near.w) + 1) % near.words.length)];
+    $("say").textContent = together.named(
+      near.person
+        ? near.words[0]
+        : near.friend
+          ? `${FRIENDS[near.friend].name}: ${QUESTS.callers.has(near.friend) ? "Emma! Got a minute?" : "Oi, Emma!"}`
+          : near.words[(near.said = ((near.said ?? near.w) + 1) % near.words.length)],
+    );
   } else if (!near && talkT < -0.5) talker = null;
   const say = $("say"),
     on = talker && talkT > 0 && Math.hypot(talker.x - p.x, talker.z - p.z) < 4;

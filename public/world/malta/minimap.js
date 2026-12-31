@@ -91,7 +91,7 @@ const localMap=(()=>{
     if(elapsed<.066 || busy || $("map").open) return;
     elapsed=0;
     const angle=-facing();
-    if(Math.abs(x-lastX)<.08 && Math.abs(z-lastZ)<.08 && Math.abs(angle-lastAngle)<.012) return;
+    if(Math.abs(x-lastX)<.08 && Math.abs(z-lastZ)<.08 && Math.abs(angle-lastAngle)<.012 && !together.list.length) return;
     lastX=x;lastZ=z;lastAngle=angle;
     if(!(Math.abs(x-cx)<40 && Math.abs(z-cz)<40)) {
       cx=x;cz=z;
@@ -104,6 +104,13 @@ const localMap=(()=>{
       if(Math.hypot(dx,dz)>109) continue;
       g.fillStyle="#ffc93c";g.strokeStyle=ink;g.lineWidth=4;
       g.beginPath();g.arc(dx,dz,8,0,TAU);g.fill();g.stroke();
+    }
+    // The other players; whoever is further away waits at the rim
+    for(const o of together.list) {
+      if(o.at.x<8000) continue;
+      const dx=(o.at.x-x)*256/174,dz=(o.at.z-z)*256/174,k=Math.min(1,107/Math.hypot(dx,dz));
+      g.fillStyle=together.shirt(o);g.strokeStyle=paper;g.lineWidth=4;
+      g.beginPath();g.arc(dx*k,dz*k,k<1?7:10,0,TAU);g.fill();g.stroke();
     }
     if(marker) {
       const dx=marker.x-x,dz=marker.z-z,d=Math.hypot(dx,dz);

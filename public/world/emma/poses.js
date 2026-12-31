@@ -14,8 +14,11 @@ const W = {},
     L.kx = lerp(L.kx, kx, a);
     L.hz = lerp(L.hz, hz, a);
   };
-function addMove(P, t, dt) {
-  const on = !riding && !DRIVE.now,
+// Everything a pose needs to know about whoever takes it. This is Emma, filled in anew for every frame; the other players
+// have one each (game/together.js).
+const ME = { at: RIG.position, body: EMMA, mv: MV, weights: W, tread: newTread(), pal, heard: true };
+function addMove(P, t, dt, who) {
+  const { mv: MV, weights: W, speed, vy, flying, walkW, air, free: on } = who,
     w = (k, v, r = 12) => (W[k] = (W[k] || 0) + ((on ? v : 0) - (W[k] || 0)) * ease(r, dt));
   for (const k of MODES) w(k, MV.mode === k ? 1 : 0, k === "pound" ? 22 : 11);
   const { slide, glide, fly, pound, rail, zip, swim } = W,
@@ -25,7 +28,7 @@ function addMove(P, t, dt) {
   const free = 1 - Math.max(slide, glide, fly, pound, rail, zip, swim),
     run = w("run", smooth(3, 6, speed) * (flying || MV.skid > 0 ? 0 : 1)) * free,
     fast = w("fast", smooth(7.4, 8.8, speed) * (flying || MV.skid > 0 ? 0 : 1), 7) * free;
-  if (on) addStride(P, walkW * (1 - air) * free, run, fast);
+  if (on) addStride(P, walkW * (1 - air) * free, run, fast, who);
   const rush = w("rush", MV.dashT > 0 ? 1 : 0, 26);
   if (rush > 0.01) {
     P.pitch += 0.62 * rush;
@@ -151,7 +154,7 @@ function addMove(P, t, dt) {
       s0 = W.stroke || 0,
       s = (W.stroke = s0 + dt * (2.6 + 4.6 * k)),
       o = 0.5 + 0.5 * Math.sin(s);
-    if (swim > 0.5 && k > 0.25 && Math.floor(s / Math.PI) > Math.floor(s0 / Math.PI)) SFX.swim();
+    if (who.heard && swim > 0.5 && k > 0.25 && Math.floor(s / Math.PI) > Math.floor(s0 / Math.PI)) SFX.swim();
     P.pitch += (0.12 + 1.12 * k) * swim;
     P.y += (0.1 + 0.3 * k) * swim;
     P.roll += 0.34 * Math.sin(s) * k * swim;
@@ -168,16 +171,28 @@ function addMove(P, t, dt) {
     }
   }
 }
+// Tilts the whole body about its middle, and squashes or stretches it a little.
+function tiltBody(root, P, squash, lift) {
+  const sy = 1 - clamp(squash, -1, 1) * 0.13,
+    mid = 0.62 * sy;
+  root.rotation.set(P.pitch, P.rotY, P.roll, "YXZ");
+  root.scale.set(2 - sy, sy, 2 - sy);
+  tmp.set(0, -mid, 0).applyEuler(root.rotation);
+  root.position.set(tmp.x, tmp.y + mid + lift, tmp.z);
+}
 function pose(t, dt) {
+  Object.assign(ME, { speed, vy, flying, walkW, air, phase, rotY, riding, acting: !!action });
+  ME.free = !riding && !DRIVE.now;
+  ME.pushes = INP.go && INP.y < 0.5;
   const P = basePose(t, calm);
   P.turn = 0;
-  addMove(P, t, dt);
+  addMove(P, t, dt, ME);
   for (const A of ACTS) {
     A.a = (A.a || 0) + ((A === action ? 1 : 0) - (A.a || 0)) * ease(7, dt);
     if (A.a > 0.002) A.pose(P, t, A.a);
   }
   P.y -= Math.max(0, squash) * 0.07; // down into the knees
-  addRide(P, rideW);
+  addRide(P, rideW, ME);
   if (DRIVE.now && MV.tilted) {
     MV.tilted = false;
     EMMA.root.position.set(0, 0, 0);
@@ -187,17 +202,11 @@ function pose(t, dt) {
   if (DRIVE.now) DRIVE.now.pose(P, t, dt);
   P.rotY = rotY + P.turn;
   applyPose(EMMA, P);
-  // tilt the whole body about its middle, and squash or stretch it a little; a vehicle places Emma itself
+  // a vehicle places Emma itself
   if (!DRIVE.now) {
     MV.tilted = true;
-    const R = EMMA.root,
-      sy = 1 - clamp(squash, -1, 1) * 0.13;
-    R.rotation.set(P.pitch, P.rotY, P.roll, "YXZ");
-    R.scale.set(2 - sy, sy, 2 - sy);
-    const mid = 0.62 * sy;
-    tmp.set(0, -mid, 0).applyEuler(R.rotation);
-    R.position.set(tmp.x, tmp.y + mid + MV.lift, tmp.z);
-    plantFeet(P, dt);
+    tiltBody(EMMA.root, P, squash, MV.lift);
+    plantFeet(P, dt, ME);
   }
   showFace(P, t, dt);
   tools(t, dt);

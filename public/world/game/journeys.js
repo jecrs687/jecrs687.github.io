@@ -259,6 +259,7 @@ const journeys = (() => {
       dot.dataset.stop=p.id; pin(dot,p);
     }
     if (bounds(RIG.position.x)===panelBounds()) pin(tag("i","traveller"),RIG.position);
+    mates();
     const credits=$("atlasCredits");
     credits.innerHTML=n===1 ?
       '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>' +
@@ -273,6 +274,25 @@ const journeys = (() => {
     choose(current||choices[0]);
     list.scrollTop=0; map.scrollTop=0;
   }
+  // The other players on whichever map is open, brought up to date while it stays open
+  function mates() {
+    map.querySelectorAll(".mate-dot").forEach(dot=>dot.remove());
+    const named=[];
+    for (const o of together.list) {
+      if (bounds(o.at.x)!==[BOUND,malta.bounds,naples][region]) continue;
+      const dot=tag("i",region?"traveller mate-dot":"mate-dot"), name=tag("b","",o.name);
+      dot.style.background=together.shirt(o);
+      if (region) pin(dot,{x:o.at.x,z:o.at.z});
+      else if (home()) $("pins").append(putPin(dot,o.at.x,o.at.z));
+      if (dot.hidden) continue;
+      // people close together share the space for one name
+      const at=[parseFloat(dot.style.left),parseFloat(dot.style.top)];
+      if (named.every(([x,y])=>Math.abs(x-at[0])>18 || Math.abs(y-at[1])>6)) { named.push(at); dot.append(name); }
+    }
+  }
+  const near=(x,z)=>x>700
+    ? (x>8000?stops:italy).reduce((a,b)=>Math.hypot(b.x-x,b.z-z)<Math.hypot(a.x-x,a.z-z)?b:a).name
+    : "Emma’s island";
   sheet.onclick=e=>{
     if (region!==1 || loading) return;
     const b=panelBounds(), rect=sheet.getBoundingClientRect();
@@ -394,6 +414,17 @@ const journeys = (() => {
         vec3 c=color0*day*(.57+.56*max(0.,dot(normal,sun)));
         gl_FragColor=vec4(mix(c,haze,.32+.68*smoothstep(620.,3400.,d)),a);
       }`});
-  return {bounds,activate,initial,show:layer=>selectRegion(home()||layer?0:RIG.position.x>8000?1:2,layer),
+  // To somebody else in the world: the nearest open ground
+  async function visit(name,x,z) {
+    if(loading || busy) return;
+    loading=true;
+    try {
+      const about="Say hello to "+name+".", id=x>8000?"malta":x>700?"via":"hills";
+      let place=await resolve({id,name:"Near "+name,x,z,yaw:0,wild:true,about});
+      if(x<=700) place={...PLACES.reduce((a,b)=>rectDist(x,z,b)<rectDist(x,z,a)?b:a),at:[x+1.1,z+1.1,Math.atan2(-1.1,-1.1)]};
+      await travel(place);
+    } finally { loading=false; }
+  }
+  return {bounds,activate,initial,visit,near,mates,show:layer=>selectRegion(home()||layer?0:RIG.position.x>8000?1:2,layer),
     resize:()=>{if(!region && home()) islandGuide.show(true);}};
 })();

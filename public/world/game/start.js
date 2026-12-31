@@ -145,8 +145,23 @@ function openPause() {
       gap: 12px; padding: 24px; background: linear-gradient(#4f6fb0, #ffc08a 78%);
     }
     #oops p { flex-basis: 100%; margin: 0 0 6px; text-align: center; font-weight: 700; font-size: 18px; color: #fffdf4; }
+    #opts .fold { display: none; }
+    #opts select { min-height: 40px; padding: 0 10px; border: 2px solid var(--edge); border-radius: 10px; background: none; color: inherit; font: 700 15px var(--body); }
     @media (max-width: 560px) {
       #opts { grid-template-columns: 1fr; }
+      #opts .folded { display: none; }
+      #opts .fold {
+        display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0; border: 0;
+        border-top: 2px solid #e6f1ea; background: none; text-align: left;
+      }
+      #opts .fold::after {
+        content: ""; width: 9px; height: 9px; margin-right: 6px; border: solid var(--ink); border-width: 0 3px 3px 0;
+        transform: rotate(45deg); transition: transform .2s;
+      }
+      #opts .fold[aria-expanded=true]::after { transform: rotate(225deg); }
+      #pause .links { display: grid; grid-template-columns: 1fr 1fr; }
+      #pause .links #goalsToo { grid-column: 1 / -1; order: -2; }
+      #pause .links [href="/app.html"] { grid-column: 1 / -1; order: -1; background: var(--yuzu); }
       #pause .maphead { flex-wrap: wrap; }
       #pauseGoal { order: 3; flex: 1 0 100%; margin: 10px 0 0; }
       #pauseGoal:empty { display: none; }
@@ -177,12 +192,21 @@ function openPause() {
     };
     box.append(make("label", {}, name, i));
   };
+  // On a phone the longer lists stay folded behind a button
+  const group = (name, from) => {
+    const b = make("button", { type: "button", className: "fold", textContent: name, ariaExpanded: "false" }),
+      own = [...box.children].slice(from);
+    b.onclick = () => {
+      const on = b.ariaExpanded !== "true";
+      b.ariaExpanded = String(on);
+      for (const e of own) e.classList.toggle("folded", !on);
+    };
+    for (const e of own) e.classList.add("folded");
+    box.insertBefore(b, own[0]);
+  };
   slider("music", "Music");
   slider("fx", "Effects");
-  slider("look", "Camera speed", 2);
-  toggle("invert", "Invert up and down");
-  toggle("still", "Less motion");
-  toggle("left", "Buttons on the left");
+  const controlsFrom = box.children.length + 1;
   const weather = make("select", {});
   for (const [k, name] of [["auto", "Changes by itself"], ["fair", "Fair"], ["clouds", "Clouds"], ["grey", "Grey"], ["rain", "Rain"]])
     weather.append(make("option", { value: k, textContent: name, selected: OPT.weather === k }));
@@ -191,7 +215,13 @@ function openPause() {
     settings();
   };
   box.append(make("label", {}, "Weather in Malta", weather));
+  slider("look", "Camera speed", 2);
+  toggle("invert", "Invert up and down");
+  toggle("still", "Less motion");
+  toggle("left", "Buttons on the left");
   if (navigator.vibrate && matchMedia("(pointer: coarse)").matches) toggle("buzz", "Vibration");
+  group("Controls", controlsFrom);
+  const pictureFrom = box.children.length;
   // Picture: automatic, or quality and distance by hand. Under the sliders stands what the quality switches on.
   const auto = make("input", { type: "checkbox" }),
     tech = make("p", { id: "tech" }),
@@ -268,10 +298,15 @@ function openPause() {
   bar("q", "Quality", "switches graphics techniques on and off");
   bar("sight", "Distance", "how far you can see");
   box.append(tech);
+  group("Picture", pictureFrom);
   mark();
   openPause.fresh = mark;
   $("pauseBtn").onclick = openPause;
   $("pauseClose").onclick = () => $("pause").close();
+  $("goalsToo").onclick = () => {
+    $("pause").close();
+    openGoals();
+  };
   $("pause").onclick = e => {
     if (e.target === $("pause")) $("pause").close();
   };
@@ -401,7 +436,9 @@ rehearse.seen = new Set();
   await frameDone();
   worldReady();
   arrive(start);
-  if (start.at[0] < 700) opening();
+  together.begin().then(() => {
+    if (start.at[0] < 700 && RIG.position.x < 700) opening();
+  });
   act(WAVE);
   setTimeout(() => {
     if (action === WAVE) act(null);

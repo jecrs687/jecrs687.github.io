@@ -1137,23 +1137,38 @@ function showPup(x, y, z, ry, size, moving) {
   paws.count = 4 * (n + 1);
   body.visible = paws.visible = body.instanceMatrix.needsUpdate = paws.instanceMatrix.needsUpdate = true;
 }
-function makePals() {
-  pal.mesh = new THREE.Mesh(
-    geoOf(b => drawCapy(b, false, false)),
-    MAT,
-  );
-  pal.mesh.castShadow = true;
-  const leg = geoOf(b => capyPaw(b, 0, -HIP, 0));
-  for (const [x, z] of CAPY_FEET) {
-    const m = new THREE.Mesh(leg, MAT);
+// A grown capybara with legs that move. All of them share the shapes of the first.
+function makeCapy(o) {
+  makeCapy.body ??= geoOf(b => drawCapy(b, false, false));
+  makeCapy.leg ??= geoOf(b => capyPaw(b, 0, -HIP, 0));
+  o.mesh = new THREE.Mesh(makeCapy.body, MAT);
+  o.mesh.castShadow = true;
+  o.legs = CAPY_FEET.map(([x, z]) => {
+    const m = new THREE.Mesh(makeCapy.leg, MAT);
     m.position.set(x, HIP, z);
     m.castShadow = true;
-    pal.mesh.add(m);
-    pal.legs.push(m);
-  }
-  scene.add(pal.mesh);
+    o.mesh.add(m);
+    return m;
+  });
+  scene.add(o.mesh);
+}
+// Puts it where it is, with the gallop of its speed
+function poseCapy(o, t, dt, wet) {
+  const w = clamp(o.v / 2.5, 0, 1),
+    m = o.mesh;
+  m.scale.setScalar(PALSIZE);
+  m.position.set(o.x, o.y + Math.abs(Math.sin(o.p)) * 0.05 * w + (wet ? Math.sin(t * 2) * 0.03 : 0), o.z);
+  m.rotation.set(Math.sin(o.p * 2) * 0.03 * w, o.ry, Math.sin(o.p) * 0.05 * w);
+  stride(o, o.v, PALSIZE, dt);
+  o.legs.forEach((l, i) => {
+    l.rotation.x = GAIT.paw[i];
+    l.position.y = HIP + GAIT.lift[i];
+  });
+}
+function makePals() {
+  makeCapy(pal);
   wearHat();
-  makePups(leg);
+  makePups(makeCapy.leg);
   LOST.forEach(() => pups.push({ x: 0, y: 0, z: 0, ry: 0, p: Math.random() * 6 }));
 }
 const PALSIZE = 1.5,
@@ -1234,16 +1249,7 @@ function pals(dt, t) {
       pal.ry += turnTo(pal.ry, d > 0.3 ? Math.atan2(dx, dz) : facing() - 0.3) * ease(7, dt);
     } // stand beside Emma, not in front of the camera
     else follow(pal, 0.5, dt);
-    const w = clamp(pal.v / 2.5, 0, 1),
-      m = pal.mesh;
-    m.scale.setScalar(PALSIZE);
-    m.position.set(pal.x, pal.y + Math.abs(Math.sin(pal.p)) * 0.05 * w + (swimming ? Math.sin(t * 2) * 0.03 : 0), pal.z);
-    m.rotation.set(Math.sin(pal.p * 2) * 0.03 * w, pal.ry, Math.sin(pal.p) * 0.05 * w);
-    stride(pal, pal.v, PALSIZE, dt);
-    pal.legs.forEach((l, i) => {
-      l.rotation.x = GAIT.paw[i];
-      l.position.y = HIP + GAIT.lift[i];
-    });
+    poseCapy(pal, t, dt, swimming);
   }
   let n = 0;
   clearPups();
@@ -1297,7 +1303,7 @@ function toggleRide() {
   SFX.jump();
   $("rideText").textContent = riding ? "Get off" : "Ride";
 }
-function addRide(P, a) {
+function addRide(P, a, { speed, pal, acting }) {
   // low on the back, knees round its sides, moving with the gallop
   if (a < 0.01) return;
   const g = clamp(speed / 6, 0, 1),
@@ -1310,7 +1316,7 @@ function addRide(P, a) {
     L.kx = lerp(L.kx, 0.9 + 0.12 * beat * g, a);
     L.hz = lerp(L.hz, s, a);
     L.hy = lerp(L.hy, -s * 0.6, a);
-    mixArm(P.arms[k], { sx: -0.95 + 0.14 * beat * g, sz: s * 0.1, ex: -0.5 - 0.16 * beat * g, ez: -s * 0.14 }, action ? 0 : a);
+    mixArm(P.arms[k], { sx: -0.95 + 0.14 * beat * g, sz: s * 0.1, ex: -0.5 - 0.16 * beat * g, ez: -s * 0.14 }, acting ? 0 : a);
   }
   const back = Math.abs(Math.sin(pal.p)) * 0.05 * clamp(pal.v / 2.5, 0, 1); // its back goes up and down, see pals
   P.y += (0.49 + back + 0.015 * (1 + beat) * g) * a;

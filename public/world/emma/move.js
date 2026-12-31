@@ -1258,6 +1258,7 @@ function move(dt) {
   MV.vyWas = vy;
   if (flying) MV.under = standAt(p.x, p.z, p.y);
   folks(dt, p);
+  together.makeRoom(p, dt);
   rescue(dt, p);
   moveMarks(dt, p);
   turnView(dt, began);
