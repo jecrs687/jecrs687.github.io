@@ -57,7 +57,7 @@ For the local comparison I used the same six muted cameras in `tools/review-malt
 
 ## Spinola Bay, rebuilt December 2026
 
-Plan coordinates in `spinola.js` are metres from (40700, 20000). The coast, walls, slipways and houses follow OpenStreetMap as of December 2026 (© OpenStreetMap contributors, ODbL). The atlas joined whole blocks into single outlines, so eleven of them are replaced by separate houses.
+Plan coordinates in `malta/st-julians/spinola.js` are metres from (40700, 20000). The coast, walls, slipways and houses follow OpenStreetMap as of December 2026 (© OpenStreetMap contributors, ODbL). The atlas joined whole blocks into single outlines, so eleven of them are replaced by separate houses.
 
 - `bed()` returns exact ground heights for the quays and the water beside them. `decks` lists the flat paving: quay .95 m, restaurant terrace 2.05 m, café terrace 4.95 m.
 - The terrain grid has a node every two metres and can't form a vertical edge. It steps down behind each quay wall, where the paving hides it.

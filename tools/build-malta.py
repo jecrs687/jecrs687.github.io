@@ -1,4 +1,7 @@
-"""Build the offline atlas. See docs/WORLD.md for input sources and licensing."""
+"""Build the map before the survey. See docs/WORLD.md for input sources and licensing.
+
+malta-survey/README.md says what comes next, under "Starting from a newer map".
+"""
 import collections
 import gzip
 import io
@@ -15,6 +18,10 @@ from affine import Affine
 from scipy import ndimage
 from shapely import LineString, Polygon, Point, STRtree, box
 from shapely.ops import linemerge, unary_union
+
+sys.path.insert(0, str(Path(__file__).resolve().parent/'malta-survey'))
+
+import files
 
 src = Path(sys.argv[1])
 out = Path('public/world/malta')
@@ -118,11 +125,8 @@ print('Extra buildings',len(homes)-count,flush=True)
 # Rows in the grid run south, so flip geometry via the raster transform.
 tiles = collections.defaultdict(io.BytesIO)
 def record(points,typ,value):
-    pts = np.rint(np.array(points)*10).astype('int32')
-    i,j = pts[0]//10240
-    local = pts - [i*10240,j*10240]
-    assert np.max(abs(local)) < 32768
-    tiles[(int(i),int(j))].write(struct.pack('<BHH',typ,round(value*10),len(pts))+local.astype('<i2').tobytes())
+    tile,local = files.to_tile(points)
+    tiles[tile].write(files.record_bytes(typ,round(value*10),local))
 
 removed = 0
 for poly,height,kind in homes:
@@ -196,7 +200,7 @@ print('Surface areas',len(surfaces),flush=True)
 for (i,j),data in tiles.items():
     a=data.getvalue()
     blob.write(struct.pack('<hhI',-i,j,len(a)));blob.write(a)
-(out/'islands.bin.gz').write_bytes(gzip.compress(blob.getvalue(),compresslevel=7,mtime=0))
+files.pack(out/'islands.bin.gz',blob.getvalue())
 rings = [[[round(x),round(z)] for x,z in p.simplify(22).exterior.coords] for p in islands]
 (out/'coasts.json').write_text(json.dumps(rings,separators=(',',':')))
 print('Total', len(tiles),len(patches),blob.tell(),flush=True)

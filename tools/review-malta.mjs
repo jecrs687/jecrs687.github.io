@@ -19,7 +19,7 @@ export async function reviewMalta(browser, url, rows, path, survey = false) {
       localStorage.setItem('emma-world', JSON.stringify({ mute: true }))
       window.AudioContext = window.webkitAudioContext = undefined
     })
-    await page.goto(new URL('/?noaudio=1#paceville', url).href)
+    await page.goto(new URL('/#paceville', url).href)
     await page.waitForFunction(() => typeof ready !== 'undefined' && ready)
     await page.evaluate(async ({ rows, columns, width, height, street, survey }) => {
       gl.lost = true
@@ -69,13 +69,16 @@ export async function reviewMalta(browser, url, rows, path, survey = false) {
           const floor = groundH(px, pz)
           const direction = new THREE.Vector3(-Math.sin(angle), 0, -Math.cos(angle))
           scene.updateMatrixWorld(true)
+          // Only the scenery: other meshes, such as the far city, keep their corners on the graphics card alone.
+          // What stands before the camera has the material with a hole.
+          const scenery = []
+          scene.traverse(o => { if (o.visible && [MAT, MAT_HOLE].includes(o.material)) scenery.push(o) })
           for (const offset of [-.55, 0, .55]) {
             const [x, z] = turn(offset, 2.5, angle)
             for (const height of [.48, 1.05]) {
               const origin = new THREE.Vector3(px + x, floor + height, pz + z)
               const ray = new THREE.Raycaster(origin, direction, 0, 2.95)
-              const hit = ray.intersectObjects(scene.children, true)
-                .find(h => h.object.visible && h.object.material === MAT)
+              const [hit] = ray.intersectObjects(scenery, false)
               if (hit) throw Error('Beggars entrance obscured at ' + hit.point.toArray())
             }
             for (let i = -10; i <= 12; i++) {

@@ -5,7 +5,7 @@
 
 import * as React from 'react';
 import { type VariantProps } from 'class-variance-authority';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib';
 import { badgeVariants } from './variants';
 
 export interface BadgeProps

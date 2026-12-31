@@ -80,28 +80,3 @@ export const badgeVariants = cva(
         },
     }
 );
-
-export const inputVariants = cva(
-    'flex w-full rounded-lg border bg-white px-3 py-2 text-sm transition-all duration-200 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-900 dark:placeholder:text-gray-500',
-    {
-        variants: {
-            variant: {
-                default:
-                    'border-gray-200 dark:border-gray-700 focus-visible:ring-sakura-500 focus-visible:border-sakura-500',
-                error:
-                    'border-red-500 focus-visible:ring-red-500 text-red-900 placeholder:text-red-400',
-                success:
-                    'border-emerald-500 focus-visible:ring-emerald-500',
-            },
-            inputSize: {
-                default: 'h-10',
-                sm: 'h-9 text-sm',
-                lg: 'h-12 text-base',
-            },
-        },
-        defaultVariants: {
-            variant: 'default',
-            inputSize: 'default',
-        },
-    }
-);

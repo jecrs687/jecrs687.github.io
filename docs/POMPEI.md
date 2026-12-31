@@ -1,6 +1,6 @@
 # Pompei in the island game
 
-The three excavation stops share a walkable, compressed interpretation of Pompeii in `public/world/vesuvio.js`. The [Archaeological Park’s excavation plan](https://pompeiisites.org/wp-content/uploads/PompeiiMAP.pdf#page=1) guides the relative locations of major buildings. The [park’s street guide](https://pompeiisites.org/en/pompeii-map/analysis/along-the-streets-of-pompeii/) explains the Forum, its surrounding civic buildings and the cross streets.
+The three excavation stops share a walkable, compressed interpretation of Pompeii in `public/world/italy/vesuvio.js`. The [Archaeological Park’s excavation plan](https://pompeiisites.org/wp-content/uploads/PompeiiMAP.pdf#page=1) guides the relative locations of major buildings. The [park’s street guide](https://pompeiisites.org/en/pompeii-map/analysis/along-the-streets-of-pompeii/) explains the Forum, its surrounding civic buildings and the cross streets.
 
 The design combines surviving ruins with selected features that help visitors read the original use of a place. The streets are shorter, several blocks are omitted and the courts, roof fragments, planting and small objects are interpretive. Fresh food vessels, water in basins and decorative figures help distinguish a shop from a wash house or a shrine. The game does not model a single historical date or current visitor access. All geometry is original. The reference photographs and maps are not distributed with the game.
 
@@ -44,4 +44,4 @@ The Forum centre is world X 3090, Z 1030, Y 16. Local positive Z runs away from 
 | Via dell’Abbondanza | 3120.02, 1037.21 | 1.7696 | Follow the crossings and enter a shop on each side. |
 | Amphitheatre | 3232.99, 1046.07 | 2.9804 | Pass beneath the northern arch, then climb a radial stair. |
 
-Run `node --check public/world/vesuvio.js` and `pnpm check`. In the browser, check the three arrivals, compare the tiers and porticoes from ground level and in flight, and verify that the transition to the distant model leaves the street and arena exits visible.
+Run `node --check public/world/italy/vesuvio.js` and `pnpm check`. In the browser, check the three arrivals, compare the tiers and porticoes from ground level and in flight, and verify that the transition to the distant model leaves the street and arena exits visible.

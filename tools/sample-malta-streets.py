@@ -1,43 +1,29 @@
 """Draw reproducible street cameras from the same map bytes the game loads."""
 import argparse
-import gzip
 import json
 import math
 import random
-import struct
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent/'malta-survey'))
+
+import files
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('seed', type=int)
 args = parser.parse_args()
 rng = random.Random(args.seed)
-data = gzip.decompress((Path(__file__).resolve().parents[1] / 'public/world/malta/islands.bin.gz').read_bytes())
-height, width = struct.unpack_from('<HH', data)
-offset = 4 + height * width
-coasts, = struct.unpack_from('<H', data, offset)
-offset += 2
+atlas = files.Islands(Path(__file__).resolve().parents[1] / 'public/world/malta/islands.bin.gz')
 blocks = {}
 roads = []
-while offset < len(data):
-    i, j, size = struct.unpack_from('<hhI', data, offset)
-    offset += 8
-    end = offset + size
-    if coasts:
-        offset = end
-        coasts -= 1
-        continue
-    while offset < end:
-        kind, value, count = struct.unpack_from('<BHH', data, offset)
-        offset += 5
-        if kind <= 100:
-            pts = [(i * 1024 + x / 10, j * 1024 + z / 10)
-                   for x, z in struct.iter_unpack('<hh', data[offset:offset+count*4])]
-            if kind < 100:
-                x, z = pts[0]
-                blocks.setdefault((x // 50, z // 50), []).append((x, z))
-            elif value >= 30:
-                roads.extend(zip(pts, pts[1:]))
-        offset += count * 4
+for record in atlas.records:
+    if record.kind < files.ROAD:
+        x, z = record.metres[0].tolist()
+        blocks.setdefault((x // 50, z // 50), []).append((x, z))
+    elif record.kind == files.ROAD and record.value >= 30:
+        pts = record.metres.tolist()
+        roads.extend(zip(pts, pts[1:]))
 
 # Separate Gozo, north, west, central, harbour and south so sampling doesn't
 # concentrate all the cameras in the harbour conurbation.

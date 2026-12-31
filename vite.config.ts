@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import path from 'path';
-import { cpSync, readFileSync } from 'node:fs';
+import { cpSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 
 // The island scripts share lexical bindings and must execute in document order.
 // Give Rollup one module so it can eliminate unused poses and helpers across files.
@@ -17,12 +17,14 @@ function islandEntry(): Plugin {
       handler(html, context) {
         if (context.path !== '/index.html') return html;
         sources = [];
-        const scripts = /<script src="\/(film\/emma\.js|world\/[\w-]+\.js)\?v=\d+"[^>]*><\/script>/g;
+        const scripts = /<script src="\/(film\/emma\.js|world\/[\w/-]+\.js)(?:\?v=\d+)?"[^>]*><\/script>/g;
         const page = html.replace(scripts, (_, file: string) => {
           sources.push(path.resolve(__dirname, 'public', file));
           return '';
         });
         if (!sources.at(-1)?.endsWith('start.js')) throw new Error('Missing island startup script');
+        const left = page.match(/src="\/world\/(?!lib\/)[^"]*"/);
+        if (left) throw new Error(`Not bundled: ${left[0]}`);
         return page.replace('</body>',
           `<script type="module">import('${id}').catch(() => worldFail(OFFLINE))</script></body>`);
       },
@@ -36,6 +38,13 @@ function islandEntry(): Plugin {
         this.addWatchFile(file);
         return readFileSync(file, 'utf8');
       }).join('\n;\n');
+    },
+    // The bundle replaces the scripts that were copied from public/.
+    writeBundle(options) {
+      const world = path.resolve(options.dir ?? 'dist', 'world');
+      for (const file of readdirSync(world, { recursive: true, encoding: 'utf8' })) {
+        if (file.endsWith('.js') && !file.startsWith('lib' + path.sep)) rmSync(path.join(world, file));
+      }
     },
   };
 }
@@ -86,7 +95,7 @@ export default defineConfig({
           if (id.includes('/node_modules/three/')) return 'three-vendor';   // on its own, so the square test needs no React
           if (id.includes('/node_modules/@react-three/fiber/')) return '3d-vendor';
           if (/\/node_modules\/(framer-motion|motion-dom|motion-utils|react-spring|@react-spring)\//.test(id)) return 'animation-vendor';
-          if (id.includes('/node_modules/recharts/')) return 'charts-vendor';
+          // recharts stays with the skills page, the only one that uses it: as two files they needed each other to start.
         },
       },
     },

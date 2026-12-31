@@ -2,13 +2,6 @@ import type { GitHubRepo } from './github';
 import type { Article } from './article';
 import type { Project, SkillCategory } from './project';
 
-export interface SocialLinks {
-    facebook: string;
-    linkedin: string;
-    github: string;
-    instagram: string;
-}
-
 export interface UserInfo {
     name: string;
     nick: string;

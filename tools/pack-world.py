@@ -5,8 +5,8 @@ Run it again after placing a model in the world that was not there before:  pyth
 Inside: gzip of [u32 header length][JSON: files, runs][data]. Faces repeat the same corners and colours again and again, so each
 array becomes a table of the different ones plus, for every corner, how far back in that table it is (0 = the next new one).
 Numbers are stored as differences to the one before, low bytes first, then high bytes. All of that zips about seven times smaller.
-unpackWorld() in engine.js puts the original files back together, byte for byte."""
-import glob, gzip, json, re, struct
+unpackWorld() in engine/models.js puts the original files back together, byte for byte."""
+import gzip, json, re, struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "public"
@@ -19,7 +19,7 @@ def read(path):
 
 
 def keep_named(head, data):
-    code = "\n".join(Path(f).read_text() for f in glob.glob(str(ROOT / "world/*.js")))
+    code = "\n".join(f.read_text() for f in sorted((ROOT / "world").rglob("*.js")) if f.parent.name != "lib")
     names = [k for k in head if re.search(r"""["'`]%s["'`]""" % re.escape(k), code)]
     out, kept = {}, bytearray()
     for k in names:

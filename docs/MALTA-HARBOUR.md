@@ -1,12 +1,12 @@
 # Malta waterfront landmarks
 
-`public/world/harbour-sights.js` adds scenery for twelve guide stops. Locations use the east and south metre coordinates in `malta-guide.js` and the building outlines decoded from the Malta atlas. The links below document visual references. No photographs or extra sign textures are shipped with these models.
+`public/world/malta/sights/harbour.js` adds scenery for twelve guide stops. Locations use the east and south metre coordinates in `malta/stops.js` and the building outlines decoded from the Malta atlas. The links below document visual references. No photographs or extra sign textures are shipped with these models.
 
-The scene uses the existing collision rings for mapped buildings. Unmapped curtain walls and gate openings use separate collision boxes. Their heights follow the terrain in short spans. Historic sites show exterior landmarks, with approximate footprints for missing walls and no underground rooms.
+Mapped buildings are solid like every house ([how the map is built](MALTA.md#how-the-map-is-built)). Curtain walls and gate openings that the map lacks have solids of their own, whose heights follow the terrain in short spans. Historic sites show exterior landmarks, with approximate footprints for missing walls and no underground rooms.
 
 The coarse elevation grid blends some paved areas into adjacent hills. The parade ground, the gate of St Angelo, the Portomaso forecourt, Balluta church and the Spinola waterfront use local terraces blended into the surrounding terrain. St George’s beach slopes towards the water. These grades are estimates. The shoreline still follows the Malta atlas.
 
-The arrival at Balluta sits inland from the quay so the camera clears the shore. The church has a layered rose window, framed portal and louvres below the spires. The Senglea lookout and approach now share a terrace. The three harbour gates have stone crests and a folded flag, while the entrance at Rinella has a lower grass-covered profile. The crests suggest the stonework without reproducing individual coats of arms.
+The arrival at Balluta sits inland from the quay so the camera clears the shore. The church has a layered rose window, framed portal and louvres below the spires. The Senglea lookout and approach share a terrace. The three harbour gates have stone crests and a folded flag, while the entrance at Rinella has a lower grass-covered profile. The crests suggest the stonework without reproducing individual coats of arms.
 
 On the waterfront, the Spinola letters have deeper strokes, striated end piers and a timber apron. The beach floats, café furniture, Paceville sign fittings, Mercury House fanlights and tower glazing use estimated colours and spacing. The lights and window occupancy are illustrative.
 
@@ -20,7 +20,7 @@ The north-facing Mercury House frontage adds pilasters, arched openings and a pe
 
 ## Portomaso Business Tower (`portomaso`)
 
-A glazed entrance, stays and terracotta supports extend the tower podium. The [tower photograph](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Triq_il-Knisja-Vjal_Portomaso_-_Portomaso_Tower_01_ies.jpg) and the marina view inform the palette. The stepped crown, antenna supports, palms and canopy use estimated dimensions. [Visual reference](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Vjal_Portomaso_-_Entrance_to_Portomaso_Marina_01.jpg).
+A glazed entrance, stays and terracotta supports extend the tower podium. The arrival court between the tower, the houses and the Hilton is paved from wall to wall and has four lamps. The mapped kerbs stop at the edge of the setts on the roundabout. The [tower photograph](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Triq_il-Knisja-Vjal_Portomaso_-_Portomaso_Tower_01_ies.jpg) and the marina view inform the palette. The stepped crown, antenna supports, palms and canopy use estimated dimensions. [Visual reference](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Vjal_Portomaso_-_Entrance_to_Portomaso_Marina_01.jpg).
 
 ## Paceville (`paceville`)
 
@@ -28,17 +28,17 @@ Paired no-entry signs mark the junction. The central strip uses fan-shaped rows 
 
 ## Spinola Bay (`spinola`)
 
-`spinola.js` rebuilds the bay from its OpenStreetMap plan and open photographs. A brick quay runs from the LOVE letters along the coast road to the boatyard, with three slipways into the water. Steps climb to the road. Four arches carry the café terrace. San Giuliano and Raffael stand on the next terrace, with low coloured houses, flats and the boathouses farther east. The south side has a sea wall with railings, the block with round green balconies and the older houses beside it. Rowing boats, covered boats, motor boats and luzzus lie on moorings or on stone blocks in the yard.
+`malta/st-julians/spinola.js` rebuilds the bay from its OpenStreetMap plan and open photographs. A brick quay runs from the LOVE letters along the coast road to the boatyard, with three slipways into the water. Steps climb to the road. Four arches carry the café terrace. San Giuliano and Raffael stand on the next terrace, with low coloured houses, flats and the boathouses farther east. The south side has a sea wall with railings, the block with round green balconies and the older houses beside it. Rowing boats, covered boats, motor boats and luzzus lie on moorings or on stone blocks in the yard.
 
 Heights, colours, house fronts and boats are read from the photographs and remain approximate. The newest open photographs of the whole bay date from 2021. See the [notes and photo credits](ST-JULIANS-BAYS.md#spinola-bay-rebuilt-december-2026).
 
 ## Balluta Bay (`balluta`)
 
-A steep nave, stepped buttresses, clustered stone shafts, pinnacles and a twin-spire façade replace the overlapping church outlines. The small benches and rails along the promenade are approximate. See the [bay photographs](https://commons.wikimedia.org/wiki/Category:Balluta_Bay_Beach) for the skyline. [Visual reference](https://en.wikipedia.org/wiki/Balluta_Buildings).
+A steep nave, stepped buttresses, clustered stone shafts, pinnacles and a twin-spire façade replace the overlapping church outlines. The small benches and rails along the promenade are approximate. The square and the first half of Balluta Buildings stand on level ground. From there the street climbs past the shop terrace at about 13%, and the cut into the hill is nowhere steeper than 17%. The shop fronts step up with it. See the [bay photographs](https://commons.wikimedia.org/wiki/Category:Balluta_Bay_Beach) for the skyline. [Visual reference](https://en.wikipedia.org/wiki/Balluta_Buildings).
 
 ## St George’s Bay (`georges`)
 
-Overlapping rows of sunbeds with raised backrests, towels and alternating parasols face the water. A striped lifeguard chair and two offshore sailboats complete the seasonal scenery. Dry-land tests determine which sunbed groups appear. [Visual reference](https://malta.com/places/st-georges-bay).
+Overlapping rows of sunbeds with raised backrests, towels and alternating parasols face the water. A striped lifeguard chair and two offshore sailboats complete the seasonal scenery. The beach is in the list of sand beaches, so it slopes gently into the bay. Dry-land tests determine which sunbed groups appear. [Visual reference](https://malta.com/places/st-georges-bay).
 
 ## Fort Manoel (`manoel`)
 
@@ -46,11 +46,11 @@ The central paved area is cleared of a surplus building outline. A chapel with a
 
 ## Fort St Elmo (`elmo`)
 
-The arrival is on the Granaries, the paved square in front of the fort, facing the entrance: two stone piers with ball finials and iron gates in a low loopholed wall, with the ramparts behind (`valletta-sights.js`). The square has the round stone lids of the underground grain stores. An earlier version had an invented arch about 165 m further south; it has been removed. The defensive ditch and the interior are simplified.
+The arrival is on the Granaries, the paved square in front of the fort, facing the entrance: two stone piers with ball finials and iron gates in a low loopholed wall, with the ramparts behind (`malta/valletta/valletta.js`). The square has the round stone lids of the underground grain stores. An earlier version had an invented arch about 165 m further south; it has been removed. The defensive ditch and the interior are simplified.
 
 ## Fort St Angelo (`birgu`)
 
-The entrance has a stone arch, incised piers, a raised panel, finials and a short handrail. Three ribs span the covered passage. Higher walls define the inner battery. The real [gate](https://artsandculture.google.com/asset/main-gate-of-fort-st-angelo/MgHYXwX10uJnBg?hl=en) has more elaborate carving. [Visual reference](https://commons.wikimedia.org/wiki/File:Fort_St._Angelo_Gate%2C_Birgu%2C_Malta.01.jpg).
+The entrance has a stone arch, incised piers, a raised panel, finials and a short handrail. Three ribs span the covered passage. Higher walls define the inner battery. The mapped lane climbs round the point of the fort between the seafront and the battery, clear of both. The real [gate](https://artsandculture.google.com/asset/main-gate-of-fort-st-angelo/MgHYXwX10uJnBg?hl=en) has more elaborate carving. [Visual reference](https://commons.wikimedia.org/wiki/File:Fort_St._Angelo_Gate%2C_Birgu%2C_Malta.01.jpg).
 
 ## Gardjola Gardens (`gardjola`)
 

@@ -51,4 +51,4 @@ An initial walk produced empty scenes around the piazza. A second pass recovered
 
 ## Portomaso marina and the seafront
 
-`st-julians-sights.js` models the marina basin with its quays, yachts and berths, the terraced Portomaso flats, the Hilton, the roundabout with its fountain, the seafront row, the police station, the college, the palace and the barracks. Outlines are from OpenStreetMap. `level()` keeps the quays and the roundabout flat on the coarse terrain. The red dragon in two of the marina photographs belonged to a conference and is left out.
+`malta/st-julians/st-julians.js` models the marina basin with its quays, yachts and berths, the terraced Portomaso flats, the Hilton, the roundabout with its fountain, the seafront row, the police station, the college, the palace and the barracks. Outlines are from OpenStreetMap. `level()` keeps the quays and the roundabout flat on the coarse terrain. The red dragon in two of the marina photographs belonged to a conference and is left out.

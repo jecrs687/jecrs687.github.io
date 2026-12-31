@@ -4,53 +4,75 @@ The home page (`/`) starts in central Paceville on St George’s Road. Fresh des
 
 **The story.** Tonight is Emma's festa and the wind blew every light away. Each of the 24 lights (stars) lights one more part of the festa in the village. Dani welcomes Emma and starts the festa in the village square at 14 lights. Play continues afterwards, with a bigger celebration at 24 lights.
 
+The scripts are in `public/world/`; names below without a folder of their own are relative to it. They are plain scripts that share global names, so their order in `index.html` matters. `vite.config.ts` joins them into one file for the published page.
+
 | File | What it holds |
 | --- | --- |
 | `index.html` | The page: buttons, place card, map, loader, and the redirect that sends deep links to `/app.html` |
-| `public/world/landscape.js` | Local texture loading, sky projection, terrain mapping and the wave slope texture |
-| `public/world/engine.js` | Terrain, chunks, mesh builder, materials, signs, collisions, sky and sea |
-| `public/world/places.js` | What stands where: island outline, paths, the places, people, cars and actions |
-| `public/world/kit.js` | The shared names the scripts use to talk to each other: hooks, buttons, skills, breath, rails, wind |
-| `public/world/world.js` | Light, moving things, the shared walker rig, map, quality steps |
-| `public/world/guests.js` | Close-up clothing, accessories and greeting gestures for all 26 named friends |
-| `public/world/wardrobe.js` | Emma's island outfit, skinned to her existing bones |
-| `public/world/details.js` | Fittings for packed props, football panels, chest, bounce pad, yuzu and delivery bag |
-| `public/world/move.js` | Input, the buttons under the right thumb, all of Emma's moves, poses and the camera |
-| `public/world/lighting.js` | Generated HDR environment and ground detail, bloom, depth of field and final colour |
-| `public/world/optics.js` | Shared street and coastal reflection pass, coastal refraction, screen-space ambient occlusion and light shafts |
-| `public/world/surfaces.js` | Shared trim sheet, building finishes, glass, bump mapping and baked building shadows |
-| `public/world/visibility.js` | Conservative occlusion culling behind closed tower shells |
-| `public/world/flora.js` | Seeded tree and shrub models, leaf clusters, grass, flowers and distant billboards |
-| `public/world/guide.js`, `guide.css` | Map layers, grouped pins, directions and temporary destinations |
-| `public/world/mercury.js` | Mercury's two squares, shops and hotel, the towers at the roundabout, the Exchange and the VITA hotel |
-| `public/world/spinola.js` | Spinola Bay: quays, slipways, boatyard, the café arches, the houses round the water and the moored boats |
-| `public/world/piazza.js` | The Paceville junction: setts, the evacuated block, the Wilġa corner, Mercury House, palms, barriers and building sites |
-| `public/world/paceville.js` | Street blocks, shopfronts, club signs and hotel wings between Bay Street and the eastern side streets |
-| `public/world/malta-districts.js`, `swieqi.js` | [Named streets](STREETS.md), venue frontage, palace courtyards, hotel approaches and Swieqi houses |
-| `public/world/malta-roads.js` | Msida cutting, traffic and Lija cemetery approach |
-| `public/world/triton-plaza.js`, `triton-water.js` | Triton Fountain basins, statuary material, plume and jets |
-| `public/world/local-map.js` | Cached Malta minimap, heading arrow, walking waypoint and street-scale map detail |
-| `public/world/journeys.js`, `journeys.css` | Region selector, street map, pins, fast travel and return home |
-| `public/world/malta.js`, `malta/` | Local coordinates, terrain, road and land use masks, building shells and collisions |
-| `public/world/streetscape.js` | Surveyed street furniture, wall segments, planted verges, utility lines, parking, drains and kerbs |
-| `public/world/maltese.js`, `malta-landmarks.js` | Façades, galleries, street furniture, Mosta Rotunda and Portomaso Tower |
-| `public/world/malta-guide.js` | Highlight names, regions, arrivals and camera targets |
-| `public/world/malta-sites.js`, `malta-heritage.js` | The Point, Mercury Tower, selected monuments, temple shelters and coastal details |
-| `public/world/malta-streets.js` | Santa Rita steps and club fronts, Swieqi gardens, Republic Street paving and St John’s Square |
-| `public/world/beggars.js` | Walkable bar, VIP lounge and neighbouring frontage on Triq Schreiber |
-| `public/world/valletta-sights.js`, `harbour-sights.js`, `central-sights.js`, `northern-sights.js` | Regional geometry, terrain, building replacements and site furniture for the 50 highlights |
-| `public/world/malta-traffic.js` | Lanes, moving cars and buses, rights of way and the kerbs where parking is allowed |
-| `public/world/malta-people.js` | Visiting friends, residents, walkable routes, conversations and night dancers |
-| `public/world/vesuvio.js` | Pompei, Vesuvius and Monte Somma |
-| `public/world/start.js` | The frame loop, the pause screen and the settings (`OPT`) |
-| `public/world/hills2.js` | Waterfall, treehouses, pier, beach, fort, balloon, islets, animals and the people of the hills |
-| `public/world/toys.js` | Things to push, topple, kick and throw, with their physics |
-| `public/world/rides.js` | Skateboard, scooters, karts, jet skis, paper plane and the ramps |
-| `public/world/juice.js`, `sound.js` | Dust, trails, shake, weather, Emma's reactions; every sound and the music |
-| `public/world/town2.js` | City roofs, crane, park, market, Tokyo roofs, neon tower, garden, the train and everything that moves there |
-| `public/world/game.js` | The named people (`FRIENDS`), what they ask and what Emma says (`LIGHTS`), capybara, arrows, football, dance, deliveries, photos, saved progress |
-| `public/world/quests.js` | The reason to play: coins, lights, challenges, rivals, combos, unlocks, hints, the guide and the goals screen |
-| `public/world/festa.js` | Talking (`TALK`), the opening, Nico's stall, the two music games and the ending |
+| `engine/textures.js` | Local texture loading, sky projection, terrain mapping and the wave slope texture |
+| `engine/terrain.js` | Shared sizes and small maths, and the height of the ground |
+| `engine/cells.js`, `engine/models.js`, `engine/builder.js`, `engine/signs.js` | What stands where ([`W3D`](#placing-things)), the models of `world.pack`, the mesh builder and all lettering |
+| `engine/materials.js`, `ground-map.js` | The shared materials and the map picture that the ground and the sea read |
+| `engine/chunks.js`, `engine/collisions.js` | Chunks built and dropped around Emma, solid things and floors |
+| `engine/sea.js` | Sky and sea; the waves and what moves on them and in the wind |
+| `island/places.js` | What stands where: island outline, paths, the places, people, cars and actions |
+| `engine/hooks.js` | The shared names the scripts use to talk to each other: hooks, buttons, skills, breath, rails, wind |
+| `engine/scene.js` | The renderer, the quality levels and the two picture sliders |
+| `engine/lights.js` | Sun, sky and lamps, blended from the places nearby |
+| `engine/crowd.js`, `engine/movers.js` | People: the shared figure, its walk and its drawings; animals, gulls, the football and other things that move on their own |
+| `game/map.js` | The words on top, the map and travelling |
+| `island/guests.js` | Close-up clothing, accessories and greeting gestures for all 26 named friends |
+| `emma/wardrobe.js` | Emma's island outfit, skinned to his existing bones |
+| `engine/fittings.js` | Fittings for packed props, football panels, chest, bounce pad, yuzu and delivery bag |
+| `emma/controls.js` | Keys, thumbs, gamepad and the buttons under the right thumb |
+| `emma/move.js`, `emma/poses.js`, `emma/camera.js` | How Emma moves, the poses, and the camera behind him |
+| `emma/feet.js` | His steps: where each shoe stands, two-bone legs that reach it, and the swing of arms and hips. Runs after the poses |
+| `emma/face.js` | His face: blinking, brows and mouth. The pictures are painted by `liveFace` in `public/film/emma.js` |
+| `engine/daylight.js` | Heights of roofs and ground around the player in Malta, the light between buildings and the pools of the street lamps |
+| `engine/picture.js` | Generated HDR environment and ground detail, bloom, depth of field and final colour |
+| `engine/weather.js` | [Weather in Malta](#weather-in-malta): clouds, grey light, rain, wet streets |
+| `engine/reflections.js` | Shared street and coastal reflection pass, coastal refraction, screen-space ambient occlusion and light shafts |
+| `engine/surfaces.js` | Shared trim sheet, building finishes, glass, bump mapping and baked building shadows |
+| `engine/culling.js` | Conservative occlusion culling behind closed tower shells |
+| `engine/flora.js` | Seeded tree and shrub models, leaf clusters, grass, flowers and distant billboards |
+| `game/guide.js`, `ui/guide.css` | Map layers, grouped pins, directions and temporary destinations |
+| `malta/st-julians/mercury.js` | Mercury's two squares, shops and hotel, the towers at the roundabout, the Exchange and the VITA hotel |
+| `malta/st-julians/spinola.js` | Spinola Bay: quays, slipways, boatyard, the café arches, the houses round the water and the moored boats |
+| `malta/st-julians/piazza.js` | The Paceville junction: setts, the evacuated block, the Wilġa corner, Mercury House, palms, barriers and building sites |
+| `malta/st-julians/paceville.js` | Street blocks, shopfronts, club signs and hotel wings between Bay Street and the eastern side streets |
+| `malta/streets/districts.js`, `malta/streets/swieqi.js` | [Named streets](STREETS.md), venue frontage, palace courtyards, hotel approaches and Swieqi houses |
+| `malta/streets/roads.js` | Msida cutting, traffic and Lija cemetery approach |
+| `malta/valletta/triton-plaza.js`, `malta/valletta/triton-water.js` | Triton Fountain basins, statuary material, plume and jets |
+| `malta/minimap.js` | Cached Malta minimap, heading arrow, walking waypoint and street-scale map detail |
+| `game/journeys.js`, `ui/journeys.css` | Region selector, street map, pins, fast travel and return home |
+| `malta/atlas.js` | The [map around the player](MALTA.md#how-the-map-is-built): coordinates, terrain, ground picture, houses and their collisions |
+| `malta/streets/furniture.js` | Surveyed street furniture, wall segments, planted verges, utility lines, parking, drains and manhole covers |
+| `malta/streets/pavements.js` | Kerb lines, raised paving, paint up to the houses, and the height people stand on |
+| `malta/streets/shops.js` | Which wall each venue gets, shopfronts and their names |
+| `malta/streets/canopy.js`, `malta/streets/tree-forms.js` | Malta's trees and palms: where they stand, their limbs, leaves and wind |
+| `malta/streets/stairs.js`, `malta/valletta/walls.js` | Mapped staircases; Valletta's bastions |
+| `malta/streets/facades.js` | Façades and galleries of the mapped houses, bins, benches and other single pieces of street furniture |
+| `malta/sights/landmarks.js` | Mosta Rotunda, Portomaso Tower, the plain front of St John’s, and the floor of every roof (`maltaDeck`) |
+| `malta/valletta/st-johns.js`, `malta/valletta/churches.js` | The detailed St John’s Co-Cathedral; the Carmelite dome and the spire of St Paul’s in Valletta |
+| `malta/stops.js` | Highlight names, regions, arrivals and camera targets |
+| `malta/sights/sites.js`, `malta/sights/heritage.js` | The Point, Mercury Tower, selected monuments, temple shelters and coastal details |
+| `malta/streets/streets.js` | Santa Rita steps and club fronts, Swieqi gardens, Republic Street paving and St John’s Square |
+| `malta/st-julians/beggars.js` | Walkable bar, VIP lounge and neighbouring frontage on Triq Schreiber |
+| `malta/valletta/valletta.js`, `malta/sights/harbour.js`, `malta/sights/central.js`, `malta/sights/northern.js` | Regional geometry, terrain, building replacements and site furniture for the 50 highlights |
+| `malta/traffic.js` | Lanes, moving cars and buses, rights of way and the kerbs where parking is allowed |
+| `malta/cars.js`, `malta/vehicle-rig.js` | Car, van and bus bodies; wheels, steering, springs and the ground under each axle |
+| `malta/far-city.js` | The simple far city beyond the detailed streets: houses, roads, trees, sea and lamps in 1024 m squares |
+| `malta/people.js` | Who is where in Malta: visiting friends, residents, routes, conversations and night dancers |
+| `italy/vesuvio.js` | Pompei, Vesuvius and Monte Somma |
+| `game/start.js` | The frame loop, the pause screen and the settings (`OPT`) |
+| `island/hills.js` | Waterfall, treehouses, pier, beach, fort, balloon, islets, animals and the people of the hills |
+| `emma/toys.js` | Things to push, topple, kick and throw, with their physics |
+| `emma/rides.js` | Skateboard, scooters, karts, jet skis, paper plane and the ramps |
+| `emma/effects.js`, `emma/sound.js` | Dust, trails, shake, weather, Emma's reactions; every sound and the music |
+| `island/town.js` | City roofs, crane, park, market, Tokyo roofs, neon tower, garden, the train and everything that moves there |
+| `game/story.js` | The named people (`FRIENDS`), what they ask and what Emma says (`LIGHTS`), capybara, arrows, football, dance, deliveries, photos, saved progress |
+| `game/quests.js` | The reason to play: coins, lights, challenges, rivals, combos, unlocks, hints, the guide and the goals screen |
+| `game/festa.js` | Talking (`TALK`), the opening, Nico's stall, the two music games and the ending |
 | `public/world/world.pack` | Emma and only the models the island uses, zipped. Made by `python3 tools/pack-world.py` |
 | `public/film/emma.js`, `props.bin`, `emma.bin` | Emma, the poses and the prop models, shared with the film. The island reads its copies from `world.pack` |
 
@@ -62,7 +84,7 @@ The island is cut into 20 m chunks. Each has up to three layers:
 2. **Far**: simplified versions of the big things, out to the full view distance.
 3. **Near**: everything in full detail, close to Emma. It hides the far layer.
 
-`places.js` only notes what goes where. The geometry is made when a chunk comes into range, a few milliseconds per frame, with the way ahead first. It is deleted from memory once Emma has walked away. Everything in one layer is merged, so a whole block is about one draw call. Fog in the horizon colour hides the edge.
+`island/places.js` only notes what goes where. The geometry is made when a chunk comes into range, a few milliseconds per frame, with the way ahead first. It is deleted from memory once Emma has walked away. Everything in one layer is merged, so a whole block is about one draw call. The far layers of all chunks are one mesh (`farShapes` in `engine/chunks.js`), like the ground: each takes a free stretch of its lists. Fog in the horizon colour hides the edge.
 
 Wild plants come from the chunk's own number, so a chunk always grows back the same. Try `/?seed=1234#tokyo` to change facades, window spacing, signs, plaza details and meadow placement. Each address gets the same result regardless of loading order. Missing or invalid seeds default to zero. Terrain, collision volumes, mission targets and save IDs stay fixed.
 
@@ -70,9 +92,11 @@ Each ground chunk samples a jittered 52 × 52 grid for meadow plants. Paths, bui
 
 For the main view, a static mesh can be hidden if all eight corners of its padded bounds fall behind a single solid tower. Shadow casters and interiors are exempt. The renderer restores visibility after each pass.
 
-Stall fittings, the stage trim, plaza paving, shop displays and lanterns are built into the nearby scenery. Keep small details in the near layer so they disappear with their chunk. `islandDetails.build` generates fittings in the local coordinates of 18 packed models. `Builder.model` merges them into the same geometry as the prop, including for moving vehicles. The coarse scenery still uses the original shapes. The adult capybara and pups share the same body and paw builders. The companion attaches its paws separately for animation.
+Keep small details in the near layer so they disappear with their chunk. `islandDetails.build` generates fittings in the local coordinates of 18 packed models. `Builder.model` merges them into the same geometry as the prop, including for moving vehicles. The coarse scenery still uses the original shapes. The adult capybara and pups share the same body and paw builders. The companion attaches its paws separately for animation.
 
-Trees and shrubs use cached variants selected by species, seed, position and distance. Tapered limbs and the main canopy share the surrounding chunk. A single instanced mesh adds nearby leaf clusters. When a chunk unloads, its leaf data can be collected along with it.
+Trees and shrubs use cached variants selected by species, seed, position and distance. Tapered limbs and the main canopy share the surrounding chunk. A single instanced mesh adds nearby leaf clusters. The clusters shrink right at the lens and open up in front of Emma like the crowns. When a chunk unloads, its leaf data can be collected along with it.
+
+Malta has its own trees. `malta/streets/tree-forms.js` draws one sheet with pictures of leaves, fronds, bark, blossom and grass, and grows holm oak, ficus, carob, olive, oleander, Aleppo pine, cypress, date palm and Washingtonia palm from seeds: a bent, tapering trunk, limbs that end in lumps of leaves, and small leaf cards on every lump. Each form exists in three grades. `malta/streets/canopy.js` lists the trees around Emma and writes them into two meshes that share their arrays: one for trees that can throw a shadow near him and one for those beyond 40 m, which the shadow pass skips. The list is made anew with the streets, the meshes whenever he has walked 7 m, so a tree gets its twigs when he comes close. Use `maltaCanopy.tree` while the surroundings are being built and `maltaCanopy.plant` for a tree that belongs to a landmark; never build a tree inside `W3D.put`. The same meshes hold the sprays of hedges and blades of grass on lawns within 16 m (not on phones). Every lump of leaves is also a ball that the camera keeps out of. When less motion is chosen the trees stand still.
 
 ### Landscape textures
 
@@ -83,27 +107,116 @@ The files in `public/world/landscape/` are WebP conversions of [Poly Haven CC0 a
 | `diff.webp` and `nor_gl.webp` | [Leafy Grass](https://polyhaven.com/a/leafy_grass) | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) | [Grass Path 2](https://polyhaven.com/a/grass_path_2) | [Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01) |
 | `building-diff.webp` and `building-nor_gl.webp` | [Red Brick 03](https://polyhaven.com/a/red_brick_03) | [Weathered Planks](https://polyhaven.com/a/weathered_planks) | [Grey Plaster](https://polyhaven.com/a/grey_plaster) | [Rock Face 03](https://polyhaven.com/a/rock_face_03) |
 
-Each atlas is 1024 × 1024. Preserve the quadrant order, normal orientation and aspect ratio when updating it. The terrain and construction shaders mirror the tiles and reverse the corresponding normal components. The sky and reflective glazing sample the same 2048 × 1024 panorama, converted from the tonemapped [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky). Sun position and cloud colour follow the island's current light. The physical materials keep their separate HDR light probe.
+Each atlas is 1024 × 1024. Preserve the quadrant order, normal orientation and aspect ratio when updating it. Every tile must repeat by itself: the terrain and construction shaders wrap it and pass the derivatives from before the wrap. Only WebGL 1 still mirrors the tiles and reverses the corresponding normal components. The sky and reflective glazing sample the same 2048 × 1024 panorama, converted from the tonemapped [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky). Sun position and cloud colour follow the island's current light. The physical materials keep their separate HDR light probe.
 
 Devices in the `LOW` tier load the five files from `compact/` at half width and height. Only one tier downloads. The analytic sky, base terrain colours and generated trim remain available during loading and if a file fails. To test this, block `/world/landscape/*` in the browser and reload the game.
 
 ### People
 
-The shared walker mesh draws up to 48 people in one call. Named friends and performers get priority. A style selects hair, clothes and glasses. The fourth channel of each instance colour carries head turn, blink, breathing or the packed style. The lamp colour's fourth channel controls the other arm. Keep `iWalk` at three components because the stage animation writes directly into its array.
+`engine/crowd.js` draws everybody with one figure (`makePeople`) whose arms and legs are bent by the graphics card. Up to 48 people are drawn at a time (`MAXP`); in Malta `PICTURE.people` lowers that number with the quality. `people.batches` holds the drawings, each one draw call per pass:
 
-Each named friend switches to an individual mesh at close range. The 13 guests in `GUEST_LOOK` switch at 22 metres. The 13 original residents switch at 13 metres, or 7 on the low setting. Each detailed friend costs one draw per pass and uses the same shader and joints as the shared crowd. Outside that range the friend returns to the crowd batch. Nearby walkers have soft contact shadows. Less motion disables idle glances, blinking, breathing and conversation gestures. The dialogue and goals screens use `faceOf` in `festa.js` for matching portraits.
+| Drawing | Who is in it |
+| --- | --- |
+| `people` | Everybody within 18 m (12 m on phones) and the dancers, with all details |
+| `people.plain` | Everybody further away: the same figure with fewer corners |
+| `people.ghosts` | Up to six people who stand in front of the camera or between it and Emma and fade out |
+| `people.details` | One drawing for each named friend close by. The 13 guests in `GUEST_LOOK` get theirs within 22 m, the other friends within 13 m (7 m on phones) |
+
+- **Shadows.** People have real sun shadows as far as a shadow can reach into the picture (12 m on phones). In each list they come first, so the shadow pass draws only them (`cast`, `show`). A soft spot at the shoes (`footShadow`) is smaller and weaker beside a real shadow.
+- **Walk.** The foot is placed first and the knee follows from it, so a shoe on the ground stays where it is. `iWalk.y` says what the legs do: below 0 seated, 0 to 1 dancing on the spot, 1 to 2 from standing to a full walk. Keep `iWalk` at three components: the festa in `island/hills.js` writes into its array.
+- **In the way.** Only somebody who really stands between the camera and Emma's body becomes see-through (`visibility` in `engine/crowd.js`): the rule compares the two bodies as the camera sees them, and hidden legs alone don't count. The depth is drawn before the colour, so the picture shows through the whole person at once.
+- **Couples.** A couple (`w.mate`) walks side by side. When somebody comes towards them, the second one falls in behind the first.
+- **On the way.** `findSpot` gives the place on the route, `walkOn` slows down and turns on the spot at a corner, `giveWay` lets people step aside or wait for each other, and `standOn` tilts the feet to the slope. Routes in Malta bring their own heights (`w.ys`), so stairs and terraces count.
+- **Outfits.** A style is `[hair, clothes, glasses]`. The fourth channel of each instance colour carries head turn, blink, breathing or the packed style; the fourth channel of the lamp colour moves the other arm.
+- Everybody is placed from `people.origin`, a point near Emma, because 40 km from zero the graphics card would only be exact to 4 mm.
+- Less motion stops glances, blinking, breathing and gestures. The talk box and the goals screen draw matching portraits with `faceOf` in `game/festa.js`.
 
 `dressEmma` binds the sleeve trim, wristwear, shoes and waist pack to the loaded skeleton using the cloth mesh's bind matrix and material. The additions share one skinned mesh and only load on the island. The film model stays unchanged.
 
+### Emma’s feet and face
+
+`emma/feet.js` runs after the poses. A shoe that is down keeps its place in the world and the leg is bent to reach it, so nothing slides. `stepRate` sets how fast he steps; the dust and the step sound use the same count (`phase`, one contact at every half turn). A pose that moves the legs itself (`P.legs`) wins over the step, and its lowest shoe is kept on the ground.
+
+`emma/face.js` blinks, lifts the brows and moves the mouth while he talks (`speak`), sings or is out of breath. The eyes and mouths are small pictures painted by `liveFace` in `public/film/emma.js`.
+
+### The numbers on a corner
+
+Every vertex of the scenery has two attributes of four bytes. `col` holds red, green, blue and the **surface number**. `lit` holds the baked light of nearby lamps (red, green, blue) and the **movement byte**. In `Builder` calls the surface number is `glow: n`, or `trim: n` times eight.
+
+| Surface number | What it is |
+| --- | --- |
+| 0 | Plain colour. In Malta it gets light wear |
+| 1, 2 | Vehicle paint and dark glass on flat parts |
+| 4, 5 | Shallow pool; falling water and jets |
+| 6 | Foliage of the home island |
+| 7 | Rough rock |
+| 8 | Masonry with joints |
+| 9, 10 | Vehicle paint and glass on curved parts. The three lamp bytes hold the direction of the surface |
+| 11 | Worn road paint |
+| 12 | Flat roof. The movement byte holds the direction of the membrane rolls |
+| 13 | Cement render with rain marks (Malta) |
+| 14 | Wire mesh (Malta) |
+| 16 | Wood |
+| 17–20 | Grass blades: the four corners of a cut-out picture |
+| 22 | Slatted shutters |
+| 24 | Plaster and dressed stone |
+| 25, 26, 27 | Carved travertine, polished rim, and pool wall lit by the water (Triton Fountain) |
+| 28 | The red setts of the Paceville piazza |
+| 29 | Bare rock: beds, hollows, rain streaks and strong relief |
+| 30 | Painted iron, bare steel and aluminium. `Builder.metal` gives it to thin grey, black, white and cold-coloured parts in Malta |
+| 32 | Roof tiles |
+| 33–36 | A spray of leaves: the four corners of a cut-out picture |
+| 40–47 | Window by day: four corners, and four more for one with a blind. The movement byte holds the number of the room |
+| 48–51 | Blossom: the four corners of a cut-out picture |
+| 52–114 | Glows at night (`NIGHT` is 110). 96–103 are the windows with light behind them |
+| 115–153 | Always glows softly |
+| 154–247 | Blinks (`BLINK` in `island/town.js`) |
+| 248–255 | Always bright (`ALWAYS` is 255) |
+
+The shader for all of them is `islandSurfaces.solids` in `engine/surfaces.js`; the glow is `FRAG_GLOW` in `engine/materials.js`. The cut-out numbers cast no shadow and are not drawn from afar (`cutout` in `engine/builder.js`).
+
+| Movement byte | What moves (`MOTION` in `engine/sea.js`) |
+| --- | --- |
+| 0 | Nothing |
+| 1–200 | Leaves and grass; more is further |
+| 201–212 | A flag, from the pole to its free end |
+| 213–224 | A flag on a boat |
+| 225–255 | A boat: the distance from its keel in steps of 10 cm, 240 is the keel |
+
+`Builder.flag` and `Builder.malteseFlag` draw waving cloth. Boats get their byte from the option `afloat` below.
+
+## Placing things
+
+Everything that stands somewhere is noted with `W3D` (`engine/cells.js`). Call it only while places are built, never per frame and never inside a `put` callback: all of it stays for good. (Only what a wild chunk plants goes away with the chunk.) `(x, z)` is the middle, `w` and `d` are the full width and depth in metres, `ry` is the turn, and heights are absolute.
+
+| Call | What it does |
+| --- | --- |
+| `put(x, z, near, far, { y, ry, hug, afloat })` | Draws. `near` and `far` get a `Builder`; without `far` the thing disappears with the near layer |
+| `kit(name, x, z, { ry, s, y, dy, solid, afloat })` | A model of `world.pack`, solid unless you say `solid: false`. In Malta its trees become Maltese trees |
+| `block(x, z, w, d, ry, y0, y1, cam)` | A solid box from `y0` to `y1`. `cam: false` lets the camera through |
+| `round(x, z, r, h, y)` | A solid cylinder |
+| `plat(x, z, w, d, ry, top, thick)` | A floor that carries people and stops a head from below. 0.15 m thick; `Infinity` can be jumped through |
+| `ramp(x, z, w, d, ry, top, ku, kv, thick)` | A sloping floor: `top` in the middle, `ku` and `kv` metres of rise per metre along `w` and `d` |
+| `mass(x, z, w, d, ry, y0, top)` | A box that is solid over its full height: a step, a plinth, a bench |
+| `tread(x, z, w, d, ry, top)` | One step of an open stair. Thin walls under its ends keep people from walking in below it |
+| `skin(points, rise)` | Paving laid on the ground inside an outline. Give it the `rise` of the drawn surface |
+| `deck(x, z, w, d, ry, top)` | The floor of a raft or a boat. It goes up and down with the water |
+| `lamp(x, y, z, r, col, k)`, `streetLamp(x, y, z, { r, col, k, halo })` | [Night light](#night-light) |
+
+- **`hug`** says how a thing meets sloping ground. `0`: every corner follows the slope (stones, flowers, fences). A number: the thing stays level and only its lowest `hug` metres reach down to lower ground (foundations, bench legs, roots). Without it, it stays as drawn. `kit` picks it from the name (`hugOf`).
+- **`afloat: "x"` or `"z"`** names the axis of the keel. The thing then rides the waves, and so does its shadow.
+- `floorAt(x, z, y)` gives the floor for somebody whose feet are at `y`: the ground with its paving, raised pavements, roofs, then platforms up to 0.42 m above the feet. `pushOut` moves a circle out of everything solid. `blocked` asks whether the camera should not pass a point.
+- Draw a thing and make it solid with the same numbers. A step that is drawn but has no `tread`, `mass` or `plat` lets feet sink in; a `skin` with another `rise` than the drawing leaves feet in the air.
+
 ## Quality steps
 
-`LEVELS` in `world.js` sets sharpness, view distances and shadows. Phones start one step down. When frames take longer than 22 ms for a few seconds, the world drops one step. After half a minute of steady frames it tries one step up again, and remembers if that was too much.
+`LEVELS` in `engine/scene.js` sets sharpness, view distances and shadows. Phones start one step down. When frames take longer than 22 ms for a few seconds, the world drops one step. After half a minute of steady frames it tries one step up again, and remembers if that was too much.
 
 ### Quality and Distance
 
 The pause screen has two sliders from 0 to 100%. With **Automatic picture** on, the game picks both values itself as above. Moving Quality switches it off.
 
-**Quality** turns techniques on one by one (`TECHNIQUES` in `world.js`). It also sets the sharpness, the shadow map size, the grass and the number of people and cars.
+**Quality** turns techniques on one by one (`TECHNIQUES` in `engine/scene.js`). It also sets the sharpness, the shadow map size, the grass and the number of people and cars.
 
 | From | Technique |
 | --- | --- |
@@ -120,11 +233,13 @@ The pause screen has two sliders from 0 to 100%. With **Automatic picture** on, 
 | 85% | Sharp shadows |
 | 96% | Extra resolution |
 
-**Distance** sets how far the detailed city reaches: 40 m at 0%, 150 m at 50% and 230 m at 100% (185 m on phones). Above 152 m the regional map covers 600 m instead of 400 m. Farther buildings always keep their simple outline.
+**Distance** sets how far the detailed city reaches: 40 m at 0%, 150 m at 50% and 230 m at 100% (185 m on phones). Above 152 m the regional map covers 600 m instead of 400 m.
 
-The dialog lists the techniques that are on and the distance in metres. Code reads the current choice from the global `PICTURE`. Both values are saved in `emma-options` as `q` and `sight`; `quality` is `auto` or `own`. Earlier saves with Best or Light are converted.
+In Malta a simple far city goes on where the detailed streets end (`malta/far-city.js`): 450 m at 0%, 2.5 km at 50% and 14 km at 100% (6 km on phones), which is the whole island. It is built from the same map data in squares of 1024 m, a few milliseconds per frame, nearest first. Houses, roads, fields and trees take the colours of the detailed ones, and at night windows and street lamps shine. The two meet in a ring round the player: near things dissolve just before it and far things begin just inside it (`U.uAir`: how far the air is clear, how far the city goes, and the ring). The sea shader leaves out everything that stands on land behind the ring. The far city writes a depth just in front of the sky's, so nearer things always cover it and the final step does not take it for sky. What both draw must look the same at the ring, so they share its rules: the scrub (`SCRUB` in `engine/materials.js`), the tone of walls (`BLEACHED` in `engine/surfaces.js`), the plots of fields and the beaches (`fieldPlots` and `sands` in `malta/atlas.js`), and the plots of long houses (`divide` in `malta/streets/facades.js`). Within 2.6 km (1.3 km on phones) each square also has a picture of what stands on it (`groundPlan`): the ground shader reads from it the shade of houses and trees at any hour and the pools of the street lamps. Near the shore the ground turns into shallow water and mixes with the sea.
 
-Phones held sideways get a tighter lens and their own layout (`max-height: 500px` in `world.css`).
+The dialog lists the techniques that are on and both distances. Code reads the current choice from the global `PICTURE`. Both values are saved in `emma-options` as `q` and `sight`; `quality` is `auto` or `own`. Earlier saves with Best or Light are converted.
+
+Phones held sideways get a tighter lens and their own layout (`max-height: 500px` in `ui/world.css`).
 
 ### How the picture is drawn
 
@@ -134,14 +249,20 @@ Phones held sideways get a tighter lens and their own layout (`max-height: 500px
 - Camera motion blur reprojects depth into the previous view and rejects samples at depth edges. Independently moving objects have no separate velocity buffer. Less motion disables both blur effects, pollen drift, plant sway and the movement-driven wake.
 - A generated HDR panorama lights physical materials on desktop WebGL2 with floating-point colour buffers. Its contribution to Emma fades at night. Backlit leaves use a thin-surface approximation for subsurface scattering.
 - On the desktop post-processing path, one clipped mirror camera renders nearby streets, the coast or the outer basin at Triton Fountain at a third of each dimension. The coast takes priority within 18 m of shore. The sea refracts a copy of the opaque scene and samples the sun shadow map. Other views use analytic sky reflections. The sea, ponds, waterfall and fountain share a periodic wave texture. The island preserves sRGB output for built-in materials both on screen and in render targets.
-- At load, `bakeContacts` shades solid footprints and `islandSurfaces.bake` projects building shadows onto the ground beyond the dynamic shadow region. A generated trim sheet stores colour, slopes and roughness for masonry, timber, plaster and roof tiles. Ground paving reuses the masonry strip. Levels 0–2 also use a generated normal and roughness tile, 8 KiB in BC1 on S3TC hardware or 64 KiB in RGBA.
+- `engine/sea.js` holds one description of the waves (`SWELLS`). The water shader, the shadow pass, boats, swimmers, jet skis and floating toys all read it; in JavaScript `seaAt(x, z)` gives the height of the water as it is drawn. `followSea` measures the open water around Emma along 24 directions and sets the height of the swell from it (`uSwell`), so harbours lie calm and open coasts roll.
+- The sky is a photograph lit again for the hour (`skyShader` in `engine/textures.js`). Its clouds drift about a degree in twelve seconds, for some minutes one way and then back. What moves in the wind and on the water is marked by the [movement byte](#the-numbers-on-a-corner).
+- `GULLS` in `engine/movers.js` is one flock for the whole of Malta (one draw call). It circles over the most open water within 80 m of Emma and flies after him.
+- `sands` in `malta/atlas.js` lists the sand beaches. They slope gently into the water and get rolling foam; rock and quays drop off and get a thin line of foam only. `walled()` marks the town harbours from Sliema to Msida: their banks are paved with stone down to the water.
+- The ground carries the bridge to Manoel Island (`bridge()` in `malta/st-julians/st-julians.js`), so that cars and people cross it. Its side walls hide the step.
+- At load, `bakeContacts` shades solid footprints and `islandSurfaces.bake` projects building shadows onto the ground of the home island beyond the shadow maps. A generated trim sheet stores colour, slopes and roughness for masonry, timber, plaster and roof tiles. Ground paving reuses the masonry strip. Levels 0–2 also use a generated normal and roughness tile, 8 KiB in BC1 on S3TC hardware or 64 KiB in RGBA.
 - Both near and far scenery can use signed 16-bit positions. Chunk-local units are powers of two with at least 1024 steps per metre near Emma and 128 in the distance. Oversized and moving geometry retain floating-point positions. Culling uses the scaled bounds.
-
 - Colours stay in linear light until the last pass on the best levels, then follow the AgX film curve. The other levels apply the same curve in the material. The eye adapts to the average brightness of the picture.
-- In Malta `daylight.js` builds a height map of the 400 m (600 m at long distances) around the player once per arrival. Walls and streets read from it their share of open sky, the shade of distant roofs and the warm light that sunlit stone returns.
+- In Malta `engine/daylight.js` builds a height map of the 400 m (600 m at long distances) around the player with every new [map](MALTA.md#how-the-map-is-built). Walls and streets read from it their share of open sky, the shade of distant roofs and the warm light that sunlit stone returns.
 - Ground corners carry a slope (`lie`), so hills and shores in Malta and Campania are shaded smoothly. Steep ground adds ledges and hollows in the shader. The home island keeps its faceted ground.
-- Bare rock uses surface tag 29 (`trim: 3.625` or `glow: 29`): beds, hollows, rain streaks and strong relief. Dressed stone keeps tags 8 and 24.
-- Haze in Malta follows distance through clear air (about 12% at 200 m, half its maximum near 700 m) instead of the edge of the detailed area.
+- The materials of the ground and the buildings read 15 pictures each, and many devices allow no more than 16. A new texture has to share a place with an old one.
+- `U.uOrigin` is the point from which ground and street patterns count, so that hashes and positions stay exact 40 km from zero. `setOrigin` in `engine/chunks.js` moves it, with the ground mesh, after a journey of more than 6 km. New patterns should use `vQ` in the ground shader and `vSurface` in the solid one, not world coordinates.
+- At night in Malta, computers with the mirror also trace the lights on level paving through the finished picture (`gleam` in `engine/reflections.js`), because one mirror plane does not fit a climbing street. Only polished stone does this (`POLISHED` in `engine/picture.js`: Paceville, Valletta and Mdina); asphalt and rough stone in Malta stay dry.
+- Haze in Malta follows distance through clear air (about 12% at 200 m, half its maximum near 700 m) instead of the edge of the detailed area. It ends in the colour that the sky has just above the horizon after the final step (`matchHaze` in `engine/picture.js`); otherwise a grey band lies between the far sea and the sky.
 
 To check a release, open `/#hills`, `/#city` and `/#tokyo` in the production preview. Move Quality and Distance to 0, 50 and 100% in Pause, switch Automatic picture back on, resize the window and check a photo. Check the console for shader errors on localhost. `gl.info.render.calls` includes all passes for the frame.
 
@@ -169,7 +290,7 @@ To check a release, open `/#hills`, `/#city` and `/#tokyo` in the production pre
 | 18 | Colour grading | A final colour adjustment brings the scene and effects into the same palette. |
 | 19 | Frustum culling | Objects and meadow patches outside the camera’s field of view are skipped. |
 | 20 | Occlusion culling | A tower can hide a static mesh entirely, avoiding a draw call even inside the field of view. |
-| 21 | Batching | A chunk merges many small pieces into a few draws. |
+| 21 | Batching | A chunk merges many small pieces into a few draws. Long meshes are drawn in cells, see below. |
 | 22 | Level of detail | Buildings and custom characters switch to simpler geometry at a distance. |
 | 23 | Billboards | Distant plants fade into textured rectangles that face the camera. |
 | 24 | Light baking | Static street shadows and lamp contributions are calculated in advance and reused. |
@@ -180,25 +301,57 @@ To check a release, open `/#hills`, `/#city` and `/#tokyo` in the production pre
 | 29 | Audio synthesis | Web Audio generates the island’s sound effects in the browser. |
 | 30 | Procedural generation | A URL seed changes the city’s architectural details and planting while preserving gameplay routes. |
 
+**Long meshes in cells.** The streets of Malta, the far city and the far layers of the chunks are long meshes whose triangles are sorted by place. Many small meshes would save triangles but cost the processor a draw call each. So a mesh can carry `geometry.cells`: a box, a first index and a number of indices for every cell. `engine/culling.js` picks the cells a camera sees, for the picture and for both shadow maps, and draws them in one call (`WEBGL_multi_draw`, or a short loop without it). `mesh.userData.ring` leaves out cells that the shaders would dissolve anyway: `"in"` is drawn only inside the detailed city, `"out"` only outside it. A mesh with cells needs its position in metres, no rotation and no scale. Use `hasCellNear(mesh, x, z, r)` to ask whether anything of it stands near a point, because the position of the mesh says little.
+
 ## Night light
 
-Lamps are baked into the corners of nearby meshes when a chunk is built and faded in by the `uNight` value. There are no real point lights, so a hundred lamps cost nothing extra to draw.
+There are no real point lights, so a hundred lamps cost next to nothing. `W3D.lamp` is for the home island, bars and rooms: its light is baked into the corners of nearby meshes when a chunk is built and faded in by the `uNight` value.
+
+`W3D.streetLamp` is for the streets of Malta. `engine/daylight.js` draws each lamp once as a round pool into the free channels of its light map, less the part hidden by buildings. The ground, walls, trees, cars and St John's read that map after dark, and one mesh shows the glow of all lamps. A lamp with two lanterns takes `twin`, the way from its light to one of them, and glows at both. `malta/atlas.js` sets a lamp every 34 m along roads that have no other light (`lampSpots`); the far city shows points of light at the same places. `lanterns()` in `malta/streets/facades.js` places a cast iron post with its light and its collision at a landmark that no mapped street lights. In Malta, sky and moon light drop at night (`NIGHTFALL` in `engine/lights.js`), so that lamps, windows and signs carry the picture.
+
+While a new map is drawn, its lamps are planned (`planLamps` in `engine/daylight.js`). They take over together with it (`switchLamps`).
+
+## Sun and time of day
+
+The sun has two shadow maps. The sharp one covers 9 to 20 m around Emma and is drawn all the time. The wide one covers 90 m, holds only what never moves (`mesh.userData.still = true`) and is drawn again after 8 m of walking, when the sun moves or when something is built close enough to throw a shadow into it (`STATS.built`). Both move by whole texels, so shadow edges hold still. Beyond the wide map the roof height map answers for the sun.
+
+**Time of day** (17 lights) offers sunrise, midday, sunset and night. In Malta the midday sun has a fixed direction that suits the streets. For the other hours `ownSun` in `engine/lights.js` hands the direction to the mood in `emma/effects.js`, so sunset has a low sun and long shadows.
+
+## Weather in Malta
+
+`engine/weather.js` lets the hours pass: mostly sun, sometimes clouds, a grey hour, and one shower that lasts about two minutes. `KINDS` holds the values of each weather and `DAYS` the order. A visit starts in the sun. The player can also fix the weather in the options (**Weather in Malta**, saved as `OPT.weather`). The home island and Italy always have fair weather.
+
+| What changes | Where |
+| --- | --- |
+| Shadows of clouds drift over streets, houses and fields | `U.uClouds`, `U.uDrift` in `engine/materials.js` and `engine/daylight.js` |
+| Below a closed sky the sun is gone, shadows are soft and the colours are cooler | `WEATHER.dim`, called at the end of `light()` |
+| Rain falls around the camera, but not below a roof. It takes one draw call | `rain` in `engine/weather.js` |
+| Streets get darker, puddles collect in the hollows of level ground and mirror the sky and the houses | `uWeather.y` in the ground material |
+| Everything dries within about two and a half minutes. Puddles shrink to their middle | `WET`, `DRY` |
+| A rainbow stands opposite a low sun while the streets are still wet | `maltaBow` in `emma/effects.js` |
+
+All shaders read one value, `U.uWeather`: how closed the sky is, how wet the ground is, the rain, and how dark a cloud shadow is. In the console `WEATHER.set("rain")` changes the weather at once.
 
 ## Moving
 
 - After clicking Map or the minimap and closing it, press Space to jump. When you use Tab to focus a button, Space still activates that button.
-
-- `move()` splits each frame into steps of about 1/120 s, so jumps and speeds are the same on slow and fast screens. `MV.mode` says what Emma is doing: ground, slide, air, glide, fly, pound, rail, zip or swim.
-- Speeds in metres a second: walk 5, run 9.4, dash 15, fly 8.5 or 15 (fast), dive 24. They are at the top of the movement part of `move.js`.
-- Running is a switch, `MV.run`: the Run button, two quick touches of the stick, or a direction key twice; Shift runs while held. It ends when Emma stops. While she runs the same button dashes.
-- Flying opens at `FLYAT` stars (`kit.js`). Then Jump twice, or the Fly button, takes off; until then there is no Fly button.
-- Turning bends the speed instead of losing it, and Emma runs along walls. In a corner between two walls (`MV.nook`) she stops. Toys she pushes slow her down by their weight (`TOYS.load`).
-- The page never zooms: `touch-action: none` everywhere except lists, and `move.js` stops the double-tap and pinch gestures. Two fingers still move the camera closer when Emma stands still. A jump is 1.3 m high, a double jump 2.5 m.
-- The top of every solid (`W3D.block`, wide `W3D.round`) and every room holds Emma, so give solids the height that is drawn. Ledges up to 0.97 m above the feet are climbed when she jumps at them.
+- `move()` splits each frame into steps of about 1/120 s, so jumps and speeds are the same on slow and fast screens. `MV.mode` says what Emma is doing: ground, slide, air, glide, fly, pound, rail, zip or swim. `MOVES` in `emma/move.js` has one function for each of them; rails and zip lines have `ride1`.
+- Speeds in metres a second: walk 5, run 9.4, dash 15, fly 8.5 or 15 (fast), dive 24. They are at the top of `emma/move.js`.
+- Running is a switch, `MV.run`: the Run button, two quick touches of the stick, or a direction key twice; Shift runs while held. It ends when Emma stops. While he runs the same button dashes.
+- Flying opens at `FLYAT` stars (`engine/hooks.js`). Then Jump twice, or the Fly button, takes off; until then there is no Fly button.
+- Turning bends the speed instead of losing it, and Emma runs along walls. In a corner between two walls (`MV.nookT`) he stops. Toys he pushes slow him down by their weight (`TOYS.load`).
+- The page never zooms: `touch-action: none` everywhere except lists, and `emma/controls.js` stops the double-tap and pinch gestures. Two fingers still move the camera closer when Emma stands still. A jump is 1.3 m high, a double jump 2.5 m.
+- The top of every solid (`W3D.block`, wide `W3D.round`) and every room holds Emma, so give solids the height that is drawn. Ledges up to 0.97 m above the feet are climbed when he jumps at them, and up to 1.35 m when he jumps out of the water, so a quay can stand 1.1 m above the sea.
+- Whatever is laid on the ground needs the same height for the feet: `W3D.skin(points, rise)` for an outline and `W3D.rug(x, z, w, d, ry, rise)` for a rectangle, with the `rise` that is drawn. Without it the soles sink into a painted lane or a shop floor. `W3D.mass` is a solid with a top to stand on, `W3D.tread` a step with closed ends. Steps and decks that stand clear of the ground need one of these, or a `W3D.block` under them, or Emma walks in below.
+- `put0` in `game/map.js` places Emma on the paving, step or deck of the arrival point, not on the soil below it.
+- The underside of a platform stops the head, unless its thickness is `Infinity` ([Placing things](#placing-things)).
+- Bare ground steeper than 55 degrees that rises more than 1.2 m within a metre is a cliff: he cannot walk or hop up it and slides down its face. Paving, steps, roofs and mapped streets hold him as usual (`cliffAt`, `malta.onStreet`).
+- A fall of more than 3 m makes him roll while he runs or bend his knees while he stands; above 18 m/s the roll costs speed too. At the end of a run he skids to a stop in about 1.6 m.
+- Every vehicle pushes him, also when he stands still. `maltaTraffic.shove` covers the traffic and the cars with their own routes at Msida and Lija.
 - Another script can set `speed`, `vy` and `flying`; the next step goes along with it. Upward launches rise `vy * vy / 19.6` metres.
-- `RAILS` are drawn and ridden by `move.js`: "rail" points are where the feet go, "zip" points where the wire hangs. `WINDS` lift her while she glides or flies.
+- `RAILS` are drawn and ridden by `emma/move.js`: "rail" points are where the feet go, "zip" points where the wire hangs. `WINDS` lift him while he glides or flies.
 - Buttons: `PAD.add({ id, text, key, when, down, up, icon, rank })`. On phones every button has a fixed place and there are never more than five. `act` puts one on the action button. In a crowd the action button picks the person the guide names; from a scooter or the capybara it talks without getting off first.
-- The camera (end of `move.js`) looks for a free place around Emma ten times a second. `CROWNS` holds the leafy tops it should not enter.
+- The camera (`emma/camera.js`) looks for a free place around Emma ten times a second. `CROWNS` holds the leafy tops it should not enter. `sight` also stops it at the edge of a slope, behind which it would see only grass. If something still hides him, it gets a round opening (`openHole`): the chunks along the line to him and, in Malta, the street things and cars in between.
 - `ENERGY` pays for dashes and flying. It refills on the ground, in wind and over coins.
 - Stuck inside something or below the ground for 0.7 s: back to the last good spot.
 - `/#fly` opens the world with flying unlocked.
@@ -208,6 +361,14 @@ Lamps are baked into the corners of nearby meshes when a chunk is built and fade
 The stick measures movement from the first touch even near a screen edge. Opening a dialog, losing focus, rotating or hiding the page releases held controls. The left-handed setting mirrors the controls. Map pins group nearby targets into selectable lists.
 
 **Map** filters missions, friends, yuzu, lost pups, photo spots and uncollected coins. Select a pin to preview the route, distance and direction. “Show the way” sets the mission or a temporary destination. Reaching the destination or cancelling the detour brings the saved mission back. **Goals** groups missions by area and status, with progress, unlock requirements, medal targets and replay actions. Yuzu, pup and selfie missions open their own map layers directly. The pup card counts those already home, following Emma and still missing.
+
+## Things that move on their own
+
+- **Toys** (`emma/toys.js`): crates, balls, barrels and everything else Emma can push, kick, carry or throw. `TOYS.add({ kind, x, z })` places one. Each sleeps until something touches it. Only toys within 35 m exist (groups for challenges within 60 m), at most 160 of them, drawn as one mesh. They run in steps of 1/60 s. In `KINDS` every kind has its shape, weight, bounce, grip, how much of it floats, and whether it can be carried, stood on or broken.
+- **The football** (`engine/movers.js`) rolls without slipping in short steps. It bounces, leaves a wall at the angle at which it came with 60% of its speed towards the wall, rolls down slopes and is slowed by the grass. `dribble` is the touch of Emma's foot.
+- **Rides** (`emma/rides.js`): each wheel stands on the floor under it, up to 16 cm up into the body and 5 cm down (`wheelTravel`), while the body leans, dives under the brakes and bounces on its spring. The front wheel turns as far as the bend needs.
+- **Cars and buses in Malta** (`malta/vehicle-rig.js`): the body and the four wheels are separate parts. `vehicleRig.place` puts both axles on the road, every tyre finds its own height, the front wheels steer, and the body leans on damped springs. All wheels of one kind, all shadows under cars and all lamps are one draw call each.
+- **Gulls** (`GULLS` in `engine/movers.js`) are described [above](#how-the-picture-is-drawn). A gull beats its wings a few times and then glides. The home island has gulls and pigeons of its own.
 
 ## The game
 
@@ -234,10 +395,10 @@ The six guest characters host existing lights. Keep the goal IDs stable so saves
 | Samuel (Totoro) | Village near the chapel | Bring Dani’s pups home |
 | Ryo | Tokyo shops | Karaoke with Hana |
 
-- `GOALS` lists the 24 lights: when each is earned and where its arrow points. `LIGHTS` (`game.js`) gives each one the friend who asks for it, the words, and `truth`, a sentence from Emma. **Only use sentences that are already on the website or in the film**: they are about a real person.
+- `GOALS` lists the 24 lights: when each is earned and where its arrow points. `LIGHTS` (`game/story.js`) gives each one the friend who asks for it, the words, and `truth`, a sentence from Emma. **Only use sentences that are already on the website or in the film**: they are about a real person.
 - Everything the player does is asked for first by a friend (`askFor`), then guided (`plan`, `aim`, `trip`) along the paths. The guide keeps one light in mind and lets go of it after a loss.
 - One message at a time: `later()` queues a card, and cards wait until a challenge or a talk is over.
-- `PAR` and `TOP`, at the top of `quests.js`, hold every medal time and count and the speeds they are worked out from. Change the numbers there when Emma's speed changes.
+- `PAR` and `TOP`, at the top of `game/quests.js`, hold every medal time and count and the speeds they are worked out from. Change the numbers there when Emma's speed changes.
 - `TRIALS` lists the challenges. Each has a start ring (`at`: x, z, facing) and a `kind`; `KINDS` holds the rules of each kind. Play in the ring starts it. Z or Retry starts again, Escape or Leave stops it.
 - `UNLOCKS` says what opens at how many lights: glider 3, coin magnet 5, flying 8 (`FLYAT`), super jump 11, the festa 14, time of day 17, endless energy 21.
 - About 310 coins, each once. `SAVE.purse` pays for hats, coats and trails at Nico's stall.
@@ -249,11 +410,8 @@ The six guest characters host existing lights. Keep the goal IDs stable so saves
 - `FRUIT`, `LOST`, `BOUNCE` and `PADS` are the yuzu, lost pups, trampolines and boost arrows. A third number on a yuzu is its height.
 - Riding lets Emma swim, up to 40 m from land and inside the map's edge.
 - Progress is saved in the browser under `emma-world`. Nothing is sent anywhere.
-- All sound is made in the browser with Web Audio, so there are no sound files. The list of effects and their arguments is at the top of `sound.js`.
-
+- All sound is made in the browser with Web Audio, so there are no sound files. The list of effects and their arguments is at the top of `emma/sound.js`.
 - Flying challenges take off by themselves. The pins of Big strike are real toys, in the group `tumble`.
-- The numbers to tune (`TOP`, `PAR`, `RIVAL`) are at the top of `quests.js`.
-- `/#fly` in the address turns flying on, for testing.
 
 ## Roofs in the city and Tokyo
 
@@ -263,11 +421,11 @@ The six guest characters host existing lights. Keep the goal IDs stable so saves
 
 ## Travelling outside the home island
 
-Open Map and select Malta or Pompei & Vesuvio. Select a stop and press Travel. On Malta you can also tap land, zoom in on the selection and pick a street. Use Locate while in Malta to see your position. Return via Emma’s island to resume home missions. Malta has 65 stops. Tap the circular minimap to zoom to your location. Tap a street to place a pin, or choose a named stop and press Set waypoint. The pink line shows the bearing and straight-line distance. It can cross buildings and water. A waypoint clears within four metres of the destination, on travel or via Clear waypoint. The [50 highlights](MALTA.md) have their own area filters and camera targets. Around Paceville adds five local stops, including `/#steps` and `/#piazza`. Other stops contains ten more locations. Direct links include `/#beggars`, `/#paceville`, `/#swieqi`, `/#mosta`, `/#malta` (Valletta), `/#ursula` and `/#gozo`. Italy has five stops including `/#pompei` and `/#vesuvio`.
+Open Map and select Malta or Pompei & Vesuvio. Select a stop and press Travel. On Malta you can also tap land, zoom in on the selection and pick a street. Use Locate while in Malta to see your position. Return via Emma’s island to resume home missions. Malta has 67 stops. Tap the circular minimap to zoom to your location. Tap a street to place a pin, or choose a named stop and press Set waypoint. The pink line shows the bearing and straight-line distance. It can cross buildings and water. A waypoint clears within four metres of the destination, on travel or via Clear waypoint. The [50 highlights](MALTA.md) have their own area filters and camera targets. Around Paceville adds five local stops, including `/#steps` and `/#piazza`. Other stops contains twelve more locations. Direct links include `/#beggars`, `/#paceville`, `/#swieqi`, `/#mosta`, `/#malta` (Valletta), `/#ursula` and `/#gozo`. Italy has five stops including `/#pompei` and `/#vesuvio`.
 
-Malta uses metre coordinates relative to 14.15° E, 36.1° N with a 10 km eastward game offset. The extract contains 36 closed coastline rings, 100,339 footprint polygons, 42,520 road sections and 2,758 tree points. Some polygons represent whole blocks or fragments. Heights are available or derived from floor counts for 10,801 polygons. The rest use estimates. The game approximates slopes, quays and rooflines and generates exterior detailing. The street map uses a simplified coastline. Small offshore rocks can disappear at this resolution.
+Malta uses metre coordinates relative to 14.15° E, 36.1° N with a 10 km eastward game offset. The base map has 36 closed coastline rings, 100,339 footprint polygons and 42,520 road sections. The survey from the air cuts the blocks among them into houses. The game approximates slopes and quays and generates the fronts. The street map uses a simplified coastline. Small offshore rocks can disappear at this resolution.
 
-On the first visit to Malta, the game loads colour and normal maps for [Sandstone Blocks 04](https://polyhaven.com/a/sandstone_blocks_04) and [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02) from the local materials folder. Both are [CC0](https://polyhaven.com/license). The sandstone scan is a visual stand-in for [Maltese limestone](https://iugs-geoheritage.org/publications-dl/IUGS-FIRST-55-STONES-WEB-BOOK.pdf#page=27). The shader adds mortar joints and weathering. Upper floors receive a window allowance before the renderer adds balconies, planters and air conditioning. Nearby roofs can include access rooms, water tanks, aerials, clotheslines and solar panels. Roof fittings are decorative. A local raster of roof and ground heights approximates street shadows and reflections. Nearby street directions guide the placement of enclosed timber balconies, shutters and stone frames.
+On the first visit to Malta, the game loads colour and normal maps for [Sandstone Blocks 04](https://polyhaven.com/a/sandstone_blocks_04) and [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02) from the local materials folder. Both are [CC0](https://polyhaven.com/license). The sandstone scan is a visual stand-in for [Maltese limestone](https://iugs-geoheritage.org/publications-dl/IUGS-FIRST-55-STONES-WEB-BOOK.pdf#page=27). The shader adds mortar joints and weathering. Upper floors receive a window allowance before the renderer adds balconies, planters and air conditioning. Nearby roofs can include access rooms, water tanks, aerials, clotheslines and solar panels. Stair houses and water tanks on roofs are solid (`solidOnRoof` in `malta/streets/facades.js`), smaller fittings are only drawn. A local raster of roof and ground heights approximates street shadows and reflections. Nearby street directions guide the placement of enclosed timber balconies, shutters and stone frames.
 
 The St Ursula Street stop uses the [view up St Ursula Street](https://commons.wikimedia.org/wiki/File:Malta_-_Valletta_-_St._Ursula_Street_-_At_Archbishop%27s_Street.jpg) and [view along Archbishop Street](https://commons.wikimedia.org/wiki/File:Malta_-_Valletta_-_Archbishop%27s_Street_-_At_St._Ursula_Street.jpg). The [St Michael sculpture](https://www.komoot.com/highlight/5181471), corner mouldings, blue street plate, lamp, kerbs and nine parking spaces are modelled by hand. The lane follows an estimated uphill grade with a shallow crown.
 
@@ -275,19 +433,23 @@ The [visual review](MALTA-REVIEW.md) records photo references for the 50 named s
 
 At the Hypogeum, Triton Fountain, Fort Rinella, Gardjola Gardens, Spinola Bay, the Catacombs and the Red Tower the arrival camera sits slightly to one side to leave the main feature visible. The camera checks the line of sight and returns to the usual following position on movement or turning. The fountain view also rises and widens on arrival. See the [Triton comparison](TRITON-REVIEW.md) for camera positions and source photographs. For the cliff and museum reference photos see [central and southern Malta](MALTA-CENTRAL.md).
 
-The street layer uses mapped wall and tree lines, crossings, bus stops, post boxes and traffic control points. It splits long lines into short lengths that follow the ground. Some surveyed points move to the nearest kerb. The small signs are illustrative. Generated shrubs, low edges at garden parcels, painted parking spaces, drains and cables fill in missing detail. These visual details do not define navigable routes. Only the surveyed walls add collision bounds. Main street façades receive their doors, balconies and window surrounds before side walls. Smaller homes across northern coastal settlements, village terraces and urban blocks use different fallback heights.
+The street layer uses mapped wall and tree lines, crossings, bus stops, post boxes and traffic control points. It splits long lines into short lengths that follow the ground. Some surveyed points move to the nearest kerb. The small signs are illustrative. Generated shrubs, low edges at garden parcels, painted parking spaces, drains and cables fill in missing detail. These visual details do not define navigable routes. Main street façades receive their doors, balconies and window surrounds before side walls. Smaller homes across northern coastal settlements, village terraces and urban blocks use different fallback heights.
 
-The street overlay distinguishes paved footways, setts, unpaved tracks and roads without pavements. For residential ways without a width label, the builder samples the gaps to nearby footprints at five points along each section. On farmland it infers narrower lanes where the surface and width are unknown. Red and grey paving, lane markings, drains, fences, guardrails, tree placement and facade finishes are approximations. Field rows follow each parcel’s long axis. Irrigated gardens and scrub use separate ground colours.
+How all of this is drawn around Emma, and what is solid, is in [How the map is built](MALTA.md#how-the-map-is-built).
 
-Building heights are estimates where the base map lacks a value. The [Planning Authority's 2018 Digital Surface Model](https://portal.data.gov.mt/dataset/digital-surface-model-2018) includes roofs and vegetation. The height builder compares roof pixels to ten nearby road samples, excludes steep or inconsistent samples, and fits the differences to existing height labels. One fifth of labelled candidates by record offset are reserved for validation. The labels include floor counts converted to metres. With the 29 cached survey tiles, the overlay contains 43,806 new estimates. The fit used 5,904 existing labels. For the 1,510 reserved labels, mean absolute difference was 1.85 m after calibration, 3.24 m for the raw surface difference and 2.34 m for a constant equal to the median training label. This comparison cannot validate present-day physical dimensions. Authored landmarks, explicit heights and the low northern coastal settlement rule take precedence.
+The street overlay distinguishes paved footways, setts, unpaved tracks and roads without pavements. For residential ways without a width label, the builder samples the gaps to nearby footprints at five points along each section. On farmland it infers narrower lanes where the surface and width are unknown. Red and grey paving, lane markings, drains, fences, guardrails, tree placement and facade finishes are approximations. Field rows follow each parcel’s long axis. Irrigated gardens and scrub use separate ground colours. `maltaPaved()` and `maltaBrick()` in `malta/atlas.js` choose the paving: rose brick for modern villages, stone slabs inside Valletta, Mdina and the Cittadella, trodden earth for a path with no house nearby. Blocks and squares are painted 1.5 to 3.5 m wider than mapped, away from the shore, so that no strip of grass is left between two pavings.
 
-The canopy builder uses the same survey to locate 150,617 possible roadside tree crowns. It filters out mapped structures, roads and low vegetation. The renderer rejects candidates close to buildings, carriageways and guide cameras. Some vegetation is generated from the type of verge, and some unmapped structures can look like crowns in the survey. Heights, species and present-day positions remain approximate.
+Houses have the height, the roof colour and the solar panels that the official survey of 2018 shows ([Rebuilding the Malta data](#rebuilding-the-malta-data)). Of the 210,091 roofs in `roofs.bin.gz`, 147,838 belong to houses that the older map had only as part of a block. Newer buildings that OpenStreetMap knows keep their mapped height. Hand-made landmarks keep the size they were built with.
+
+Trees stand where the survey shows them: 205,543 crowns with their height, outside of roofs and roads. The renderer leaves out those too close to a wall, a carriageway or the camera of a guide stop. The species is a guess from the place and the height. 10,155 gardens and 4,858 pools come from the photo and from OpenStreetMap.
 
 Elsewhere in Malta the game places cars on selected roads from 4.8 to 8 metres wide and smaller motor scooters on roads down to 4 metres. It checks nearby junctions, building edges, steep gradients and existing spaces. Hatchbacks, saloons, estates, crossovers, vans and coupés share a procedural mesh builder. They have collision bounds, fictional plates, simplified distant models and shadows painted into the local pavement map. Locations and colours are generated scenery. These cars are stationary. They never narrow a road below the width that its traffic needs.
 
-Moving traffic follows `malta-traffic.js`. After each map refresh it turns the mapped roads into lanes: on the left, one way where the map says so, and only where a car fits between walls, steps and people. Roads with less than 3.75 m free for two directions get none. Blind ends are removed. Cars follow each other, slow down in bends, give way to main roads and roundabouts, don't enter a junction they can't leave, and stop for the player. They appear and disappear out of sight, at most 24 on desktop and 9 on phones. One bus may use the main roads.
+Moving traffic follows `malta/traffic.js`. After each map refresh it turns the mapped roads into lanes: on the left, one way where the map says so, and only where a car fits between walls, steps and people. Roads with less than 3.75 m free for two directions get none. Blind ends are removed. Cars follow each other, slow down in bends, give way to main roads and roundabouts, don't enter a junction they can't leave, and stop for the player. The stop line at a junction lies before any curve of another car. Roundabouts that the map leaves two-way are driven clockwise only (`roundabouts`). Where two carriageways would put cars that meet on one line, each lane moves to its left, or the narrower road gets no traffic (`untangle`). Cars appear and disappear out of sight, at most 24 on desktop and 9 on phones. One bus may use the main roads that leave it room to pass.
 
-At close range the cars use rounded body sections, separate wheel arches, split spokes and inset headlamps. Material tags 9 and 10 identify smooth paint and glass. The three lamp colour bytes on those vertices store a normal vector, so the lamp pass skips them. The windscreen uses its colour bytes for local coordinates and a front-facing mask. Seats, the dashboard, steering wheel and mirror are shaded silhouettes. They give the impression of depth through glass from outside the car.
+Every tyre stands on the road or paving under it, and parked cars are fitted to the ground under all four. Whatever lies flat on a road must stay within 2 cm of it: use `layFlat` in `malta/streets/furniture.js` for paint on slopes. Staircases stop at the kerb of a street that they cross. At night the headlamps lay a patch of light on the road (`beamBatch` in `malta/vehicle-rig.js`).
+
+At close range the cars use rounded body sections, separate wheel arches, split spokes and inset headlamps. On smooth paint and glass ([numbers](#the-numbers-on-a-corner) 9 and 10) the three lamp bytes store the direction of the surface, so the lamp pass skips them. The windscreen uses its colour bytes for local coordinates and a front-facing mask. Seats, the dashboard, steering wheel and mirror are shaded silhouettes. They give the impression of depth through glass from outside the car.
 
 St Ursula Street has individually graded pavement slabs and worn yellow lines. The street-facing buildings pair ochre and green timber bays with fanlights, ironwork and panelled doors. The angle of the daylight in Malta is an artistic choice to bring out the relief of the limestone and cast shadows across the street.
 
@@ -309,7 +471,18 @@ Glenn and Keith are inside Beggars Inn (`/#beggars`). Walk through the front doo
 
 Daniela, Ryo, Camilo, Kenji and Hana are on St George’s Road. The other visiting friends are spread across Malta, Gozo and the beaches. They reuse the island cast’s existing clothing and gestures. Local conversation leaves home missions, shop locations and saved progress unchanged. Resident dialogue is fictional. The name pool includes names from [Malta’s National Statistics Office](https://nso.gov.mt/wp-content/uploads/News2004_89.pdf#page=5).
 
-Each regional refresh tests walking routes against the coastline, grades, walls, parked cars and fixed characters. Where possible, walkers follow a pavement and try the opposite side when the first route is blocked. They avoid the main divided carriageways. The game reuses overlapping routes. Up to 48 people are selected for nearby rendering. The party groups follow the existing Paceville night lighting, which varies with location. Reduced motion removes their bouncing and arm movements. No extra music or effects play with the crowd.
+Every new map looks for walking routes (`refresh` in `malta/people.js`), up to 54. A route is a straight stretch that a person can walk on without meeting a wall, a parked car, a step of more than 38 cm, a carriageway with traffic or somebody who stands there; the heights along it are kept, so people climb stairs and terraces. In streets with cars they use the pavement, and the opposite one if the first is blocked. Lanes for people on foot get walkers on both sides. Routes and people that the next map has as well stay as they are.
+
+Every fourth walker has company, and groups of two or three stand talking near the guide stops and in busy lanes. People also sit on benches, on chairs and on sun beds. After dark most of them are at home, except around Paceville and Spinola Bay, but nobody leaves while Emma stands beside them.
+
+The groups that dance belong to the night in Paceville. Less motion removes their bouncing and arm movements. Who is drawn, and how, is under [People](#people).
+
+Two things in a drawing are for them:
+
+- `W3D.seats(x, z, y, ry, places, sun)` says where somebody can sit: `y` is the top of the seat, and each place is `[x, z, the way they look]` in the frame of the drawing. The benches along the streets have their seats already (`bench` in `malteseStreetSolids`). Whoever sits is only shown while the close-up layer with the bench is there. `sun` marks a sun bed, which is empty after dark.
+- `berth` in the options of `W3D.put` says how many metres passers-by keep away from the middle of something that isn't solid, like a clump of thyme. Without it they keep 0.7 m away.
+
+Don't ask for `groundH` in Malta while the scripts are still loading. The map isn't there yet, and the wrong height stays in the table until the end of the loading, so whatever is placed in between sinks.
 
 ### Pompeii and Vesuvius
 
@@ -317,26 +490,28 @@ See the [ruins and reference photographs](POMPEI.md) for the Forum, Via dell’A
 
 ### Rebuilding the Malta data
 
-The game ships with the generated files. To refresh them, put these inputs together in a separate directory.
+The game ships with the generated files. They are made in three steps.
+
+**1. The base map.** Put these files together in a separate directory.
 
 - Save [Geofabrik's Malta OpenStreetMap extract](https://download.geofabrik.de/europe/malta.html) as `malta.pbf`.
 - Get the Malta entries from the [Microsoft Global ML Building Footprints catalogue](https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv). Keep the compressed files as `part-122012100.csv.gz` and `part-122012102.csv.gz`. The builder prefers mapped buildings over overlapping satellite detections.
 - Download the Mapzen Skadi tiles [N35E014.hgt.gz](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N35/N35E014.hgt.gz) and [N36E014.hgt.gz](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N36/N36E014.hgt.gz).
 
-From the project root run the following with Python 3.10 or newer.
-
 ```sh
 python3 -m venv /tmp/malta-tools
-/tmp/malta-tools/bin/pip install osmium 'shapely>=2' numpy scipy rasterio
+/tmp/malta-tools/bin/pip install osmium 'shapely>=2' numpy scipy rasterio pillow
 /tmp/malta-tools/bin/python tools/build-malta.py /path/to/inputs
 /tmp/malta-tools/bin/python tools/build-malta-streets.py /path/to/inputs
-/tmp/malta-tools/bin/python tools/build-malta-heights.py /path/to/survey-cache --download
-/tmp/malta-tools/bin/python tools/build-malta-canopy.py /path/to/survey-cache
 ```
 
-Build the street and height overlays after rebuilding the base atlas. The canopy step needs the complete cache of survey tiles selected by the height builder. The height overlay stores metre estimates keyed by footprint offsets and checks the uncompressed atlas length on load. The builder caches reduced two-metre GeoTIFF tiles from the [government WCS](https://malta.coverage.wetransform.eu/dsm_1m_2018/ows?SERVICE=WCS&VERSION=2.1.0&REQUEST=GetCapabilities). Omit `--download` to use an existing cache. Rebuilds with a partial cache will cover fewer areas. Neither the survey tiles nor any reference photographs are shipped with the game.
+**2. The survey from the air.** [`tools/malta-survey`](../tools/malta-survey/README.md) compares every building with the official aerial photo and laser heights of 2018. It cuts blocks into their houses, gives them heights, roof colours and solar panels, moves or removes wrong satellite outlines, and adds missing houses, pools, gardens and trees. Its README has the commands, the times and the file formats. It starts from the map of commit `db20098`, so the numbers of the footprints that hand-made places use stay the same.
 
-Keep the [data credits and licence links](../public/world/malta/credits.txt) with the outputs. Bump the data URL version in `malta.js` when refreshing the binary. Check each arrival, including the pub doorway and Mosta square, as updated footprints may change the available space.
+**3. The streets.** The mapped centre lines and the outlines of the houses are a metre or two apart in places, so a street could run through a front. The survey calls `tools/fit-malta-streets.py` at its end. The tool moves the centre lines between the houses (at most about 4.5 m, shared junction points together), sets the width that fits, and rewrites `islands.bin.gz`, `streets.bin.gz` and `districts.json.gz`. Run it by itself only after the [street names](STREETS.md#rebuilding-the-layer) were made again. Streets around places built by hand keep their position: they are listed in `HAND_MADE` in `tools/malta-survey/hand_made.py`. Add a circle there when a new place depends on the mapped street, and an edge in `RAMPARTS` for a wall that a street has to pass. `--check` reads and writes the files without a change and compares every byte. A road carries its fitted width in `val` and the width of the map in `wide`.
+
+Google's satellite pictures are not a source: its [terms](https://cloud.google.com/maps-platform/terms/maps-service-terms) forbid tracing or digitising them. No photo and no survey tile is shipped with the game, only the values taken from them.
+
+Keep the [data credits and licence links](../public/world/malta/credits.txt) with the files. Raise the version of each changed file in `MALTA_FILES` at the top of `index.html`. Check each arrival, including the pub doorway and Mosta square, as changed outlines can take up the space.
 
 ## Adding a place
 
@@ -349,6 +524,25 @@ Keep the [data credits and licence links](../public/world/malta/credits.txt) wit
 
 The home island includes hills, city and Tokyo. Malta and Pompei use the separate region selector.
 
-After changing a file in `public/world/`, raise its `?v=` number in `index.html`. After using a model that was not on the island before, run `python3 tools/pack-world.py` and raise the number of `world.pack` too: a model that is not in the pack is not drawn.
+The scripts need no version number: the published page loads one file whose name changes with its content. After changing a style sheet or a data file, raise its `?v=` number where it is loaded. After using a model that was not on the island before, run `python3 tools/pack-world.py` and raise the number of `world.pack` too: a model that is not in the pack is not drawn.
 
 All scripts share one global scope: two files must not declare the same top-level name, or the page does not load.
+
+## Testing without sound
+
+The page makes sound as soon as something is tapped. Every test browser starts silent, with all three of these set before the page loads:
+
+```js
+localStorage.setItem('emma-options', JSON.stringify({ music: 0, fx: 0 }))   // both volumes
+localStorage.setItem('emma-world', JSON.stringify({ mute: true }))          // the sound button
+window.AudioContext = window.webkitAudioContext = undefined                 // no audio at all
+```
+
+In Playwright this belongs into `page.addInitScript`, and Chrome also gets the argument `--mute-audio`. `tools/review-malta.mjs` does the same.
+
+Useful in the console of the development page:
+
+- `ready` is true when the first picture stands. `settle(x, z)` builds everything around a point, `put0({ id, name, at: [x, z, facing] })` moves Emma there.
+- `setLevel(n)` sets the quality step (0 is the best); `gl.info.render` has the calls and triangles of the last pass.
+- `floorAt(x, z, y)` tells what carries Emma at a point. `farCity.squares`, `farCity.stats`, `maltaCanopy.standing` and `maltaTraffic.lanes` are only there for checks like these.
+- `/#fly` unlocks flying, `/?seed=1234#tokyo` changes the generated details, `/#malta/40600/19580` starts at a place by its coordinates.

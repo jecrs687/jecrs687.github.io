@@ -1,11 +1,14 @@
 """Repairs the original Emma and writes public/film/emma.bin.
 
     /Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 --python tools/emma/build.py -- [output.bin]
+    python3 tools/pack-world.py          # the island reads its copy of emma.bin from public/world/world.pack
 
 The original model (read from git, commit SOURCE) is a soup of loose triangles with a blurry painted texture: it cracks, tears
 at the elbows, has mitten hands and glasses without temples. This keeps its shape and its hair, and rebuilds what is broken:
 the soup is wrapped into one closed surface (dilate, fill, erode on a distance grid), cut into head, T-shirt, trousers and
 shoes, and thinned into facets. Arms, hands and glasses are modelled anew on the original's measurements.
+The hair keeps its dark facets. The light grey ones, which were scalp in the old texture, take the colour of their neighbours,
+and a closed dark layer just under the shards leaves no gap to look through.
 The joints are the ones the poses and props in public/film/emma.js were made for: keep BONES. Units are metres; Emma stands on
 y = 0 and looks along +z. The face and the capybara are painted at run time on the "face" and "print" parts.
 """
@@ -213,12 +216,49 @@ while True:                                                            # islands
     lab = new
 island = np.bincount(lab[vt[:, 0]], area, len(lab))[lab[vt[:, 0]]]; mid = tri.mean(1); beside = (mid[:, 2] > .0) & (mid[:, 1] < .885)
 keep = (area > 6e-6) & (thin > .0022) & (island > np.where(beside, .004, 2.5e-4)) & ~((mid[:, 1] < .885) & ((HEAD(mid) < .006) | ((mid[:, 2] > .035) & (np.abs(mid[:, 0]) > .15)))); print("  hair: kept", keep.sum(), "of", len(Tr), "facets"); tri, n, col = tri[keep], n[keep], col[keep]
-print("hair"); HAIR = wrap(P, Tr, (-.36, .6, -.37), (.36, 1.27, .34), .0065, .013, blur=1)
-n /= np.linalg.norm(n, axis=1, keepdims=True); add("hair", tri.reshape(-1, 3), np.repeat(n, 3, 0), np.repeat(col, 3, 0), only("head")(tri.reshape(-1, 3)), np.arange(len(tri) * 3).reshape(-1, 3))
-def scalp(p): az = np.abs(np.arctan2(p[..., 0], p[..., 2] + .02)); return smax(_head(p) - .005, np.interp(az, [0, .6, 1., 1.3, 1.7, 2., 2.4, 3.15], [.987, .977, .94, .9, .895, .8, .705, .69]) - p[..., 1], .006)
-under = lambda p: np.minimum(smax(HAIR(p) + .005, -(HEAD(p) + .004), .002), scalp(p))
-g = Grid((-.34, .62, -.35), (.34, 1.25, .32), .0065, under); pts, quads = surface_nets(g); p, t = decimate(pts, quads, 2200 / (2 * len(quads))); tri = p[t]
-tone = rng.random(len(t))[:, None]; add("hair", tri.reshape(-1, 3), np.repeat(g.grad(tri.mean(1)), 3, 0), np.repeat(rgb("#15161a") + (rgb("#2b2b30") - rgb("#15161a")) * tone, 3, 0), only("head")(tri.reshape(-1, 3)), np.arange(len(t) * 3).reshape(-1, 3))
+n /= np.linalg.norm(n, axis=1, keepdims=True); mid = tri.mean(1)
+def nearest(at, k):                                                   # for each point: its k nearest neighbours among the points at
+    from mathutils import kdtree; t = kdtree.KDTree(len(at)); [t.insert(q, i) for i, q in enumerate(at.tolist())]; t.balance(); return lambda p: np.array([[i for _, i, _ in t.find_n(q, k)] for q in p.tolist()])
+def linear(c): c = c / 255; return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+grey = linear(col) @ V(.2126, .7152, .0722) > .03                     # light squares left by the old painted texture: they take the tone of the dark facets around them
+col[grey] = col[~grey][nearest(mid[~grey], 6)(mid[grey])].mean(1); print("  hair:", grey.sum(), "grey facets darkened")
+
+# the shape of the hair as seen from the middle of the head: how far out it reaches in every direction
+print("hair"); HAIR = wrap(P, Tr, (-.36, .6, -.37), (.36, 1.27, .34), .0065, .013, blur=1); CORE = V(0, .93, -.02)
+def reach(fn, u):                                                     # from outside inwards, the first point inside fn
+    r = np.arange(.40, .1, -.002); q = np.stack([fn(CORE + u * x) for x in r]) < 0; return np.where(q.any(0), r[q.argmax(0)], 0)
+def scalp(u): az = np.abs(np.arctan2(u[:, 0], u[:, 2])); q = CORE + u * reach(HEAD, u)[:, None]; return q[:, 1] > np.interp(az, [0, .6, 1., 1.3, 1.7, 2., 2.4, 3.15], [.987, .977, .94, .9, .895, .8, .705, .69])
+i = np.arange(16000) + .5; y = 1 - i / 8000; a = i * np.pi * (1 + 5 ** .5); ALL = np.stack([np.sqrt(1 - y * y) * np.cos(a), y, np.sqrt(1 - y * y) * np.sin(a)], 1)
+near = nearest(ALL, 37)(ALL)                                          # a round patch of directions, about 6 cm wide on the hair
+out, skull = reach(HAIR, ALL), reach(HEAD, ALL); hairy = (out > skull + .004) | scalp(ALL); out = np.maximum(out, skull)
+closed = out[near].max(1)[near].min(1)                                # dents and cracks narrower than the patch are filled
+inside = hairy[near].mean(1) > .97; inner = np.where(inside, closed[near[:, :19]].min(1) - .004, reach(face, ALL) - .012)
+most = np.where(inside, closed[near].mean(1) + .012, 9)               # the fringe and the ends keep their length
+
+# shards that stick out like loose paper are pulled in to the others, and all of them face outwards
+def pulled(p):
+    d = p - CORE; r = length(d); u = d / r[:, None]; return CORE + u * np.minimum(r, most[nearest(ALL, 1)(u)[:, 0]])[:, None]
+far = length(tri.reshape(-1, 3) - pulled(tri.reshape(-1, 3))) > 0; print("  hair:", far.sum(), "of", len(far), "corners pulled in"); tri = pulled(tri.reshape(-1, 3)).reshape(-1, 3, 3)
+n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12); mid = tri.mean(1); inward = (n * (mid - CORE)).sum(1) < 0; tri[inward], n[inward] = tri[inward][:, ::-1], -n[inward]
+add("hair", tri.reshape(-1, 3), np.repeat(n, 3, 0), np.repeat(col, 3, 0), only("head")(tri.reshape(-1, 3)), np.arange(len(tri) * 3).reshape(-1, 3))
+
+# under them one closed dark layer: a faceted ball drawn in to just below the shards, so a crack shows hair and never skin or sky
+def ball(f):
+    g = (1 + 5 ** .5) / 2; c = np.array([(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)], float)
+    faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    P, T = [], []
+    for a, b, d in faces:
+        at = {}
+        for i in range(f + 1):
+            for j in range(f + 1 - i): at[i, j] = len(P); P.append((c[a] * (f - i - j) + c[b] * i + c[d] * j) / f)
+        for i in range(f):
+            for j in range(f - i):
+                T.append((at[i, j], at[i + 1, j], at[i, j + 1]))
+                if i + j < f - 1: T.append((at[i + 1, j], at[i + 1, j + 1], at[i, j + 1]))
+    P = np.array(P); P /= np.linalg.norm(P, axis=1, keepdims=True); u, inv = np.unique(np.round(P, 6), axis=0, return_inverse=True); return u, inv.ravel()[np.array(T)]
+u, t = ball(12); own = np.random.default_rng(12); u += own.normal(size=u.shape) * .018; u /= np.linalg.norm(u, axis=1, keepdims=True); i = nearest(ALL, 1)(u)[:, 0]; p = CORE + u * inner[i][:, None]
+t = t[inside[i][t].any(1)]; tri = p[t]; n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); n /= np.linalg.norm(n, axis=1, keepdims=True); tone = own.random(len(t))[:, None]; print("  hair:", len(t), "facets in the closed layer")
+add("hair", tri.reshape(-1, 3), np.repeat(n, 3, 0), np.repeat(rgb("#15161a") + (rgb("#2b2b30") - rgb("#15161a")) * tone, 3, 0), only("head")(tri.reshape(-1, 3)), np.arange(len(t) * 3).reshape(-1, 3))
 
 # ---------- glasses: the original round black frame, with temples that reach the ears; and the thick black brows ----------
 print("glasses"); INK = "#121214"

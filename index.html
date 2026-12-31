@@ -33,18 +33,40 @@
     var LOAD = { at: 0, text: "", failed: false, last: Date.now(), beats: [] }, ZIP = typeof DecompressionStream === "function";
     function worldLoad(u, text) { if (LOAD.failed) return; LOAD.at = Math.max(LOAD.at, u); LOAD.text = text || LOAD.text; LOAD.last = Date.now(); var l = document.getElementById("loader"); if (!l) return; l.style.setProperty("--u", LOAD.at); var t = document.getElementById("ldText"); if (t && t.textContent !== LOAD.text) t.textContent = LOAD.text; }
     (function beat(was) { requestAnimationFrame(function (now) { if (was) LOAD.beats.push(now - was); if (LOAD.beats.length < 60 && LOAD.at < .55) beat(now); }); })(0);   // how often this screen asks for a picture
-    var PACKED = location.search[1] === "/" ? null : fetch(ZIP ? "/world/world.pack?v=1" : "/film/props.bin").then(async function (r) {
+    var PACKED = location.search[1] === "/" ? null : fetch(ZIP ? "/world/world.pack?v=2" : "/film/props.bin").then(async function (r) {
       if (!r.ok) throw new Error(r.url + " " + r.status); var total = +r.headers.get("content-length") || (ZIP ? 623000 : 3231336), rd = r.body.getReader(), parts = [], got = 0;
       for (;;) { var q = await rd.read(); if (q.done) return new Blob(parts); parts.push(q.value); got += q.value.length; worldLoad(.04 + .5 * Math.min(1, got / total), "Packing the lanterns"); }
     }); if (PACKED) PACKED.catch(function () {});
+    // The map of Malta comes along in the same moment, unless the link opens the home island or Italy
+    // (the rule of journeys.initial). malta/atlas.js reads it.
+    var MALTA_FILES = {
+      islands: "islands.bin.gz?v=4",
+      ground: "ground.bin.gz?v=1",
+      streets: "streets.bin.gz?v=8",
+      roofs: "roofs.bin.gz?v=1",
+      canopy: "canopy.bin.gz?v=2",
+      land: "land.webp?v=1",
+      districts: "districts.json.gz?v=3",
+    }, MALTA_EARLY = {};
+    function maltaFile(name) {
+      return fetch("/world/malta/" + MALTA_FILES[name]).then(function (r) {
+        if (!r.ok) throw new Error(r.url + " " + r.status);
+        return r.arrayBuffer();
+      });
+    }
+    (function (stop) {
+      var elsewhere = /^(hills|city|tokyo|fly|pompei|via|anfiteatro|vesuvio|somma)$/.test(stop);
+      if (location.search[1] === "/" || elsewhere && stop !== (history.state || {}).worldStop) return;
+      for (var name in MALTA_FILES) (MALTA_EARLY[name] = maltaFile(name)).catch(function () {});
+    })(location.hash.slice(1));
   </script>
   <link rel="preload" as="image" href="/world/run.webp?v=1" />
   <link rel="preload" as="font" type="font/woff2" href="/world/lib/dela.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/world/lib/zen-700.woff2" crossorigin />
   <link rel="stylesheet" href="/world/lib/fonts.css?v=1" />
-  <link rel="stylesheet" href="/world/world.css?v=15" />
-  <link rel="stylesheet" href="/world/guide.css?v=8" />
-  <link rel="stylesheet" href="/world/journeys.css?v=12" />
+  <link rel="stylesheet" href="/world/ui/world.css?v=16" />
+  <link rel="stylesheet" href="/world/ui/guide.css?v=8" />
+  <link rel="stylesheet" href="/world/ui/journeys.css?v=12" />
   <style>
     /* the loader: Emma and the capybara run under a string of lanterns that light up one by one, from night to sunrise */
     #loader { --u: 0; position: fixed; inset: 0; z-index: 9; display: grid; grid-template-rows: 1fr auto 1fr; justify-items: center; align-items: center; padding: max(16px, env(safe-area-inset-top)) 24px max(16px, env(safe-area-inset-bottom)); overflow: hidden; text-align: center; background: linear-gradient(#0f1538, #3a3a78 70%, #6a4a86); color: #fffdf4; transition: opacity .6s; }
@@ -127,66 +149,91 @@
   var OFFLINE = "The world could not load. Check your connection and try again.";
 </script>
 <script src="/world/lib/three.min.js?v=149" onerror="worldFail(OFFLINE)"></script>
-<script src="/film/emma.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/landscape.js?v=12" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/engine.js?v=37" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/details.js?v=8" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/surfaces.js?v=27" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/daylight.js?v=2" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/kit.js?v=15" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/places.js?v=18" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/sound.js?v=15" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/game.js?v=18" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/guests.js?v=10" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/world.js?v=35" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/move.js?v=25" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/quests.js?v=18" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/festa.js?v=19" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/juice.js?v=17" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/toys.js?v=15" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/rides.js?v=18" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/hills2.js?v=17" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/town2.js?v=16" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/guide.js?v=8" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/flora.js?v=11" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/visibility.js?v=8" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/optics.js?v=13" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/lighting.js?v=13" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/wardrobe.js?v=8" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-cars.js?v=10" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/maltese.js?v=24" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/beggars.js?v=10" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/triton-plaza.js?v=6" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/triton-water.js?v=4" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/valletta-sights.js?v=6" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-heritage.js?v=8" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-sites.js?v=13" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/central-sights.js?v=6" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/northern-sights.js?v=4" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/spinola.js?v=1" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/harbour-sights.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/st-julians-sights.js?v=1" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/valletta-walls.js?v=1" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-stairs.js?v=2" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/valletta-churches.js?v=1" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-landmarks.js?v=9" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/st-johns.js?v=2" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/mercury.js?v=1" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/piazza.js?v=2" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/paceville.js?v=7" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-streets.js?v=21" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-canopy.js?v=6" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-roads.js?v=3" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/streetscape.js?v=10" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/swieqi.js?v=2" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-districts.js?v=4" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta.js?v=33" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/vesuvio.js?v=10" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-guide.js?v=14" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-people.js?v=5" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/malta-traffic.js?v=1" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/local-map.js?v=3" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/journeys.js?v=24" onerror="worldFail(OFFLINE)"></script>
-<script src="/world/start.js?v=18" onerror="worldFail(OFFLINE)"></script>
+<script src="/film/emma.js?v=8" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/textures.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/terrain.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/cells.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/models.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/builder.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/signs.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/materials.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/ground-map.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/chunks.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/collisions.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/sea.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/fittings.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/surfaces.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/daylight.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/hooks.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/island/places.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/emma/sound.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/game/story.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/island/guests.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/scene.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/lights.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/crowd.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/movers.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/game/map.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/emma/controls.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/emma/move.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/emma/feet.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/emma/face.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/emma/poses.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/emma/camera.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/game/quests.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/game/festa.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/emma/effects.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/emma/toys.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/emma/rides.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/island/hills.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/island/town.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/game/guide.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/flora.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/culling.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/reflections.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/picture.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/engine/weather.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/emma/wardrobe.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/cars.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/vehicle-rig.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/facades.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/st-julians/beggars.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/valletta/triton-plaza.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/valletta/triton-water.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/valletta/valletta.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/sights/heritage.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/sights/sites.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/sights/central.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/sights/northern.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/st-julians/spinola.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/sights/harbour.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/st-julians/st-julians.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/valletta/walls.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/stairs.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/valletta/churches.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/sights/landmarks.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/valletta/st-johns.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/st-julians/mercury.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/st-julians/piazza.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/st-julians/paceville.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/streets.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/tree-forms.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/canopy.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/roads.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/pavements.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/pools.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/furniture.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/swieqi.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/shops.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/streets/districts.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/atlas.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/far-city.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/italy/vesuvio.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/stops.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/people.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/traffic.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/minimap.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/game/journeys.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/game/start.js" onerror="worldFail(OFFLINE)"></script>
 </body>
 </html>

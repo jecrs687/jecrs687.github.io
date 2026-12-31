@@ -1,95 +1,67 @@
-# Performance Optimization Guide
+# Performance
 
-## Overview
-This document outlines the performance optimizations implemented in the portfolio application.
+What keeps the site fast, and what to keep in mind when you change it. The game on the home page comes first, the website behind `/app.html` after it.
 
-## Code Splitting
-- **Lazy Loading**: All page components are lazy-loaded using React.lazy()
-- **Route-based Splitting**: Each route loads only necessary code
-- **Vendor Chunks**: Third-party libraries split into logical chunks:
-  - `react-vendor`: React core libraries
-  - `three-vendor`: Three.js alone, shared with the square test page
-  - `3d-vendor`: React Three Fiber
-  - `animation-vendor`: Framer Motion and React Spring
-  - `charts-vendor`: Recharts library
+## The game
 
-## Bundle Optimization
-- **Terser Minification**: Production builds use Terser for optimal minification
-- **Tree Shaking**: Unused code automatically removed
-- **Drop Console**: Console statements removed in production
-- **Chunk Size Monitoring**: Warning threshold set at 1000kb
+### One frame
 
-## 3D rendering
+60 pictures a second leave 16.7 ms for each. The work is spread like this:
 
-A local map refresh within 174 m of Triton Fountain creates four drawables for the bronze group, outer basin, streams and spray. Refreshing outside this radius or leaving Malta disposes of them. The streams stop drawing at 108 m. Spray stops at 44 m on low settings and 79 m otherwise. Supported desktops reuse the existing mirror pass within 44 m of the pool. Phones use a sky approximation. The time uniform stays still with reduced motion. The skyline shader suppresses simplified blocks where the regional mesh already draws the full building footprint, so the boxes no longer obscure oblique façades.
+- **Quality.** The picture gets simpler by itself when frames take too long, and the player has two sliders ([Quality steps](WORLD.md#quality-steps)). Read `PICTURE` in new code and skip work that the current step does not show.
+- **Building the world.** Chunks, the map of Malta and the far city are built a few milliseconds per frame, the nearest or most urgent part first. Journeys build everything at once behind the curtain.
+- **No new objects per frame.** Buffers, lists and vectors are kept and reused. Garbage collection shows as a jump of the picture.
+- **Drawing.** Everything of one layer and place is one mesh. People, wheels, coins, lamps, trees and toys are drawn as many copies with one call.
 
-The [Malta guide](MALTA.md) filters the existing pins and destination buttons in the browser. Custom buildings share the regional geometry buffer. Finer details such as netting, guard rails and roof plumbing are reserved for nearby views. Mercury Tower uses a lower-resolution silhouette in the distance. Regional fog uses horizontal distance so that flying high above a roof preserves detail directly below.
+`gl.info.render` has the calls and triangles of the last pass. For the whole frame set `gl.info.autoReset = false` and reset it yourself. For the graphics card, time a frame with a `readPixels` at its end, because otherwise the page does not wait for it. Compare two versions on the same machine, in turn, more than once.
 
+### The map of Malta
 
-- Vite groups the React graphics and chart libraries by package. Check that `dist/app.html` omits both optional bundles from its preload list. The island builds as a single tree-shaken module. Its vendored Three.js remains a separate classic script.
-- The five local landscape maps transfer about 983 KB on desktop or 242 KB on compact devices. The compact atlases and panorama need a quarter as many texels. The street and sea share one reflection target, enabled only on the desktop post-processing path.
-- On the island, static prop details merge into scenery batches. Emma's outfit shares her skeleton. Each close friend has one moving bounding sphere for camera culling and rejoins the shared crowd at a distance.
-- The React hero draws 72 petals as one instanced mesh, caps pixel ratio at 1 on compact displays and 1.5 elsewhere, and switches to on-demand rendering off screen or with reduced motion.
-- See [World rendering](WORLD.md#how-the-picture-is-drawn) for adaptive resolution, near and far mesh quantization, visibility, post-processing, texture compression and the direct-render fallback.
+[How the map is built](MALTA.md#how-the-map-is-built) explains the window, the slices and `show()`.
 
-### Cost of the December 2026 look
+- Houses, streets and street objects are sorted into cells of 20 m and joined into a few meshes, each with an origin of its own so that positions keep their full precision. The camera and the shadows skip the cells they cannot see, and what is left is one draw call per mesh ([Long meshes in cells](WORLD.md#how-the-picture-is-drawn)).
+- The next window lies up to 24 m ahead on a straight walk, so a new one is needed every 60 m rather than every 36 m. Large houses that did not change are copied from the last window instead of being built again.
+- The picture of streets and gardens is a canvas of 1024 × 1024 pixels for 400 m, on phones 640 × 640. Roof heights and tint use another one of 1024 × 1024, on phones 512 × 512. At long distances the window is 600 m and both have half as many pixels again in each direction. The fourth channel of the first one holds the soft shadow under parked cars.
+- Only tiles of 1024 m around Emma are unfolded from the map data. That happens a few milliseconds per frame while Emma comes nearer (`openAhead` in `malta/atlas.js`), and they stay open until they are 600 m out of reach, because every search with another radius would otherwise unfold them again. Leaving Malta drops them and disposes of the meshes.
+- Heights east of the home island come from one table of 512 × 512 samples, two metres apart (`gridH` in `engine/terrain.js`). Nothing else needs a height cache.
+- Shop names share one sheet of 1024 × 1024 pixels, half as high on phones. There are two sheets: one for the map in view and one for the next.
+- Trees share two meshes and one set of arrays, at most 220 trees (110 on phones). The shadow pass draws only the near ones.
+- The minimap keeps a square of 280 m on a canvas of 560 × 560 pixels, draws it again after 40 m and moves the arrow at most 15 times a second.
+- The far city is built once per square and sorted into cells of 128 m. It hands its corners to the graphics card and frees the copy in the page; both are made again after a lost graphics context. After a journey the squares in sight are complete before the picture appears.
+- Small things such as netting, guard rails and pipes belong into the near layer only.
+- Triton Fountain exists within 174 m. Its streams stop at 108 m, the spray at 79 m (44 m on phones).
 
-Median time for one frame on an Apple M4 Pro, 1512 × 860 window at double pixel density, Chrome, measured with every frame finished before the next one starts:
+### Textures and lights
 
-| Place | Best, before | Best, now | Third step, before | Third step, now |
-| --- | --- | --- | --- | --- |
-| Valletta | 6.5 ms | 7.7 ms | 3.3 ms | 4.4 ms |
-| Paceville | 8.1 ms | 9.2 ms | 4.7 ms | 5.6 ms |
-| Swieqi | 7.8 ms | 8.6 ms | 4.0 ms | 5.2 ms |
-| Spinola | 6.1 ms | 8.1 ms | 3.3 ms | 4.0 ms |
-| Mdina | 6.4 ms | 7.3 ms | 3.0 ms | 4.0 ms |
+- No material may read more than 16 pictures; ground and houses read 15.
+- Street lamps are painted into the light map of the streets. They cost nothing per lamp ([Night light](WORLD.md#night-light)).
+- Weather costs next to nothing: one more value in the shaders that exist anyway, and one draw call while it rains (5,200 drops, 1,500 on phones).
+- `loadPicture(url)` in `engine/textures.js` decodes large pictures outside the frame and closes the bitmap after the upload.
+- `homeGround()` in `engine/ground-map.js` paints the ground of the home island when something first asks for it, so a start in Malta skips it.
+- One mirror pass serves streets, coast and fountain, a third of the picture in each direction. The sea copies the picture for refraction only near a shore.
 
-60 frames a second need 16.7 ms. The larger costs are the half-float picture and its two-sample edge smoothing (about 1.5 ms each). The best step draws at 1.4 pixels per CSS pixel instead of 1.5, and the last pass sharpens. The sea copies the picture for refraction only within 29 m of the shore in Malta. The shore map stops at 30 m there, so the earlier 42 m test copied it everywhere.
+### What is loaded
 
-Traffic and the rebuilt Spinola Bay were measured against the version before them at 1440 × 900, one pixel per CSS pixel, on the best level (two runs each, median per frame): Spinola 6.2–7.1 ms before and 7.6–7.7 ms after. Paceville, Balluta and Valletta stayed within .5 ms. Moving the cars takes about .6 ms per step at Spinola and less than .1 ms in the other places measured. Building the lanes takes 2–17 ms per map refresh.
+Sizes as sent, in KB of 1000 bytes:
 
-The Quality and Distance sliders ([World](WORLD.md#quality-and-distance)) let the player trade picture for speed. At 100% distance the regional map grows from 400 to 600 m.
+| Files | Desktop | Phones |
+| --- | ---: | ---: |
+| `world.pack`: Emma and the models | 615 | 615 |
+| Map of Malta: `islands` 5,538, `streets` 1,700, `canopy` 888, `ground` 647, `land` 450, `roofs` 391, `districts` 40 | 9,655 | 9,655 |
+| `public/world/landscape/`: ground, buildings, sky | 983 | 242 |
+| `malta/materials/`: paving and limestone | 1,167 | 125 |
 
-St John's Square loads `malta/stjohns/` when the player comes near it. Phones take the smaller files.
+- When a page starts in Malta, the script at the top of `index.html` asks for the seven map files at once, beside the game's scripts. `MALTA_FILES` in that script holds their names and versions, and `maltaFile(name)` is the only place that downloads them. A link to the home island or Italy leaves them out until the player travels.
+- The map files unfold to about 23 MB, which stay in memory for the next visit. The game starts without the smaller ones if they fail.
+- St John's Square loads `malta/stjohns/` when the player comes within 170 m. Phones take smaller pictures.
+- The overview of Malta uses the small `coasts.json` and `routes.json` (167 KB).
+- The published game is one module without the parts that nothing uses. Three.js stays a script of its own.
 
-## Runtime Optimizations
-- **React.memo**: Consider wrapping frequently rendered components
-- **useCallback**: Memoize callback functions to prevent unnecessary re-renders
-- **useMemo**: Memoize expensive computations
-- **Debouncing**: Search and filter operations use debouncing
+## The website
 
-## Asset Optimization
-- **Image Optimization**: Use WebP format for images when possible
-- **Lazy Loading Images**: Images load as they enter viewport
-- **Font Loading**: Fonts loaded asynchronously to prevent render blocking
-
-## API Optimization
-- **Request Caching**: API responses cached to reduce network calls
-- **Fallback Data**: Offline fallback data for GitHub and Dev.to
-- **Parallel Requests**: Multiple API calls executed in parallel
-- **Request Timeouts**: 10-second timeout to prevent hanging
-
-## Regional game data
-
-The default Paceville start loads the Malta atlas on entry. The minimap caches a 280 m square in a 560 × 560 canvas, resamples it after a 40 m move on either axis and updates the player overlay at most 15 times per second. Opening the Malta overview uses simplified coastline and main road files. Travel to Malta or zoom to street detail to fetch the 4.82 MB compressed atlas. The browser retains about 20.26 MB of decoded binary data for repeat visits. Only nearby 1,024 m tiles expand into feature arrays. Leaving Malta clears these arrays and disposes of the large building mesh. A moving 400 m canvas combines the local land use, paving and road masks. See [World](WORLD.md#rebuilding-the-malta-data) for the build recipe.
-
-The first visit to Malta also loads four local WebP surface maps, roughly 1.1 MB in full resolution or 124 KB on the compact setting. Roof heights and tint share a canvas of 1024 × 1024 pixels, or 512 × 512 on low settings. Its coverage of 400 m (600 m at long distances) moves with the paving mask. Both refresh after a 60 m move on either axis. The pavement alpha channel holds vehicle contact shadows. Nearby parked cars use detailed wheels and lamps, with simplified geometry in distant chunks.
-
-Four optional layers load in parallel with the base map. `streets.bin.gz` adds about 1.27 MB for land use, road tags and street details. `heights.bin.gz` holds metre estimates keyed by existing footprint offsets. `canopy.bin.gz` adds about 653 KB of tree candidates. The 40 KB `districts.json.gz` layer supplies street names, destinations and venue points. Opening Malta on the map can request this layer separately before street zoom. The game can still start if any of these requests fail. Nearby shop lettering shares one reusable 1024 × 512 texture with up to 18 names on low settings and 36 otherwise. Leaving Malta disposes of the lettering geometry. The ground mesh reserves 280 slots on all devices so the highest draw distance and retention margin fit while moving. Only nearby tiles expand into feature arrays. One batched mesh holds the leaf sprays, with up to 70 survey or mapped trees on low settings or 135 otherwise. Procedural verge planting shares the leaf vertex budget. The previous geometry is disposed of on a regional rebuild or departure. Street furniture shares the large building mesh. Road detailing processes the closest segments first and uses separate vertex allowances for vegetation and surfaces. The terrain-grid cache lives for one rebuild of the 400 m local map. The distant terrain keeps the same 136 intervals per axis, with 7 m spacing in the central 308 m and a gradual increase in spacing across bays. Shared terrain vertices smooth the sunlight across distant headlands. Skyline buildings keep flat faces. The normal buffer uses 12 bytes per vertex for both, about 220 KiB for the terrain alone. The grid refreshes after a 160 m displacement.
-
-The 2048 × 2048 static sign atlas packs signs of similar heights into rows. When another row no longer fits, smaller graphics can use free width in taller rows. The terrain rebuild shares a single clearance test across trees, walls, street objects and nearby shopfronts. The test uses the current room and shop rectangles. It runs during regional rebuilds.
-
-## Monitoring
-- Use browser DevTools to:
-  - Monitor bundle sizes
-  - Check network performance
-  - Analyze rendering performance
-  - Identify memory leaks
-
-## Best Practices
-1. Keep component tree shallow
-2. Avoid inline function definitions in JSX
-3. Use production builds for deployment
-4. Enable HTTP/2 on server
-5. Implement service workers for offline support
-6. Use CDN for static assets
+- Every page is loaded when it is opened (`React.lazy` in `src/App.tsx`).
+- `manualChunks` in `vite.config.ts` keeps libraries apart: `react-vendor`, `three-vendor`, `3d-vendor` (React Three Fiber), and `animation-vendor` (Framer Motion and React Spring). Recharts has no chunk of its own: only the skills page uses it, and it loads with that page. After a change check that `dist/app.html` does not preload `3d-vendor`.
+- The build is minified with Terser and drops `console` calls. It warns about files above 1000 KB.
+- The flowers on the first page are 72 petals in one draw call. They stand still off screen and with less motion, and use at most 1.5 pixels per CSS pixel (1 on small screens).
+- GitHub and Dev.to are asked once per visit, with a limit of ten seconds. If they do not answer, the saved copies in `src/constants` are shown.
+- Lists are filtered in `useMemo`; decoration that never changes is wrapped in `memo`.

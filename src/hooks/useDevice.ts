@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { isMobile as checkMobile, isTouchDevice } from '@/lib/browser';
+import { isMobile as checkMobile } from '@/lib/browser';
 import { MOBILE_BREAKPOINT } from '@/lib/constants';
 
 export const useIsMobile = (): boolean => {
@@ -19,16 +19,6 @@ export const useIsMobile = (): boolean => {
     return isMobile;
 };
 
-export const useIsTouchDevice = (): boolean => {
-    const [isTouch, setIsTouch] = useState(false);
-
-    useEffect(() => {
-        setIsTouch(isTouchDevice());
-    }, []);
-
-    return isTouch;
-};
-
 export const useMediaQuery = (query: string): boolean => {
     const [matches, setMatches] = useState(false);
 
@@ -44,21 +34,4 @@ export const useMediaQuery = (query: string): boolean => {
     }, [query]);
 
     return matches;
-};
-
-export const useWindowSize = () => {
-    const [size, setSize] = useState({ width: 0, height: 0 });
-
-    useEffect(() => {
-        const updateSize = () => setSize({
-            width: window.innerWidth,
-            height: window.innerHeight,
-        });
-
-        updateSize();
-        window.addEventListener('resize', updateSize);
-        return () => window.removeEventListener('resize', updateSize);
-    }, []);
-
-    return size;
 };

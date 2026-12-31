@@ -30,7 +30,7 @@ export async function districtReview(browser, url = 'http://127.0.0.1:3002') {
       entries.push(`<article><a class="pic" aria-label="Open render sheet ${start + 1}" href="${file}"
         style="background-image:url(${file});background-position:${x}% ${y}%"></a>
         <small>${escape(p.town)} · ${number} · ${escape(p.kind)}</small><h2>${label}</h2>
-        <a href="${pano}">Look for Street View</a> · <a href="${url}/?noaudio=1#street-${slug}-${p.osm}">Visit locally</a>
+        <a href="${pano}">Look for Street View</a> · <a href="${url}/#street-${slug}-${p.osm}">Visit locally</a>
         </article>`)
       return [String(number), p.x, p.z, p.x + 6 * Math.sin(a), p.z - 6 * Math.cos(a)]
     })

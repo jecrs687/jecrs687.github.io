@@ -1,10 +1,11 @@
-"""Build the street furniture overlay from the atlas' OSM extract."""
+"""Build the street furniture overlay from the atlas' OSM extract.
+
+It reads and writes the map before the survey, right after build-malta.py. See
+"Starting from a newer map" in malta-survey/README.md for what comes next.
+"""
 import collections
-import gzip
 import math
 from pathlib import Path
-import runpy
-import struct
 import sys
 
 import numpy as np
@@ -12,20 +13,23 @@ import osmium
 import shapely
 from shapely import LineString, Polygon, box
 
+sys.path.insert(0, str(Path(__file__).resolve().parent/'malta-survey'))
+
+import files
+
+folder = Path('public/world/malta')
 tiles = collections.defaultdict(bytearray)
 counts = collections.Counter()
 
 
 def project(p):
-    return (10000 + (p.lon - 14.15) * 90200, (36.1 - p.lat) * 111000)
+    return files.game_metres(p.lon, p.lat)
 
 
 def record(kind, pts, height=0):
     i, j = (math.floor(v / 1024) for v in pts[0])
-    tile = tiles[i, j]
-    tile.extend(struct.pack('<BHH', kind, round(height * 10), len(pts)))
-    for x, z in pts:
-        tile.extend(struct.pack('<hh', round(10 * (x - i * 1024)), round(10 * (z - j * 1024))))
+    local = [(round(10 * (x - i * 1024)), round(10 * (z - j * 1024))) for x, z in pts]
+    tiles[i, j].extend(files.record_bytes(kind, round(height * 10), local))
     counts[kind] += 1
 
 
@@ -37,8 +41,8 @@ def dimensions():
     # Use the same footprint data that the player collides with. Estimate
     # only unlabelled residential widths, retaining room for kerbs on both
     # sides. A lower quantile reduces the influence of gaps between houses.
-    atlas = runpy.run_path(str(Path(__file__).with_name('build-malta-heights.py')))
-    homes = shapely.STRtree([poly for _, k, _, poly in atlas['records']() if k < 100])
+    atlas = files.Islands(folder/'islands.bin.gz')
+    homes = shapely.STRtree([Polygon(r.metres) for r in atlas.records if r.kind < files.ROAD])
     farm = shapely.STRtree(fields)
     probes = np.array([.1, .3, .5, .7, .9])
     for pts, flags in roads:
@@ -166,10 +170,5 @@ class Streets(osmium.SimpleHandler):
 
 Streets().apply_file(str(Path(sys.argv[1]) / 'malta.pbf'), locations=True)
 dimensions()
-data = bytearray()
-for (x, z), tile in sorted(tiles.items()):
-    data.extend(struct.pack('<hhI', x, z, len(tile)))
-    data.extend(tile)
-path = Path('public/world/malta/streets.bin.gz')
-path.write_bytes(gzip.compress(data, compresslevel=7, mtime=0))
-print(path, path.stat().st_size, counts)
+files.pack(folder/'streets.bin.gz', b''.join(files.tile_bytes(*place, tile) for place, tile in sorted(tiles.items())))
+print(counts)

@@ -2,7 +2,7 @@
 
 ## The junction in December 2026
 
-`piazza.js` draws the setts, the old Burger King block, the corner between Dragunara and Wilġa, Mercury House, the palms, posts, barriers and building sites. `paceville.js` owns the building outlines and calls the façades. The camera rows below show the result; add `['Block',40622,19583,40641,19591,1.65,0,62]` and `['Mercury House',40641,19628,40622,19628,1.65,0,64]` for the two new fronts.
+`malta/st-julians/piazza.js` draws the setts, the old Burger King block, the corner between Dragunara and Wilġa, Mercury House, the palms, posts, barriers and building sites. `malta/st-julians/paceville.js` owns the building outlines and calls the façades. The camera rows below show the result; add `['Block',40622,19583,40641,19591,1.65,0,62]` and `['Mercury House',40641,19628,40622,19628,1.65,0,64]` for the two new fronts.
 
 | Part | What it follows |
 | --- | --- |
@@ -21,7 +21,7 @@ Photographs compared by eye; none is used in the game:
 - [Mercury House](https://www.flickr.com/photos/91124353@N05/53043023710) and its [north side](https://www.flickr.com/photos/91124353@N05/53042817029), 2023, sky_hlv, CC BY 2.0
 - [Mercury Tower from a drone, September 2024](https://commons.wikimedia.org/wiki/File:Mercury_Tower_seen_from_a_drone.jpg), Marco Del Torchio 95, CC0
 
-The sign sheet is full. `piazza.lettering()` runs last, from `malta.js`, and uses the space left in its final row. A new sign painted earlier can overwrite other lettering; watch the console for "sign sheet is full".
+The sign sheet is full. `piazza.lettering()` runs last, from `malta/atlas.js`, and uses the space left in its final row. A new sign painted earlier can overwrite other lettering; watch the console for "sign sheet is full".
 
 ## Reading the photographs
 
@@ -46,15 +46,15 @@ The façade graphics are drawn in code. Shop interiors other than Beggars, windo
 
 ## Keeping entrances clear
 
-Beggars has its own floor plan. The general building layer leaves a gap along Schreiber Street that the street generator could fill with a boundary wall. It had no collider, so a movement test alone missed it.
+Beggars has its own floor plan. The general building layer leaves a gap along Schreiber Street that the street generator could fill with a boundary wall. A drawn wall without a solid would not show in a movement test.
 
-The street generator now reserves room approaches and projects each fitted shop’s width out to the kerb. The hand-built frontage on Schreiber Street also reserves space for its neighbours. Infill walls, mapped wall segments, trees and poles check those areas before placement. Automatic shop signs skip the individually modelled Santa Rita club buildings.
+The street generator reserves room approaches and projects each fitted shop’s width out to the kerb. The hand-built frontage on Schreiber Street also reserves space for its neighbours. Infill walls, mapped wall segments, trees and poles check those areas before placement. Automatic shop signs skip the individually modelled Santa Rita club buildings.
 
 Include `'beggars'` in the guide IDs passed to `reviewMalta`. The check casts six horizontal rays through the entrance at two heights and tests a player-sized collider along three tracks, from 3 m outside to 2.5 m inside. Verify the open door in both directions and talk to Glenn and Keith. The other shopfronts are exterior models. A clear street arrival does not establish that every façade is visible.
 
 ## Mercury and St George's Road in 2026
 
-`public/world/mercury.js` draws the area south of the junction. It replaces
+`public/world/malta/st-julians/mercury.js` draws the area south of the junction. It replaces
 map footprints that still showed the old houses on the Mercury site. The
 file's coordinates are metres from (40600,19500).
 
@@ -74,9 +74,10 @@ the upper floors of the shopping building (it was unfinished in the 2024
 photographs), positions of shop names, café tables and planters, the exact
 plot and front of the VITA hotel, and the fronts of the Pendergardens blocks.
 
-Both squares are lots with a fixed top, so the usual roof and wall collision
-lets people walk on them. Steps are platforms. Lettering here is modelled as
-strokes, because the sign sheet is full.
+Both squares are footprints with a fixed top, so people walk on them as on any
+roof ([how the map is built](MALTA.md#how-the-map-is-built)). Each step is a
+platform (`W3D.plat`) with the measures of its drawing. Lettering here is
+modelled as strokes, because the sign sheet is full.
 
 Photographs compared by eye; none is used in the game:
 

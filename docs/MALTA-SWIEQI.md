@@ -24,7 +24,7 @@ The [shops near the crossing](https://www.google.com/maps/@?api=1&map_action=pan
 
 ## The other streets
 
-Houses in the rest of Swieqi follow types seen in openly licensed photographs: arched loggias with stone balusters, bowed iron balconies, long balustraded balconies, stepped doors, garages, parapets and roof rooms (`suburbs` in `maltese.js`). Front walls are low, with balusters, railings or plain stone, capped piers and globe lamps (`villa` in `streetscape.js`). The type is chosen by plot. It is not a record of the individual house. [Photo coverage](MALTA-PHOTOS.md) lists the streets without any open photograph.
+Houses in the rest of Swieqi follow types seen in openly licensed photographs: arched loggias with stone balusters, bowed iron balconies, long balustraded balconies, stepped doors, garages, parapets and roof rooms (`suburbs` in `malta/streets/facades.js`). Front walls are low, with balusters, railings or plain stone, capped piers and globe lamps (`villa` in `malta/streets/furniture.js`). The type is chosen by plot. It is not a record of the individual house. [Photo coverage](MALTA-PHOTOS.md) lists the streets without any open photograph.
 
 ## Limits
 

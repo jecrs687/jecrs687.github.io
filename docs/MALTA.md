@@ -91,9 +91,42 @@ The local overlay defines 91 footprints for the east-side lots, nightlife buildi
 
 The curved junction, faceted hotel cladding and terrace heights follow [201 St George’s Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9241272,14.4889677&heading=300&pitch=6). The palms, bollards and open hotel balconies follow [the view from 173 St George’s Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=35.9237716,14.4893785&heading=309&pitch=8). These September 2016 views predate some venues. More recent photos and the [Bay Street directory](https://baystreet.com.mt/outlets/), [voco hotel information](https://www.ihg.com/voco/hotels/gb/en/malta/mlamt/hoteldetail/amenities) and [InterContinental gallery](https://www.ihg.com/intercontinental/hotels/us/en/malta/malha/hoteldetail/gallery) informed the storefronts, colour schemes and hotel terraces. Google photos and panoramas are visual references only.
 
+## How the map is built
+
+Everything between the landmarks is drawn from map data around Emma, by `malta/atlas.js` and the files in `malta/streets/`.
+
+**The data.** Seven files hold houses, ground heights, streets, roofs, trees, the colours of the land from the air, and street names ([how they are made](WORLD.md#rebuilding-the-malta-data)). `MALTA_FILES` in `index.html` has their names and versions. They unfold into arrays only for the tiles of 1024 m around Emma.
+
+**The window.** The drawn part is a window of 400 m (600 m at long view distances). `malta.update(x, z)` runs every frame and starts the next window when Emma is more than 36 m from the middle of the current one; it has to be ready 60 m from the middle.
+
+- The generator `rebuild` works a few milliseconds per frame, more when time runs out. After a journey or a jump everything is built in one go.
+- A new mesh goes to `malta.stage(mesh, parent)`. It is uploaded to the graphics card but stays hidden. `show()` then swaps houses, streets, trees, names, lamps and solids in one picture. A module that adds something must not change what is on screen before that.
+- Houses and street objects are cut into squares of 40 m (`cut`), each a mesh with its own origin, so the camera and the shadows skip what they cannot see.
+
+**Houses.** Each footprint gets a front from `malta/streets/facades.js`, or its own drawing from a landmark file. `malta.roofs` lists what can be stood on: `{ f, top, crest }`.
+
+- `top` is the floor of the roof, which carries people. It lies `f.parapet` metres below the drawn height; a negative parapet is a slab on top (`maltaDeck` in `malta/sights/landmarks.js`).
+- `crest` is the top of the outer walls, at most 1.3 m above that floor. The walls are solid up to there, so one can jump over a parapet but not walk through it.
+- A landmark that draws a parapet or a raised roof has to set `parapet` on its footprint, or feet and drawing differ.
+
+**Streets.** A road has the width that fits between the houses in `val` and the width of the map in `wide`.
+
+- `malta.onStreet` says whether a point is on a road. `malta.roadside(x, z)` gives the distance to the nearest edge of a carriageway, below zero on it and 9 when none is near.
+- Pavements (`malta/streets/pavements.js`) are 11 cm high and up to 2.3 m wide, behind one line of kerb stones around all carriageways. `maltaPavements.floor` gives their height to feet, tyres and street furniture.
+- Everything along the kerb is solid: lamps, poles, signs, bins, benches, planters, trunks and garden walls. `streetPost(x, y, z, r, h)` makes such a post. They are collected while the window is drawn and made solid at its end, because gates and driveways still cut gaps.
+- Stairs come from `malta/streets/stairs.js`. Every step is a platform.
+
+**Shops.** `malta/streets/shops.js` gives each shop of the map data one stretch of one wall, the same one wherever Emma stands. The house keeps its ground floor open there and draws the shopfront. Only the nearest 80 names are written (40 on phones).
+
+**Trees** are planted with `maltaCanopy.plant(kind, x, z, height, { y, seed })`; survey and mapped trees come by themselves ([Malta’s trees](WORLD.md#how-loading-and-deleting-works)). **Lamps** stand every 34 m on roads that have no other light ([Night light](WORLD.md#night-light)).
+
+**Further away** from Emma `malta/far-city.js` draws simplified blocks up to 14 km (6 km on phones), nearest first and in the pauses between frames. The two pictures meet in a ring around him ([Quality and distance](WORLD.md#quality-and-distance)).
+
+**Traffic.** `malta/traffic.js` looks for lanes on every new window: up to 24 cars (9 on phones) and one bus, on roads that are wide enough for them. Roads narrower than 3.75 m in two directions get none. `carFree` in that file names the streets that are closed to them.
+
 ## Photo comparisons
 
-In December 2026 49 of the 50 stops were remodelled against openly licensed photographs. The Hypogeum kept its earlier street front, because no open photograph of it was found. [Photo coverage](MALTA-PHOTOS.md) names the photographers and the streets for which no open photograph exists.
+49 of the 50 stops are modelled after openly licensed photographs. The Hypogeum has no open photograph. [Photo coverage](MALTA-PHOTOS.md) names the photographers and the streets for which no open photograph exists.
 
 The [visual review](MALTA-REVIEW.md) links each stop to its reference and lists the differences visible at arrival. The street comparisons cover 24 cameras across four samples. See [the map build notes](WORLD.md#rebuilding-the-malta-data) for sources and reproduction steps.
 
@@ -103,4 +136,4 @@ The [visual review](MALTA-REVIEW.md) links each stop to its reference and lists 
 - [The Point façade](https://whoswho.mt/en/marsamxett-properties-announces-public-offer-to-acquire-remaining-shares-of-tign-mall-plc), [Tigné Mall’s 2023 report](https://thepointmalta.com/wp-content/uploads/2024/05/Tigne-Mall-plc-Annual-Report-2023.pdf#page=14) and [rooftop view](https://www.google.com/maps/@?api=1&map_action=map&center=35.90775,14.51022&zoom=19&basemap=satellite) guided the retained arcade, canopy, pitch and photovoltaic arrays. The shop displays are fictional.
 - For Mercury Tower, the model uses [33 floors](https://corporate.mercury.com.mt/discover), an approximate [122 m height](https://verticalurbanism.org/news-article/31-story-luxury-building-in-malta-opens/) and a [12° rotation](https://corporate.mercury.com.mt/assets/img/2022/11/31133946/Mercury-Towers-Tenants-Design-Manual.pdf#page=6). The [plaza view](https://www.google.com/maps/@?api=1&map_action=map&center=35.92304,14.48889&zoom=19&basemap=satellite) helped orient the tower. Its neighbours use simpler shells.
 - Reference details include [Ta’ Kola’s cylindrical tower](https://heritagemalta.mt/explore/ta-kola-windmill/), [the aquarium roof](https://aquamarine.global/projects/malta-national-aquarium.html) and [the four-column sides of the Lower Barrakka monument](https://timesofmalta.com/article/one-world-protecting-the-most-significant-buildings-monuments-and.240537).
-- The [atlas build notes](WORLD.md#rebuilding-the-malta-data) describe the map sources. The game includes no Google satellite tiles. The façades and street furnishings are drawn in code. Recheck the footprint bounds in `malta-sites.js` and `malta-heritage.js` after replacing the map data.
+- The [atlas build notes](WORLD.md#rebuilding-the-malta-data) describe the map sources. The game includes no Google satellite tiles. The façades and street furnishings are drawn in code. Recheck the footprint bounds in `malta/sights/sites.js` and `malta/sights/heritage.js` after replacing the map data.

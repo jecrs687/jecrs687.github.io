@@ -14,22 +14,27 @@ https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 
 The derived geodatabase is available under the Open Database License 1.0.
 https://opendatacommons.org/licenses/odbl/1-0/
-Download the derived data alongside this file as islands.bin.gz, streets.bin.gz, routes.json and coasts.json.
-The build recipes are tools/build-malta.py and tools/build-malta-streets.py in the source repository.
+Download the derived data alongside this file as islands.bin.gz, streets.bin.gz, ground.bin.gz,
+roofs.bin.gz, canopy.bin.gz, routes.json and coasts.json.
+The build recipes are tools/build-malta.py, tools/build-malta-streets.py and
+tools/malta-survey in the source repository.
 
 The terrain is simplified. Heights, rooflines, doors, window detailing, some
 neighbouring façades and street furniture are estimates for the game.
 This map is for virtual exploration only.
 
-Supplemental roof estimates and possible tree crowns (heights.bin.gz and canopy.bin.gz)
-Planning Authority, Malta, Digital Surface Model 2018
+Houses, roof heights and colours, ground heights, pools, gardens, trees and the
+colours of the land (islands.bin.gz, roofs.bin.gz, ground.bin.gz, canopy.bin.gz
+and land.webp)
+Planning Authority, Malta, aerial photo, Digital Terrain Model and
+Digital Surface Model 2018
+https://portal.data.gov.mt/dataset/orthoimagery-2018
+https://portal.data.gov.mt/dataset/digital-terrain-model-2018
 https://portal.data.gov.mt/dataset/digital-surface-model-2018
 Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
-The survey was resampled, cropped, compared to local road elevations and
-calibrated against existing map labels to infer missing heights. The derived
-database is offered under ODbL 1.0. Elevated clusters outside mapped roofs
-and roadways were filtered to estimate possible vegetation. See
-tools/build-malta-heights.py and tools/build-malta-canopy.py.
+Changes: the photo and the heights were measured by tools/malta-survey to cut
+mapped blocks into houses, to correct and add outlines, and to find colours,
+pools and plants. The derived database is offered under ODbL 1.0.
 
 Surface textures (separate from the Open Database License map data)
 Poly Haven, Sandstone Blocks 04, https://polyhaven.com/a/sandstone_blocks_04
