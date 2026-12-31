@@ -37,11 +37,11 @@
       view.az = turn + Math.PI;
       camera(0, true);
     }
-    // Two or three beside each other
+    // Some beside each other in a few rows. When they are full, two start from the same spot: nobody can push anybody
     function grid(slot) {
       const a = Math.atan2(gates[0][0] - start[0], gates[0][1] - start[1]),
         side = ((slot % o.wide) - (o.wide - 1) / 2) * o.gap,
-        back = Math.floor(slot / o.wide) * o.gap * 1.3;
+        back = (Math.floor(slot / o.wide) % o.rows) * o.gap * 1.3;
       return [start[0] + Math.cos(a) * side - Math.sin(a) * back, start[1] - Math.sin(a) * side - Math.cos(a) * back, a];
     }
     const togo = (p, i) => {
@@ -185,6 +185,7 @@
     icon: "M5 21V3h2v1c4-2 7 2 12 0v9c-5 2-8-2-12 0v8z",
     start: [42424, 22599],
     wide: 3,
+    rows: 7,
     gap: 1.9,
     reach: 5.5,
     size: 2.3,
@@ -201,6 +202,7 @@
     icon: "M2 17c3 0 3 2 6 2s3-2 6-2 3 2 6 2h2v2c-4 0-4-2-7-2s-3 2-6 2-4-2-7-2zM4 14l3-6h5l2 3h6l-3 4.500H4z",
     start: [40772, 20062],
     wide: 4,
+    rows: 5,
     gap: 2.6,
     reach: 6.5,
     size: 2.9,
@@ -216,7 +218,8 @@
     how: "Pull back to climb, push to dive",
     icon: "M22 3 2 11l6 3 1.500 6 3-4 5 4z",
     start: [40594, 19664, 152],
-    wide: 4,
+    wide: 8,
+    rows: 1, // all along the edge of the roof
     gap: 2.4,
     reach: 8,
     size: 4.6,

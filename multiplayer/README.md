@@ -1,6 +1,6 @@
 # The server for playing together
 
-A small Rust program that tells the players of [Emma's world](../docs/WORLD.md#several-people-in-one-world) who else is here and where, passes on their reactions, and runs the games they play together. It has no database and writes no files: everything is in memory and gone when it stops. It stores no names, addresses or positions, and there is no chat. With 24 players it uses about 2.5 MB of memory.
+A small Rust program that tells the players of [Emma's world](../docs/WORLD.md#several-people-in-one-world) who else is here and where, passes on their reactions, and runs the games they play together. It has no database and writes no files: everything is in memory and gone when it stops. It stores no names, addresses or positions, and there is no chat. With 50 players it uses about 3.3 MB of memory.
 
 ## Build and start
 
@@ -44,7 +44,7 @@ Closing the WebSocket properly frees the figure at once. After a broken connecti
 
 ## Protection
 
-- At most 24 players, 12 of them from one address, enough for a house full of friends
+- At most 50 players, 12 of them from one address, enough for a house full of friends
 - Per address 50 requests a second (100 at once) and one new player every 4 s (24 at once); above that 429 or `slowDown`
 - 12 messages a second for each player, with room for 60 at once, and 1 KB for each message. More than that, broken frames or anything but text ends that one connection
 - At most 8 KB are read from one connection in each tenth of a second, so frames without an end hold up nobody. Whoever sends that much for half a second is cut off
@@ -53,4 +53,4 @@ Closing the WebSocket properly frees the figure at once. After a broken connecti
 - Slow senders are cut off, slow readers are dropped, headers end at 16 KB
 - A fixed number of threads and a limited queue, so a flood can’t use up the memory
 
-Tested in a container with the limits of the real one (128 MB, half a processor core, read-only disk): with 24 players, 12 of them on one address, and about 35,000 bad requests and connections in 15 seconds, places reached the others after 54 ms (median), nobody was cut off and memory stayed at 2.5 MB. A flood that fills the network connection itself has to be stopped before it reaches this program.
+Tested in a container with the limits of the real one (128 MB, half a processor core, read-only disk): with 50 players, during a flood, broken frames and nonsense messages, places reached the others after 52 ms (median; 99% within 102 ms), only the attackers were cut off, and it used 3.3 MB and 2.7% of a core. A flood that fills the network connection itself has to be stopped before it reaches this program.

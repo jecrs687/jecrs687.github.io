@@ -11,7 +11,9 @@ const together = (() => {
     STILL = 10000, // ms between two signs of life of somebody who stands still
     LATE = 260, // ms the others are shown behind their own clock, so the next place is always known already
     SEEN = LOW ? 70 : 150, // metres
-    NAMED = 60;
+    NAMED = 60,
+    CLOSE = LOW ? 6 : 14, // so many of the nearest move in every picture, the others in every second or third one
+    CROWD = 26;
   const MODE = ["ground", "slide", "air", "glide", "fly", "pound", "rail", "zip", "swim"],
     RIDE = ["", "skate", "scooter", "kart", "jet", "plane", "capybara"],
     DOING = [null, WAVE, DANCE, LAUGH, HEART, COME, CHEER];
@@ -213,7 +215,7 @@ const together = (() => {
       body: null, weights: {}, tread: newTread(), acts: DOING.map(() => 0), pal: { x: 0, y: 0, z: 0, ry: 0, p: 0, v: 0 },
       mv: { mode: "ground", vx: 0, vz: 0, skid: 0, dashT: 0, bump: 0, flip: 0, roll: 0, airT: 0, bank: 0, low: false, boostT: 0, lean: 0 },
       speed: 0, vy: 0, rate: 0, phase: 0, walkW: 0, air: 0, rotY: 0, flying: false, riding: false, rideW: 0, free: true,
-      heard: false, acting: false, pushes: false, vehicle: null, model: null, fresh: true, beat: Math.random() * 9,
+      heard: false, acting: false, pushes: false, rest: 0, drawn: false, away: 1e9, doing: null, ride: "", named: false, wide: 0, vehicle: null, model: null, fresh: true, beat: Math.random() * 9,
     };
   }
   function goodbye(id) {
@@ -346,21 +348,17 @@ const together = (() => {
 
   // ---------- every frame ----------
   function draw(o, away, dt, t) {
-    if (!o.body) {
-      o.body = copyBody(o.figure);
-      o.root.add(o.body.root);
-    }
-    if ((o.vehicle?.kind || "") !== (KINDS[spot.ride] ? spot.ride : "")) getOn(o, spot.ride);
+    if ((o.vehicle?.kind || "") !== (KINDS[o.ride] ? o.ride : "")) getOn(o, o.ride);
     const v = o.vehicle,
       P = basePose(t + o.beat, calm);
     P.turn = P.pitch = P.roll = 0;
     o.free = !o.riding && !v;
     o.pushes = o.speed > 1;
-    o.acting = !!spot.doing;
+    o.acting = !!o.doing;
     addMove(P, t + o.beat, dt, o);
     DOING.forEach((A, i) => {
       if (!A) return;
-      o.acts[i] += ((A === spot.doing ? 1 : 0) - o.acts[i]) * ease(7, dt);
+      o.acts[i] += ((A === o.doing ? 1 : 0) - o.acts[i]) * ease(7, dt);
       if (o.acts[i] > 0.002) A.pose(P, t, o.acts[i]);
     });
     if (o.riding) {
@@ -387,7 +385,6 @@ const together = (() => {
     }
     if (o.model) o.model.body.visible = true;
     kite(o);
-    if (!o.flying && o.mv.mode !== "swim" && !v?.sea) footShadow({ x: o.at.x, y: o.at.y, z: o.at.z, away, casts: PICTURE.shadows });
   }
   function kite(o) {
     const k = o.weights.glide || 0;
@@ -399,17 +396,32 @@ const together = (() => {
     o.kite.scale.setScalar(Math.max(k, 0.01));
   }
   const head = V3(0, 0, 0);
-  function nameTag(o, away) {
+  // In a crowd the nearest get their names first, and nobody's name covers another one. A name that is shown stays a
+  // little longer than its rank allows, so two people side by side don't take turns
+  const taken = [];
+  function nameTag(o) {
+    const { away } = o;
     head.set(o.at.x, o.at.y + 1.55 + o.rideW * 0.5, o.at.z).project(cam);
-    const on = away < NAMED && head.z < 1 && Math.abs(head.x) < 1.05 && Math.abs(head.y) < 1.05 && !busy && !TALK.on && !fete.on && !rounds.secret(o.id);
-    o.label.classList.toggle("on", on);
-    if (!on) return;
-    const x = ((head.x + 1) / 2) * VW,
-      y = ((1 - head.y) / 2) * VH;
+    const on = away < NAMED && head.z < 1 && Math.abs(head.x) < 1.05 && Math.abs(head.y) < 1.05 && !busy && !TALK.on && !fete.on && !rounds.secret(o.id),
+      x = ((head.x + 1) / 2) * VW,
+      y = ((1 - head.y) / 2) * VH,
+      half = on ? (o.wide ||= o.label.offsetWidth / 2) + 1 : 0;
+    o.named = on && !taken.some(([a, b, w]) => Math.abs(a - x) < w + half && Math.abs(b - y) < 27);
+    o.label.classList.toggle("on", o.named);
+    if (!o.named) return;
+    taken.push([x, y, half]);
     o.label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
   }
+  // Whether somebody moves in this picture: everybody close, and in a crowd the others by turns
+  const turnOf = (o, rank) => {
+    if (rank < CLOSE) return true;
+    head.set(o.at.x, o.at.y + 0.8, o.at.z).project(cam);
+    const inSight = head.z < 1 && Math.abs(head.x) < 1.15 && Math.abs(head.y) < 1.3;
+    return (frames + o.id) % (inSight && rank < CROWD ? 2 : 3) === 0;
+  };
   let due = 0,
-    mapDue = 0;
+    mapDue = 0,
+    frames = 0;
   ON.step.push((dt, t) => {
     if (mirror.on) mirror.draw(dt);
     if (!me.line) return;
@@ -417,21 +429,46 @@ const together = (() => {
       due %= OFTEN;
       tellPlace();
     }
+    frames++;
+    let sewn = false;
     for (const o of others.values()) {
       const there = placeNow(o);
-      if (there) motion(o, dt);
-      const away = there ? Math.hypot(o.at.x - RIG.position.x, o.at.y - RIG.position.y, o.at.z - RIG.position.z) : Infinity,
-        seen = away < SEEN;
+      if (there) {
+        motion(o, dt);
+        Object.assign(o, { doing: spot.doing, ride: spot.ride });
+      }
+      o.away = there ? Math.hypot(o.at.x - RIG.position.x, o.at.y - RIG.position.y, o.at.z - RIG.position.z) : 1e9;
+    }
+    const near = [...others.values()].sort((a, b) => a.away - b.away);
+    near.forEach((o, rank) => {
+      let seen = o.away < SEEN;
+      if (seen && !o.body) {
+        if (sewn) seen = false; // one figure in each picture, or a whole crowd would stop the game for a moment
+        else {
+          o.body = copyBody(o.figure);
+          o.root.add(o.body.root);
+          sewn = true;
+        }
+      }
       o.root.visible = seen;
-      if (seen) draw(o, away, dt, t);
-      else {
+      o.rest += dt;
+      if (seen) {
+        if (o.vehicle || o.riding || o.ride || !o.drawn || turnOf(o, rank)) {
+          draw(o, o.away, Math.min(o.rest, 0.1), t);
+          o.rest = 0;
+          o.drawn = true;
+        }
+        if (!o.flying && o.mv.mode !== "swim" && !o.vehicle?.sea) footShadow({ x: o.at.x, y: o.at.y, z: o.at.z, away: o.away, casts: PICTURE.shadows });
+      } else {
+        o.drawn = false;
         if (o.model) o.model.body.visible = false;
         if (o.pal.mesh) o.pal.mesh.visible = false;
         o.tread.w = 0;
         for (const f of o.tread.feet) f.lost = true;
       }
-      nameTag(o, away);
-    }
+    });
+    taken.length = 0;
+    for (const o of near.sort((a, b) => a.away - (a.named ? 1.5 : 0) - b.away + (b.named ? 1.5 : 0))) nameTag(o);
     if ($("map").open && (mapDue -= dt) < 0) {
       mapDue = 0.4;
       journeys.mates();
@@ -811,6 +848,10 @@ const together = (() => {
     close: () => box.close(),
     get id() {
       return me.line ? me.id : 0;
+    },
+    // Who I am to the count of visits: nothing about an avatar but that it is one
+    get as() {
+      return me.who;
     },
     get games() {
       return me.games && !!me.line;

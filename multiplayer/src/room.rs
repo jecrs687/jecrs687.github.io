@@ -12,7 +12,7 @@ use crate::server::BUSY;
 pub const CAST: [&str; 10] = ["emma", "dani", "erich", "camilo", "dion", "ysr", "olivia", "glenn", "keith", "daniela"];
 
 /// So many people fit into the world.
-pub const MOST_PLAYERS: usize = 24;
+pub const MOST_PLAYERS: usize = 50;
 /// Everybody in one house has the same address.
 pub const PER_VISITOR: usize = 12;
 /// A figure is a list of choices (hair, colours, clothes…). What each number means is up to the game.
@@ -150,13 +150,18 @@ pub struct Pass {
 }
 
 /// What one listener has heard so far.
-#[derive(Default)]
 pub struct Heard {
     roster: u64,
     /// For each seat the newest place told. Versions are never used twice, so a new player in the seat is news.
     versions: [u64; MOST_PLAYERS],
     said: u64,
     rounds: u64,
+}
+
+impl Default for Heard {
+    fn default() -> Self {
+        Heard { roster: 0, versions: [0; MOST_PLAYERS], said: 0, rounds: 0 }
+    }
 }
 
 pub struct Room {
@@ -186,7 +191,7 @@ fn same(one: &str, other: &str) -> bool {
 impl Room {
     #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
-        Room { players: Default::default(), joined: 0, roster: 1, version: 0, lines: 0, rounds: Rounds::default() }
+        Room { players: std::array::from_fn(|_| None), joined: 0, roster: 1, version: 0, lines: 0, rounds: Rounds::default() }
     }
 
     pub fn taken(&self) -> Vec<&'static str> {
@@ -513,6 +518,24 @@ mod tests {
         room.moved(dani.who, dani.line, Place { when: 99, ..at(3.0, 4.0) }, now);
         assert_eq!(room.news(0, &mut heard, true, now), None);
         assert!(!news.contains(&dani.token));
+    }
+
+    /// The buffer of a line holds 64 KB (sockets.rs). Everybody at once, all in one game and reacting, is far below that.
+    #[test]
+    fn the_longest_news_fits_well() {
+        let now = Instant::now();
+        let mut room = Room::new();
+        let mut last = None;
+        for visitor in 0..MOST_PLAYERS as u64 {
+            let look = Figure::own(vec![63; MOST_CHOICES]).unwrap();
+            let pass = enter(&mut room, look, visitor, now);
+            room.moved(pass.who, pass.line, Place { y: 123.45, turn: -3.05, mode: 8, when: 4_000_000_000, ..at(42_123.45, 22_123.45) }, now);
+            room.wished(pass.who, pass.line, Wish { say: Some(3), play: Some((1, 0)), ..Wish::default() }, now);
+            last = Some(pass);
+        }
+        let news = room.news(last.unwrap().who, &mut Heard::default(), true, now).unwrap();
+        assert!(news.contains("rounds") && news.contains("said"));
+        assert!((4_000..16_000).contains(&news.len()), "{} bytes", news.len());
     }
 
     #[test]

@@ -106,9 +106,11 @@
     go: false,
     own: true,
     grid(slot) {
-      const ring = slot < 1 ? 0 : slot < 7 ? 1 : 2,
-        a = ring === 1 ? ((slot - 1) / 6) * TAU : ((slot - 7) / 12) * TAU;
-      return [X + Math.sin(a) * ring * 2, Z + Math.cos(a) * ring * 2, Math.PI * 0.85];
+      let ring = 0,
+        first = 0; // one in the middle, then 6, 12, 18… around them
+      while (slot >= first + (ring * 6 || 1)) first += ring++ * 6 || 1;
+      const a = ((slot - first) / (ring * 6 || 1)) * TAU;
+      return [X + Math.sin(a) * ring * 1.4, Z + Math.cos(a) * ring * 1.4, Math.PI * 0.85];
     },
     begin() {
       best = told = 0;
