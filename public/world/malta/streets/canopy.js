@@ -285,7 +285,7 @@ const maltaCanopy = (()=>{
     const selected=[];
     for(const [,x,z,h] of candidates.sort((a,b)=>a[0]-b[0])) {
       if(selected.length>=(LOW?70:135)) break;
-      if(access(x,z,.62) || maltaDistricts.frontageZone(x,z) || malta.distance(x,z)<4 || paceville.inLane(x,
+      if(tritonSquare.holds(x,z) || floriana.holds(x,z) || floriana.clear(x,z) || access(x,z,.62) || maltaDistricts.frontageZone(x,z) || malta.distance(x,z)<4 || paceville.inLane(x,
         z) || maltaStreets.ursulaLane(x,z)) continue;
       if(maltaGuide.some(p=>(p.x-x)**2+(p.z-z)**2<17**2 || (p.tx-x)**2+(p.tz-z)**2<15**2)) continue;
       if(malta.roofs.get(keyOf(x,z))?.some(o=>malta.inside(o.f,x,z))) continue;

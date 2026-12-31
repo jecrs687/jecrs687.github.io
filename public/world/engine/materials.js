@@ -96,6 +96,7 @@ const MAT_GROUND = worldMaterial(function ground(s) {
   s.fragmentShader =
     landscape.terrain +
     `uniform sampler2D uSplat, uGrain;
+  uniform vec2 uOrigin;
   uniform vec3 uSkyLow, uSkyTop;
   uniform sampler2D uStreetShade, uMirror, uSlabs, uSlabsN, uRoofs;
   uniform float uSlabsReady, uSlabsNReady, uWaterline;
@@ -256,6 +257,53 @@ const MAT_GROUND = worldMaterial(function ground(s) {
       float repair=smoothstep(.56,.59,sn(vQ*.23+.06*mottle)+.012*grit);
       tar=mix(tar,vec3(.175,.171,.163),.28*visible)*(1.-.19*repair*visible);
       tar=roadWear(tar,vQ,length(vViewPosition));
+    }
+    // Pjazza Tritoni: rows of travertine slabs. Their direction changes at a grey border around the fountain.
+    vec2 square = vQ + (uOrigin - vec2(42316.5, 22686.));
+    if (abs(square.x) < 78. && square.y > -84. && square.y < 182. && paving > .01 && road < .5 && sp.g < .1) {
+      vec2 out2 = abs(square) - vec2(31.5, 31.);
+      float border = max(out2.x, out2.y);
+      vec2 along = border < 0. ? mat2(.67, .742, -.742, .67) * square : out2.x > out2.y ? square : square.yx;
+      float row = floor(along.y / .62), slabLong = 1.05 + .7 * h21(vec2(row, 3.));
+      float at = along.x / slabLong + h21(vec2(row, 17.));
+      vec2 rim = vec2(abs(fract(at) - .5) * slabLong - .5 * slabLong, abs(fract(along.y / .62) - .5) * .62 - .31);
+      vec2 one = vec2(floor(at), row);
+      float tone = h21(one), kind = h21(one + 41.), far = length(vViewPosition);
+      vec3 trav = mix(vec3(.47, .385, .29), vec3(.4, .3, .235), smoothstep(.55, .95, kind));      // honey, some of it rose
+      trav = mix(trav, vec3(.36, .335, .3), smoothstep(.72, .78, tone));                         // and grey
+      trav *= .8 + .34 * tone;
+      // Veins run along a slab. Foot traffic and rain leave darker clouds across several.
+      float vein = sn(vec2(at * 2.3 + 9. * tone, along.y * 21.)) - .5;
+      trav *= 1. + .2 * vein * (1. - smoothstep(5., 26., far));
+      trav *= .8 + .32 * smoothstep(.2, .8, sn(vQ * .33 + 5.)) + .12 * (mottle - .5);
+      float gap = smoothstep(-.014, -.004, max(rim.x, rim.y)) * (1. - smoothstep(9., 34., far));
+      trav *= 1. - .5 * gap;
+      float band = 1. - smoothstep(.46, .5, abs(border));
+      trav = mix(trav, vec3(.3, .275, .245) * (.85 + .25 * tone), .8 * band);
+      stone = trav * mix(1., .72 + .55 * asphalt.g, visible);
+    }
+    // Floriana, in the measures of its long axis (malta/valletta/floriana.js): pale slabs on the promenade and in the garden,
+    // and on the granaries the worn old flagstones, uneven, with open joints.
+    vec2 mall = vQ + (uOrigin - vec2(42146.2, 22831.75));
+    if (mall.x > -262. && mall.x < 100. && mall.y > -132. && mall.y < 200. && square.x < -78. && paving > .01 && road < .5 && sp.g < .1) {
+      vec2 along = vec2(dot(mall, vec2(-.7685, .6398)), dot(mall, vec2(.6398, .7685)));
+      bool pits = along.x > 8. && along.x < 205. && along.y > 21. && along.y < 84. || along.x > 48. && along.x < 132. && along.y > 88. && along.y < 157.;
+      if (pits || abs(along.y) < 16.4) {
+        float far = length(vViewPosition), deep = pits ? .43 : .4;
+        if (pits) along += .11 * (vec2(sn(vQ * .9), sn(vQ * .9 + 31.)) - .5) + .05 * (vec2(sn(vQ * 3.1), sn(vQ * 3.1 + 11.)) - .5);
+        float row = floor(along.y / deep), slabLong = pits ? .46 + .5 * h21(vec2(row, 5.)) : .62 + .3 * h21(vec2(row, 7.));
+        float at = along.x / slabLong + h21(vec2(row, 23.));
+        vec2 one = vec2(floor(at), row), rim = vec2((abs(fract(at) - .5) - .5) * slabLong, (abs(fract(along.y / deep) - .5) - .5) * deep);
+        float tone = h21(one), kind = h21(one + 53.), broad = pits ? .026 : .012;
+        float gap = smoothstep(-broad, -.3 * broad, max(rim.x, rim.y)) * (1. - smoothstep(pits ? 14. : 9., pits ? 46. : 30., far));
+        vec3 flag = pits ? mix(vec3(.43, .385, .3), vec3(.335, .315, .27), smoothstep(.45, .9, kind)) : mix(vec3(.5, .42, .325), vec3(.44, .345, .27), smoothstep(.5, .9, kind));
+        flag *= (pits ? .74 : .84) + (pits ? .38 : .24) * tone;
+        // Lichen and rain on the old stone, in clouds that ignore the joints.
+        flag *= .78 + .36 * smoothstep(.15, .85, sn(vQ * .27 + 3.)) + (pits ? .3 : .12) * (mottle - .5);
+        if (pits) flag *= 1. - .22 * smoothstep(.55, .8, sn(vQ * 5.3)) * (1. - smoothstep(6., 26., far));
+        flag = mix(flag, pits ? vec3(.13, .12, .075) : vec3(.2, .175, .14), (pits ? .72 : .5) * gap);
+        stone = flag * mix(1., .72 + .55 * asphalt.g, visible);
+      }
     }
     // Dark paving and intersecting pale bands along Republic Street.
     if (pos.x > 42404. && pos.x < 42844. && paving > .01 && road < .5) {

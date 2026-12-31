@@ -10,11 +10,35 @@ The mapped fountain outline has a centre near (42316.3, 22686.4) in the game’s
 
 [De Feo’s restoration photographs](https://defeorestauri.com/en/portfolio/architectural-restoration/triton-fountain-of-malta/) show the travertine base, three basins and bronze group. [Tritons in the spotlight](https://seanrichardson.com.au/2024/02/08/tritons-in-the-spotlight/) describes the five-metre dish, two sitting figures and a kneeling one. Each figure has a supporting hand, a free arm and a curled tail. The dish rim sits seven metres above the square. The 32 outer jets follow the [reported original arrangement](https://timesofmalta.com/article/project-to-restore-triton-fountain-hits-a-big-snag.607949). Stream heights, secondary water outlets, individual poses and patina are approximations. A second row of outlets discharges beneath the carved lip. The outer basin reflects the scene on supported desktops and approximates sky reflections on phones. The upper streams converge over the dish. Airborne spray fades with distance.
 
-The arrival looks across the southwest edge toward City Gate. The camera lifts and widens briefly to keep the plume below the mobile controls. Paired mosaic lines follow the apron, with visitors seated on the rim. On the gate side, the model includes the garden treetops, limestone scarp, gallery windows and Parliament screen. On the Floriana side, palms, bus shelters and parked buses mark the terminal. The bus positions, planting and afternoon lighting approximate the photographs. See the [five panorama comparisons and sculpture detail](TRITON-REVIEW.md) for source links, camera settings and scores.
+The arrival looks across the southwest edge toward City Gate. The camera lifts and widens briefly to keep the plume below the mobile controls. Paired mosaic lines follow the apron, with visitors seated on the rim. On the gate side, the model includes the garden treetops, limestone scarp, gallery windows and Parliament screen. The bus positions, planting and afternoon lighting approximate the photographs. See the [five panorama comparisons and sculpture detail](TRITON-REVIEW.md) for source links, camera settings and scores.
+
+### Pjazza Tritoni
+
+The square was rebuilt as an open floor of travertine between the fountain and City Gate, and no traffic crosses it. `malta/valletta/triton-square.js` has the rows of trees with benches, the lamps, and the market: two rows of dark wooden kiosks for the hawkers on the side of the ditch. Those are shops, not bus stops. Buses only use the terminus on the Floriana side, with its long bays and shelters. The kiosks follow reports in [Lovin Malta](https://lovinmalta.com/news/local/every-single-person-in-malta-paid-almost-1-for-the-new-wooden-kiosks-outside-valletta) and [MaltaToday](https://www.maltatoday.com.mt/news/national/73087/valletta_kiosks_shut_down_as_work_on_new_triton_square_begins). Their goods and signs are made up. The slabs of the floor are drawn by the ground shader in `engine/materials.js`.
+
+The ground from the lawns of Floriana over the ditch to Upper Barrakka has its own, finer heights: `valletta-ground.bin.gz`, one every two metres from the laser survey of 2018, read by `malta/valletta/ground.js` and made by `tools/malta-survey/valletta_ground.py`. Yards and light shafts that people could fall into are closed there.
 
 ## City Gate · `#citygate`
 
 The arrival faces the main bridge from the Floriana side. The mapped bridge line sets the axis through the narrow cut. The [Renzo Piano Building Workshop project](https://www.rpbw.com/project/la-vallete-city-gate) and [Grand Harbour Regeneration Corporation account](https://ghrc.gov.mt/projects/valletta-city-gate) informed the eight-metre opening, recessed steel seams, stone faces, paired masts and stairs. Eight courses of pale stone follow the diagonal cut on each side of the opening. The bridge arches, stairs and ditch use simplified terrain and dimensions. Low stone walls (`ends` in `malta/valletta/valletta.js`) close the drop between the railings and the wall along the ditch, and are solid.
+
+The two stairs inside the gate climb to the streets on top of the bastions: the left one to the gardens of St John's Cavalier, the right one to Castille. Both end on level ground behind a solid parapet, and the walks along the walls can carry people.
+
+## Floriana
+
+One straight line runs from the fountain to the parish church, and `malta/valletta/floriana.js` is written in the measures of that line: `s` along it, `t` across. `at(s,t)` turns them into places on the map.
+
+- **The promenade**: pale paving, four rows of narrow beds with young trees and palms, and the monument to Christ the King by Antonio Sciortino, with the year 1913 of the congress it remembers.
+- **The lawns** beside it: beds of red flowers, low red hedges, date palms and the column of the Malta Memorial with its gilded eagle. The half-round opening beside the terminus is the light shaft of the car park. In the game a wall and a grille close it.
+- **The Independence Monument** before the two old arches of the garden gate.
+- **The Mall** (il-Maglio): two long walks with a dark line down the middle, beds with kerbs of black lava between them, two round basins, and the busts and statues in a row.
+- **Pjazza San Publiju**: the field of the granaries, with a round stone on every pit, and worn flagstones from the ground shader.
+- **St Publius** (`malta/valletta/st-publius.js`): the front with its columned porch and two bell towers, the dome, the small red cupolas and the convent wing. Its walls follow the laser survey, because the outline on the map lies three metres to one side.
+- **Pjazza Papa Ġwanni XXIII** with Grand Master de Vilhena, the palms and the Lion Fountain of Triq Sant'Anna, and the War Memorial on its oval island.
+
+`malta/valletta/statues.js` models every figure from the same few parts. Faces, folds and ornaments are simplified, and some busts are only known by their place and height. `holds()` keeps trees of the survey off the walks, `clear()` keeps the made-up garden walls of other streets away.
+
+Places come from the aerial photo of 2018 and OpenStreetMap. Shapes were compared with open photographs of 2017 to 2026 on Wikimedia Commons, among them [the Lion Fountain in 2026](https://commons.wikimedia.org/wiki/File:Floriana_Lion_Fountain_in_2026.jpg), [the church in 2024](https://commons.wikimedia.org/wiki/File:Floriana_church.jpg), [the garden in 2025](https://commons.wikimedia.org/wiki/File:2025_Floriana_Maglio_Gardens_01.jpg), [the Independence Monument](https://commons.wikimedia.org/wiki/File:Independence_statue_Malta.jpg) and [Christ the King](https://commons.wikimedia.org/wiki/File:Christ_the_King_and_the_Tritons_Fountain,_Floriana.jpg). The photographers are listed in [MALTA-PHOTOS.md](MALTA-PHOTOS.md#photographers).
 
 ## The co-cathedral and St Ursula Street · `#valletta` and `#ursula`
 
@@ -37,7 +61,7 @@ At Lower Barrakka, an axial path and pool lead to the [Alexander Ball monument](
 - **Skyline** (`malta/valletta/churches.js`): the oval dome of Our Lady of Mount Carmel and the spire of St Paul's Anglican Cathedral with its portico on Independence Square. Both are also drawn from up to 1.9 km away.
 - Inside the walls there are no front gardens. Cobbles use their own paving code, `#ff30a8`; rose brick uses `#ff5080`. The extra blue of the cobbles keeps the soft edge between brick and slabs from being read as cobbles.
 
-Terrain heights come from a coarse map. Triq Sant' Ursola therefore dips where the real street climbs steadily, so it shows fewer than its 142 steps.
+Outside that finer area, terrain heights come from a coarse map. Triq Sant' Ursola therefore dips where the real street climbs steadily, so it shows fewer than its 142 steps.
 
 ## Street View walk
 

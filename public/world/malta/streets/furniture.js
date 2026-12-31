@@ -362,7 +362,7 @@ function* maltaStreetEdges(m, list, index, cx, cz, pavement, access, solids) {
           const width=clamp(gap*.5-.14,.29,3.07);
           const room=width>.81, onJunction=junction(mid,d,pair.road) ||
             junction(a,left,pair.road) || junction(b,left+drift,pair.road);
-          if(!onJunction) {
+          if(!onJunction && !floriana.clear(u,v)) {
             strip(a,b,left-width,left-width+.06,-.043,.191,"#978e7f",24,drift);
             strip(a,b,left-width+.06,left+width-.06,.191,.191,room?"#7e734b":"#b6aa91",24,drift);
             strip(a,b,left+width-.06,left+width,.191,-.043,"#978e7f",24,drift);
@@ -410,7 +410,7 @@ function* maltaStreetEdges(m, list, index, cx, cz, pavement, access, solids) {
         const verge=k+side*(half>=4?1.12:unpaved?.63:enclosed?.58:1.78);
         const gx=X(mid,verge),gz=Z(mid,verge), depth=verge+side*1.44;
         const wide=half>=4, close=(gx-cx)**2+(gz-cz)**2<(LOW?34:57)**2;
-        const allowed=!access(gx,gz,step*.5+.4) && !maltaDistricts.frontageZone(gx,gz) && !protectedSite(gx,gz) && malta.distance(gx,gz)>3;
+        const allowed=!floriana.clear(gx,gz) && !access(gx,gz,step*.5+.4) && !maltaDistricts.frontageZone(gx,gz) && !protectedSite(gx,gz) && malta.distance(gx,gz)>3;
         const plaza=allowed && plazas.some(p=>malta.inside(p,gx,gz) || malta.inside(p,X(mid,depth),Z(mid,depth)));
         // The northern bend of Dragunara runs clockwise around the bay.
         // Keep cars and simulated property walls off the sea walk.
@@ -764,7 +764,7 @@ function maltaStreetFurniture(m,features,index,cx,cz,solid,access) {
     return malta.roofs.get(keyOf(x,z))?.some(o=>malta.inside(o.f,x,z));
   }
   function protectedSite(x,z) {
-    return maltaDistricts.frontageZone(x,z) || Math.hypot(x-40676,z-20048)<15 || maltaRoads.limits(x,z) || paceville.inLane(x,z) || maltaStreets.ursulaLane(x,z) ||
+    return floriana.clear(x,z) || maltaDistricts.frontageZone(x,z) || Math.hypot(x-40676,z-20048)<15 || maltaRoads.limits(x,z) || paceville.inLane(x,z) || maltaStreets.ursulaLane(x,z) ||
       maltaGuide.some(p=>(p.x-x)**2+(p.z-z)**2<11**2 || (p.tx-x)**2+(p.tz-z)**2<12**2);
   }
   const dist=f=>Math.max(0,cx-f.x1,f.x0-cx,cz-f.z1,f.z0-cz);

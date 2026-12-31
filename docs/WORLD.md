@@ -43,6 +43,8 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `malta/streets/districts.js`, `malta/streets/swieqi.js` | [Named streets](STREETS.md), venue frontage, palace courtyards, hotel approaches and Swieqi houses |
 | `malta/streets/roads.js` | Msida cutting, traffic and Lija cemetery approach |
 | `malta/valletta/triton-plaza.js`, `malta/valletta/triton-water.js` | Triton Fountain basins, statuary material, plume and jets |
+| `malta/valletta/triton-square.js`, `malta/valletta/ground.js` | [Pjazza Tritoni](MALTA-VALLETTA.md#pjazza-tritoni) with its market kiosks; the finer heights of the ground there |
+| `malta/valletta/floriana.js`, `malta/valletta/st-publius.js`, `malta/valletta/statues.js` | [Floriana](MALTA-VALLETTA.md#floriana): promenade, Mall garden, granaries, memorials; the parish church; the figures on all of them |
 | `malta/minimap.js` | Cached Malta minimap, heading arrow, walking waypoint and street-scale map detail |
 | `game/journeys.js`, `ui/journeys.css` | Region selector, street map, pins, fast travel and return home |
 | `malta/atlas.js` | The [map around the player](MALTA.md#how-the-map-is-built): coordinates, terrain, ground picture, houses and their collisions |

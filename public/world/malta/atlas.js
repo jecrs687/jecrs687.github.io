@@ -1244,16 +1244,18 @@ const malta = (() => {
   }
   async function openData() {
     if (ready) return;
-    const [base,ground,details,roofs,canopy]=await Promise.all([
+    const [base,ground,details,roofs,canopy,valletta]=await Promise.all([
       readLayer("islands"),
       readLayer("ground"),
       readLayer("streets").catch(()=>null),
       readLayer("roofs").catch(()=>null),
       readLayer("canopy").catch(()=>null),
+      readLayer("valletta").catch(()=>null),
       loadDistricts()
     ]);
     // Optional layers leave the core atlas playable on a partial update.
     maltaCanopy.load(canopy);
+    vallettaGround.load(valletta);
     readRoofs(roofs,base.byteLength);
     if(details) for(let p=0;p+8<=details.byteLength;) {
       const a=details.getInt16(p,true), b=details.getInt16(p+2,true), size=details.getUint32(p+4,true);

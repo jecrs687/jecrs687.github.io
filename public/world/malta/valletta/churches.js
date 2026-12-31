@@ -455,5 +455,5 @@ const vallettaChurches = (() => {
     );
     W3D.block(...spot(S, -18.5, -23.6), 11.4, 11.4, S[2], s + foot - 4, s + foot + 40);
   }
-  return { build, draw: f => f.id === CARMEL || f.id === PAUL };
+  return { build, draw: f => f.id === CARMEL || f.id === PAUL, parts: { arch, balusters } };
 })();

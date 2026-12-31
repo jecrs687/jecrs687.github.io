@@ -1,28 +1,8 @@
-// Pjazza Tritoni. Profiles in metres relative to the square. The exposed
+// The basins of the Triton Fountain, in metres from its middle. The square around it is in triton-square.js. The exposed
 // shell follows the De Feo restoration photographs. The 32 radial slabs
 // and outlets align with the jet angles in valletta-sights.
 "use strict";
 const tritonPlaza=(()=>{
-  const cx=42316.3,cz=22686.4;
-  const masts=[[-34,-31],[-32,19],[-14,28],[26,33],[33,-27],[35,19]];
-  const shelters=[[-13,38,-.071],[.31,38.97,-.071],[12.62,39.83,-.071],[-37,-9.2,1.5],[-38,4.08,1.5]];
-  function paving(g,x,z) {
-    if(Math.abs(x-cx)>275||Math.abs(z-cz)>275)return;
-    g.save();
-    g.translate(cx,cz);
-    // The square is pedestrianised as far as the rows of kiosks.
-    g.beginPath();
-    for(const [u,v] of [[-38,-38],[46,-35],[66,29],[39,34],[-23,29],[-36,16]])
-      g.lineTo(u,v);
-    g.closePath();g.fillStyle="#ff0080";g.fill();
-    g.clip();
-    // Wider stripes run across the space between the gate and the mall.
-    g.rotate(-.655);
-    g.fillStyle="#ff0d80";
-    for(let i=-6;i<=8;i++)g.fillRect(7.4*i,-72,.66,144);
-    g.restore();
-  }
-
   // Each column of vertices runs continuously up a section, including
   // hollows, undercuts and the back of the rim. Share adjacent columns.
   function surface(m,n,rows,column) {
@@ -179,92 +159,6 @@ const tritonPlaza=(()=>{
       m.cyl(.068,.061,.029,8,"#aa9c81",14.89*s,.611,14.89*c);
       m.cyl(.046,.033,.106,7,"#817869",14.89*s,.613,14.89*c);
     }
-    square(m);
   }
-  // Surveyed rows of trees flank the two bus terminal approaches.
-  const trees=[[-23,-36],[-24,-29],[-25,-21],[-25,-14],[-25,-7],[-26,-1],[-26,8],
-    [-16,25],[-10,25],[-3,26],[5,27],[11,27],[18,28],[25,29],[33,30],
-    [30,14],[31,19],[33,24],[-34,-24],[-34,-17],[-35,-10],[-35,-3],[-36,4],[-36,13],[-28,12],
-    [-24,31],[-17,32],[-10,33],[-4,33],[32,36],[-31,-35],[-17,-28]], pit=.069;
-  function square(m) {
-    // Use the shared canopy pass so their leaves give way to distant geometry.
-    const old=[m.x+m.ox,m.y,m.z+m.oz,m.ry];
-    m.at(0,0,0,0);
-    for(const [u,v] of trees) {
-      const x=cx+u,z=cz+v,y=groundH(x,z);
-      maltaCanopy.tree(x,y,z,x*77+z,5.31+1.674*hash2(u,v),"broad");
-      m.box(1.72,.247,1.72,"#bdb09b",x,y-.186,z,{ry:-.06});
-      m.floor(1.525,1.525,"#565044",x,y+pit,z,{ry:-.06});
-    }
-    for(const [u,v] of masts) {
-      const x=cx+u,z=cz+v,y=groundH(x,z);
-      m.cyl(.111,.062,9.64,7,"#727675",x,y-.23,z);
-      for(let i=0;i<3;i++) {
-        const a=i*TAU/3;
-        const p=(r,h)=>[x+r*Math.sin(a),y+h,z+r*Math.cos(a)];
-        m.beam(p(0,8.38),p(.408,8.7),.048,"#615f5a");
-        m.box(.405,.303,.284,"#706c65",...p(.457,8.61),{ry:a});
-        m.pane(.367,.211,"#e7e4d6",...p(.611,8.65),{ry:a,glow:NIGHT});
-      }
-    }
-    // Short rails and bins break up the edges of the forecourt. Keep the
-    // central walking routes and the two bus approaches clear.
-    for(const s of [-1,1]) {
-      for(const side of [-1,1]) {
-        const [dx,dz]=turn(29.6*s,-12+side*4.7,-.946);
-        const x=cx+dx,z=cz+dz;
-        m.at(x,groundH(x,z),z,-.946);
-        m.cyl(.32,.364,1.02,10,"#43403b",0,0,0);
-        m.cyl(.388,.34,.094,10,"#58524a",0,1.02,0);
-        m.box(.34,.152,.063,"#252528",0,.799,.337);
-        for(let j=0;j<4;j++) {
-          m.cyl(.067,.067,1.03,7,"#515049",side*(j+1)*1.47,0,.11);
-          m.cyl(.091,.091,.064,7,"#a5987d",side*(j+1)*1.47,.965,.11);
-        }
-        for(const y of [.51,.91])m.beam([side*1.47,y,.11],[side*5.88,y,.11],.049,"#58534e");
-      }
-    }
-    m.at(...old);
-  }
-  // Bus bays sit beyond the line of kiosks at the southern approach.
-  // Narrow glass windbreaks and cantilever roof leave the footway open.
-  function shelter(m) {
-    m.box(8.44,.155,2.91,"#e3e5e2",0,2.743,0);
-    m.box(8.46,.137,2.94,"#52605e",0,2.618,0);
-    for(let j=-1;j<=1;j++) {
-      m.box(.114,3.1,.16,"#565d5a",j*3.422,-.361,.942);
-      m.beam([3.422*j,1.988,.942],[3.422*j,2.669,-.968],.073,"#656960");
-      if(j===1)continue;
-      for(const s of [-1,1])m.pane(3.268,2.188,"#798e91",j*3.422+1.71,.366,.942+s*.019,{ry:s<0?Math.PI:0,trim:5});
-      m.box(2.88,.095,.517,"#a49b87",j*3.422+1.71,.469,.41);
-    }
-  }
-  function props() {
-    for(const [u,v] of trees) W3D.plat(cx+u,cz+v,1.72,1.72,-.06,groundH(cx+u,cz+v)+pit);
-    // The bins and the short rails beside them.
-    for(const s of [-1,1]) for(const side of [-1,1]) {
-      const at=(u,v)=>{const [a,b]=turn(29.6*s,-12+side*4.7,-.946),[c,d]=turn(u,v,-.946);return [cx+a+c,cz+b+d];};
-      W3D.round(...at(0,0),.36,1.1);
-      W3D.block(...at(side*3.68,.11),4.55,.13,-.946,groundH(...at(0,0))-1,groundH(...at(0,0))+1.05,false);
-    }
-    for(const [u,v,ry] of [[11.85,43.52,.015],[-41.43,-8.72,1.515]]) {
-      const x=cx+u,z=cz+v;
-      W3D.put(x,z,m=>maltaCars.draw(m,{bus:true}),m=>maltaCars.draw(m,{bus:true},true),{ry});
-      const y=groundH(x,z);
-      W3D.block(x,z,10.79,2.48,ry,y-.49,y+3.22);
-    }
-    for(const [u,v,ry] of shelters) {
-      const [a,b]=turn(0,.751,ry),x=cx+u+a,z=cz+v+b;
-      const y=groundH(cx+u,cz+v);
-      W3D.put(cx+u,cz+v,shelter,shelter,{ry,y});
-      W3D.block(x,z,6.944,.879,ry,y-.32,y+2.81);
-    }
-    for(const [u,v] of [[-34,23],[-30,29],[-25,36]]) {
-      const x=cx+u,z=cz+v,y=groundH(x,z);
-      maltaCanopy.plant("date",x,z,6.6+hash2(u,v),{y});
-      W3D.round(x,z,.312,7);
-    }
-    for(const [u,v] of masts) W3D.streetLamp(cx+u,groundH(cx+u,cz+v)+8.5,cz+v,{r:18});
-  }
-  return {basins,paving,props};
+  return {basins};
 })();

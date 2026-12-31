@@ -10,7 +10,7 @@ const maltaStreets = (() => {
   }
   const grade=u=>15+.116*u;
   function level(x,z,h) {
-    if(x>42232 && x<43205 && z>22170 && z<22864) h=vallettaSights.level(x,z,h);
+    if(x>42140 && x<43205 && z>22170 && z<22890) h=vallettaSights.level(x,z,h);
     // Remove the radar returns from the roofs beside the stair and cathedral.
     if (x>40495 && x<40598 && z>19460 && z<19550) {
       const [u,v]=turn(x-origin[0],z-origin[1],-angle);
@@ -523,6 +523,7 @@ const maltaStreets = (() => {
   function paving(g,x,z) {
     paceville.paving(g,x,z);
     vallettaSights.paving(g,x,z);
+    floriana.paving(g,x,z);
     if(Math.hypot(x-40546,z-19504)<310) {
       g.save();g.translate(origin[0],origin[1]);g.rotate(-angle);
       g.fillStyle="#ff0080";g.fillRect(-6,-4,82,8);

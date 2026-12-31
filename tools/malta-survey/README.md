@@ -46,6 +46,16 @@ python3 -m venv /tmp/malta-tools
 
 After `build`, raise the `?v=` numbers of the files in `MALTA_FILES` in `index.html`.
 
+### The ground around City Gate
+
+`valletta_ground.py` writes `valletta-ground.bin.gz`, with a height every two metres for the bastions, the ditch, Triton Square and the lawns of Floriana. It has its own small download and does not need the other steps:
+
+```sh
+/tmp/malta-tools/bin/python tools/malta-survey/valletta_ground.py --cache ~/.cache/malta-survey
+```
+
+Shafts and stairwells are closed, and so are the open yards in its list `YARDS`, because people would fall into them in the game.
+
 ### What is in the cache
 
 To have a file made again, delete it and what is made from it.

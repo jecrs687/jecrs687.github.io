@@ -5,33 +5,29 @@ const vallettaSights=(()=>{
   const stone="#daba8a", light="#efdab4", shade="#b99b73", iron="#363838", both=[-1,1];
   const gate=[42394.1,22626.1,-.946], palace=[42945,22214.1,-2.472];
   const terrace=[42681.5,22790.3,1.091];
+  // Measured heights: the street at City Gate, the arches of Upper Barrakka, the Saluting Battery below them
+  const STREET=48, GARDEN=54, BATTERY=47;
+  // Half the length of the wall between the two bastions, on both sides of the gate
+  const CURTAIN=62.4;
   function point([x,z,ry],u,v) {
     const [dx,dz]=turn(u,v,ry);
     return [x+dx,z+dz];
   }
   function level(x,z,h) {
+    h=vallettaWalls.cut(x,z,vallettaGround.level(x,z,h));
+    // The survey is rounded to whole metres. Triton Fountain stands level.
     const d=Math.hypot(x-42316.3,z-22686.4);
-    // The plaza is nearly level. Suppress roof-contaminated elevation
-    // samples, then meet the 49 m bridge along the central approach.
-    if(d<83) {
-      const [u,v]=turn(x-gate[0],z-gate[1],-gate[2]);
-      const ramp=46+3*smooth(26,67,d)*(1-smooth(9,39,Math.abs(u)))*(1-smooth(76,97,v));
-      const plaza=lerp(ramp,h,smooth(44,83,d));
-      if(v>=41 || Math.abs(u)>60)return plaza;
-      h=plaza;
-    }
-    if(Math.abs(x-gate[0])<72 && Math.abs(z-gate[1])<78) {
-      const [u,v]=turn(x-gate[0],z-gate[1],-gate[2]);
-      // Bridge deck across the ditch between the two bastions. The 2 m grid
-      // drops inside the walls, so no soil shows in front of the stone.
-      const height=49-14*smooth(5.4,5.8,Math.abs(u))*smooth(-2.9,-2.5,v)*(1-smooth(32,39,v));
-      return lerp(height,h,smooth(0,18,Math.max(Math.abs(u)-42,v-39,-v-21)));
+    if(d<40) return lerp(46,h,smooth(24,40,d));
+    if(Math.abs(x-gate[0])<64 && Math.abs(z-gate[1])<64) {
+      // The bridge carries the street over the ditch, and both its ends meet the paving without a step.
+      const [u,v]=turn(x-gate[0],z-gate[1],-gate[2]), wide=5.4+9*smooth(38,42,v);
+      return lerp(stairGround(u,v,h),STREET,(1-smooth(wide,wide+.4+3*smooth(38,42,v),Math.abs(u)))*smooth(-16,-4,v)*(1-smooth(40,56,v)));
     }
     if(Math.abs(x-42661)<94 && Math.abs(z-22770)<90) {
       const [u,v]=turn(x-terrace[0],z-terrace[1],-terrace[2]);
       // Both drops fall inside a retaining wall. Platforms carry the lookout
       // and the battery out to the edges of the coarse grid.
-      const height=33-7*smooth(4.2,4.6,v)-20*smooth(19.6,20,v);
+      const height=lerp(lerp(GARDEN,BATTERY,smooth(4.2,4.6,v)),Math.min(h,BATTERY-18),smooth(19.6,20,v));
       return lerp(height,h,smooth(0,14,Math.max(Math.abs(u)-31,v-23,-v-47)));
     }
     if(x>43098 && x<43206 && z>22420 && z<22518) {
@@ -96,11 +92,10 @@ const vallettaSights=(()=>{
       g.fillStyle="#ff0080";g.fillRect(-32,-23,64,30);g.fillRect(-32,16,64,7);g.restore();
     }
     if(Math.abs(x-42350)>350 || Math.abs(z-22650)>340) return;
+    tritonSquare.paving(g,x,z);
     g.save();g.fillStyle="#ff0080";
-    g.beginPath();g.arc(42316.3,22686.4,34,0,TAU);g.fill();
-    tritonPlaza.paving(g,x,z);
     g.translate(gate[0],gate[1]);g.rotate(-gate[2]);
-    g.fillRect(-5,-32,10,117);g.fillRect(-45,-19,90,17);g.restore();
+    g.fillRect(-17,-110,34,111);g.fillRect(-5,-2,10,45);g.fillRect(-95,-19,90,12);g.fillRect(5,-26,91,18);g.restore();
   }
 
   // A tapered sculptural sweep. Transport the cross section along the path
@@ -287,8 +282,14 @@ const vallettaSights=(()=>{
   }
   const barracks=new Set([43242.2,43231.6,43239.9,43229.1,43222.8,43226.4,43227.9,43225.5,43263.1,43294.8,
     43273.6,43271.9,43255.5,43276.5,43261.5,43274.2,43280.6,43164]);
+  // Outlines from satellite pictures that are bastion terraces, ruins and paving: the laser survey sees nothing standing there.
+  const flat=new Set(["42265.8,22455.3","42269.7,22514.6","42280.5,22594.3","42306.5,22615.3","42308.7,22571.7","42314.9,22576.8",
+    "42321.9,22719","42329,22719.5","42335.7,22720.4","42356.7,22726.2","42365.2,22725.1","42374.5,22729.9","42367.6,22787.9","42377.1,22798",
+    "42228.7,22850.3","42432.2,22680.4","42447.5,22612.9","42454.2,22617.4","42457.8,22621.8","42482,22821.3","42497.6,22790.4","42504,22798.9",
+    "42584.3,22808","42595.5,22729.2"]);
   function prepare(f) {
     const at=(x,z)=>f.x0===x && f.z0===z;
+    if(f.type<100 && flat.has(f.x0+","+f.z0)) return false;
     if(at(42962.8,22454.4)) f.site="ursulaCorner";
     if(at(42934,22205.4)) f.site="rocca";
     // The outline of the Granaries is an open square. North of it lies the
@@ -300,10 +301,7 @@ const vallettaSights=(()=>{
       f.site=barracks.has(f.x0)?"elmoBarrack":"elmoWall";
       f.parapet=f.site==="elmoWall"?1.25:.55;
     }
-    // Keep the low buildings in the ditch below the parapet. Roof levels
-    // on either side of the gate line up with the gallery and ashlar faces.
-    if(at(42314.9,22576.8)||at(42308.7,22571.7)) f.site="ditch";
-    if(at(42280.5,22594.3)) f.site="gardenLodge";
+    // Roof levels on either side of the gate line up with the gallery and ashlar faces.
     if(at(42366.3,22529)) f.site="gateGallery";
     if(at(42420.1,22626.4)||at(42431.1,22618.8)) f.site="parliament";
     if(at(42430.3,22669.4)) f.site="gateWall";
@@ -356,10 +354,12 @@ const vallettaSights=(()=>{
   }
   // Roman capitals built from strokes on a 4 by 6 grid. They stand in for
   // cut or painted letters without taking room on the shared sign sheet.
-  const strokes={A:["04 26 44","1343"],B:["0006","0636","3634","0434","0444","4440","4000"],C:["4636 1605 0110 3041"],
+  const strokes={G:["4636 1605 0110 3041 43 23"],H:["0006","4046","0343"],K:["0006","4603","1440"],W:["0610 2430 46"],Y:["0623 46","2320"],"&":["4005 1626 0301 1020 42"],B:["0006","0636","3634","0434","0444","4440","4000"],C:["4636 1605 0110 3041"],
     D:["0006 2645 4120 00"],E:["4000 0646","0333"],I:["0006"],L:["0600 40"],M:["0006 2246 40"],N:["0006 4046"],O:["1001 0516 3645 4130 10"],
     P:["0006 3645 4333 03"],Q:["1001 0516 3645 4130 10","2241"],R:["0006 3645 4333 03","2340"],S:["4636 1605 0413 3342 4130 1001"],T:["2026","0646"],
-    U:["0601 1030 4146"],V:["0620 46"],X:["0046","0640"],"1":["1026"],"6":["3616 0501 1030 4142 3303"],".":["2021"]};
+    U:["0601 1030 4146"],V:["0620 46"],X:["0046","0640"],Z:["0646 0040"],"1":["1026"],"6":["3616 0501 1030 4142 3303"],".":["2021"]};
+  strokes["0"]=strokes.O;strokes["2"]=["0516 3645 4400 40"];strokes["3"]=["0516 3645 4433 13","3342 4130 1001"];strokes["4"]=["3036 0242"];
+  strokes["5"]=["4606 0334 4341 3010 01"];strokes["7"]=["0646 10"];strokes["8"]=["1304 0516 3645 4433 13","1302 0110 3041 4233"];strokes["9"]=["4333 1304 0516 3645 4130 10"];
   strokes.A=["0026 40","1232"];strokes.B=["0006 3645 4433 03","3342 4130 00"];
   function letters(m,text,x,y,z,h,col) {
     const k=h/6, wide=c=>c===" "?2.4:c==="I"||c==="."||c==="1"?2.2:5.4;
@@ -621,12 +621,12 @@ const vallettaSights=(()=>{
     }
   }
   function gardens() {
-    W3D.put(...point(terrace,0,0),m=>terraceFloor(m,true),m=>terraceFloor(m,false),{ry:terrace[2],y:33});
-    W3D.plat(...point(terrace,0,-3.55),63,19.7,terrace[2],33.08);
-    W3D.plat(...point(terrace,0,-18.4),34,10.2,terrace[2],33.08);
-    W3D.plat(...point(terrace,0,13.9),62.6,16.4,terrace[2],26.04);
+    W3D.put(...point(terrace,0,0),m=>terraceFloor(m,true),m=>terraceFloor(m,false),{ry:terrace[2],y:GARDEN});
+    W3D.plat(...point(terrace,0,-3.55),63,19.7,terrace[2],GARDEN+.08);
+    W3D.plat(...point(terrace,0,-18.4),34,10.2,terrace[2],GARDEN+.08);
+    W3D.plat(...point(terrace,0,13.9),62.6,16.4,terrace[2],BATTERY+.04);
     // The top of the outer curtain stands a step higher than the gun line behind it.
-    W3D.plat(...point(terrace,0,21.1),62.6,2.6,terrace[2],26.3);
+    W3D.plat(...point(terrace,0,21.1),62.6,2.6,terrace[2],BATTERY+.3);
     // Benches and terracotta troughs between the piers.
     for(let i=0;i<9;i++) {
       const [x,z]=point(terrace,(i-4)*6.23,-1.32);
@@ -647,26 +647,26 @@ const vallettaSights=(()=>{
             m.blossom((k-2.5)*.22,.87,-.12+.08*(k%3),.22,k%2?"#d2475f":"#f0c0c6");
           }
         }
-      },null,{ry:terrace[2],y:33});
-      W3D.block(x,z,1.6,.5,terrace[2],33,33.6,false);
-      if(i%2) W3D.seats(x,z,33.535,terrace[2],[[-.4,.06,Math.PI],[.4,.06,Math.PI]]);
+      },null,{ry:terrace[2],y:GARDEN});
+      W3D.block(x,z,1.6,.5,terrace[2],GARDEN,GARDEN+.6,false);
+      if(i%2) W3D.seats(x,z,GARDEN+.535,terrace[2],[[-.4,.06,Math.PI],[.4,.06,Math.PI]]);
     }
     // Both gardens stay open after dark.
     const posts=[[-21.8,-1.3],[-9.35,-1.3],[3.1,-1.3],[15.6,-1.3],[-3.6,-11.6],[7.5,-11.6]];
-    lanterns(posts.map(p=>point(terrace,...p)),terrace[2],33.08);
+    lanterns(posts.map(p=>point(terrace,...p)),terrace[2],GARDEN+.08);
     lanterns([[-6.4,-39],[7,-39]].map(([u,v])=>point(terrace,13.7+u,v)),terrace[2]);
     lanterns([[-9,-5],[-9,5],[3.6,-7.4],[3.6,7.4],[18,-7.4],[18,7.4]].map(p=>point([43133.5,22485.9,.309],...p)),.309);
     // Two levels of arches along the harbour face, with an open lookout.
     const ry=terrace[2];
     for(const [u,v] of [[-21,-6],[-12,-6],[1.5,-6],[11,-6],[20,-6],[-9,-13],[2,-13]]) {
       const [x,z]=point(terrace,u,v);
-      W3D.put(x,z,m=>hedge(m,0,0,5.22),null,{ry,y:33});
-      W3D.block(x,z,5.22,1.88,ry,32.8,33.91,false);
+      W3D.put(x,z,m=>hedge(m,0,0,5.22),null,{ry,y:GARDEN});
+      W3D.block(x,z,5.22,1.88,ry,GARDEN-.2,GARDEN+.91,false);
       const size=1.19+.53*hash2(x,z);
-      maltaCanopy.plant("ficus",x,z,size*3.9,{y:33});
+      maltaCanopy.plant("ficus",x,z,size*3.9,{y:GARDEN});
     }
-    arcade(terrace[0],terrace[1],33.05,ry,10,6.23);
-    arcade(42670.7,22742.3,33,-1.066,7,6.38,[1,3,4]);
+    arcade(terrace[0],terrace[1],GARDEN+.05,ry,10,6.23);
+    arcade(42670.7,22742.3,GARDEN,-1.066,7,6.38,[1,3,4]);
     for(let j=0;j<10;j++) {
       const t=(j-4.5)*6.23;
       function wall(m,near) {
@@ -694,16 +694,29 @@ const vallettaSights=(()=>{
         m.box(6.25,.62,.7,"#d6b27b",0,.05,15.9,{trim:1});
         m.box(6.25,.1,.82,light,0,.67,15.9);
       }
-      W3D.put(...point(terrace,t,6.1),m=>wall(m,true),m=>wall(m,false),{ry,y:26});
+      W3D.put(...point(terrace,t,6.1),m=>wall(m,true),m=>wall(m,false),{ry,y:BATTERY});
     }
-    W3D.put(...point(terrace,0,11.7),m=>m.floor(2.6,9,"#a8987e",0,.075,0,{trim:3}),null,{ry,y:26});
-    W3D.block(...point(terrace,0,6.4),62.3,.2,ry,32.6,34.1,false);
-    W3D.block(...point(terrace,0,6.2),62.3,1,ry,25.5,32.6,false);
-    W3D.block(...point(terrace,0,22),62.3,.7,ry,25.5,26.7,false);
+    W3D.put(...point(terrace,0,11.7),m=>m.floor(2.6,9,"#a8987e",0,.075,0,{trim:3}),null,{ry,y:BATTERY});
+    W3D.block(...point(terrace,0,6.4),62.3,.2,ry,GARDEN-.4,GARDEN+1.1,false);
+    W3D.block(...point(terrace,0,6.2),62.3,1,ry,BATTERY-.5,GARDEN-.4,false);
+    // A garden wall follows the slope beside the lane north of the battery.
+    const edge=[[42703.4,22766.6],[42701,22763.2],[42699.4,22760.2],[42699.6,22757.2],[42699.6,22754],[42699.2,22751],[42699.4,22748.6],[42702.6,22746.8],[42705.8,22744],[42704.4,22740],[42700.6,22736.6],[42697,22734.6]];
+    for(let i=1;i<edge.length;i++) {
+      const [a,b]=edge[i-1],[c,d]=edge[i], len=Math.hypot(c-a,d-b), turned=Math.atan2(-(d-b),c-a), y0=groundH(a,b), y1=groundH(c,d), low=Math.min(y0,y1)-3, high=Math.max(y0,y1)+1.05;
+      W3D.put((a+c)/2,(b+d)/2,m=>{ m.box(len+.1,high-low,.42,stone,0,0,0,{trim:1}); m.box(len+.16,.1,.54,light,0,high-low,0,{trim:3}); },undefined,{ry:turned,y:low});
+      W3D.block((a+c)/2,(b+d)/2,len+.3,.5,turned,low,high+.1,false);
+    }
+    // A parapet closes both ends of the lookout, where it stands over the lane and the battery.
+    for(const s of both) {
+      const end=point(terrace,s*31.45,3.4);
+      W3D.put(...end,m=>{ m.box(.5,8.1,7.4,stone,0,-7,0,{trim:1}); m.box(.64,.12,7.5,light,0,1.1,0,{trim:3}); },undefined,{ry,y:GARDEN});
+      W3D.block(...end,.5,7.4,ry,BATTERY-.5,GARDEN+1.2,false);
+    }
+    W3D.block(...point(terrace,0,22),62.3,.7,ry,BATTERY-.5,BATTERY+.7,false);
     for(const [x,z] of [[42692.3,22808.8],[42693.6,22805.7],[42695.3,22802.9],[42696.8,22800.3],
         [42698.3,22796.6],[42699.9,22793.8],[42701.2,22790.6],[42702.6,22787.8]]) {
-      W3D.put(x,z,gun,gun,{ry,y:26.05});
-      W3D.block(x,z,1.1,2,ry,26,27.1,false);
+      W3D.put(x,z,gun,gun,{ry,y:BATTERY+.05});
+      W3D.block(x,z,1.1,2,ry,BATTERY,BATTERY+1.1,false);
     }
     {
       const [x,z,r]=[42653.1,22760.1,4.37];
@@ -778,69 +791,6 @@ const vallettaSights=(()=>{
     }
   }
 
-  function cityGate() {
-    const ry=gate[2];
-    // The plaza looks across the counterscarp and the ditch to City Gate.
-    // Keep both banks visible beyond the range of the close-up stair model.
-    function rampart(u,v,endU,endV,top,sentry=false) {
-      const w=Math.hypot(endU-u,endV-v),angle=ry-Math.atan2(endV-v,endU-u);
-      const frame=[...point(gate,(u+endU)/2,(v+endV)/2),angle];
-      const [x,z]=frame;
-      function draw(m,near) {
-        const h=top-34;
-        // The scarp slopes back from the road. Uneven courses darken the
-        // foot of the wall, below the projecting pale cordon.
-        m.box(w+.22,h,3.35,"#9e8568",0,-h,0,{tz:.55,trim:1,shade:.63});
-        m.box(w+.31,.29,2.36,"#93795e",0,-.84,0);
-        m.box(w+.36,.21,2.57,"#eed8b2",0,-.56,0);
-        m.box(w+.24,.83,1.96,"#ccb493",0,-.35,0,{trim:1});
-        m.box(w+.35,.21,2.04,"#e3caa3",0,.48,0);
-        for(let j=0;j<w*(near?8.4:6.1);j++) {
-          const u=(hash2(j,v)-.5)*(w-2.6),y=-1.34-.44*Math.floor(19*hash2(j,endU));
-          m.box(.49+hash2(j,endV)*1.04,.42,.095,j%3?"#8c7558":"#b4a184",u,y,.954-y*.754/h,{trim:1});
-        }
-        if(sentry) {
-          const t=w*.5-1.36;
-          m.cyl(1.13,1.53,.89,8,shade,t,-.97,.36);
-          m.cyl(1.52,1.52,.24,8,light,t,-.08,.36);
-          m.cyl(1.34,1.34,2.62,8,stone,t,.16,.36);
-          m.cyl(1.49,1.49,.24,8,light,t,2.78,.36);
-          m.cyl(1.34,1,.53,8,stone,t,3.02,.36);
-          m.cyl(1,.18,.66,8,shade,t,3.55,.36);
-          for(let j=0;j<8;j++) {
-            const a=(j+.5)*TAU/8;
-            m.pane(.36,1.04,"#413832",t+1.25*Math.sin(a),1.1,.36+1.25*Math.cos(a),{ry:a});
-          }
-        }
-      }
-      W3D.put(x,z,m=>draw(m,true),m=>draw(m,false),{ry:angle,y:top});
-      W3D.block(x,z,w,2.42,angle,33,top+.69);
-    }
-    rampart(-96,48,-64,55.4,55.5);
-    rampart(-64,55.4,-19,41.1,55.5);
-    rampart(18,34.4,33,35.7,54.3);
-    rampart(33,35.7,39,41.4,54.3);
-    rampart(39,41.4,90,53.7,54.3,true);
-    // Stone pines clustered on the garden side of the outer walls.
-    for(const [u,v,h] of [[-89,46,55.5],[-81,48,55.5],[-72,50,55.5],[-66,52,55.5],
-      [-58,51,55.5],[-52,49,55.5],[-46,48,55.5],[-40,46,55.5],[-35,44,55.5],[-31,43,55.5],
-      [24,32,54.3],[31,33,54.3],[41,39,54.3],[47,41,54.3],[64,45,54.3],[74,48,54.3]]) {
-      const tree=m=>{
-        const height=1.05+hash2(u,v)*1.88;
-        m.cyl(.34,.18,height+12,7,"#61523c",0,-12);
-        for(const s of both) {
-          m.beam([0,height-1.24,0],[1.47*s,height,.3*s],.126,"#645743");
-          m.blob(2.51,1.29,2.18,s>0?"#31432c":"#293928",1.58*s,height+.43*s,.44*s,{rough:.23});
-        }
-        for(let j=0;j<6;j++){
-          const angle=TAU*j/6,rad=1.39+hash2(j,u);
-          m.blob(1.15+hash2(v,j),.85+hash2(j,v)*.72,1.45,j%2?"#314328":"#465a38",
-            rad*Math.sin(angle),height+.44+hash2(u,j)*1.24,rad*Math.cos(angle),{rough:.36});
-        }
-      };
-      W3D.put(...point(gate,u,v),tree,tree,{ry,y:h});
-    }
-  }
   // Stone bays frame groups of three glazed galleries opposite Parliament.
   // Submit with the regional building mesh so the facade remains visible
   // from the opposite edge of the plaza even on short view distances.
@@ -848,7 +798,7 @@ const vallettaSights=(()=>{
     const steel="#687176";
     const prev=[m.x+m.ox,m.y,m.z+m.oz,m.ry];
     const [gx,gz]=point(gate,0,1.32);
-    m.at(gx,49,gz,gate[2]);
+    m.at(gx,STREET,gz,gate[2]);
     m.box(56,19.72,4.86,"#dcc098",-47,-1,-21.37,{trim:1});
     for(const y of [10.48,14.3,18.18]) {
       m.box(56.22,.21,5.23,"#ac8c69",-47,y,-21.37);
@@ -868,40 +818,22 @@ const vallettaSights=(()=>{
         for(let k=-1;k<=1;k++) m.pane(.88,1.68,"#5a7a72",u+k*1.053,y+.83,-17.91,{trim:5});
       }
     }
-    m.box(47,19.15,4.91,"#f0ddbb",43.5,-1,-21.2,{trim:1});
-    m.box(11.7,6.85,1.83,"#40525a",31.13,11.33,-18.34);
-    for(let j=0;j<10;j++) m.box(.107,6.9,.33,steel,25.7+1.2*j,11.3,-17.34);
-    m.box(12.68,.36,2.36,iron,31.13,18.18,-18.3);
-    for(let j=0;j<28;j++) {
+    // Between Parliament and the stairs lies a strip of the lower street.
+    m.box(40,19.15,4.91,"#f0ddbb",40,-1,-24.2,{trim:1});
+    m.box(11.7,6.85,1.83,"#40525a",31.13,11.33,-21.34);
+    for(let j=0;j<10;j++) m.box(.107,6.9,.33,steel,25.7+1.2*j,11.3,-20.34);
+    m.box(12.68,.36,2.36,iron,31.13,18.18,-21.3);
+    for(let j=0;j<21;j++) {
       const u=37.65+j*1.052,h=2.34+1.7*Math.sin(j*.23);
-      m.pane(.68,h,"#a39383",u,14.01-h*.5,-18.71);
-      m.box(.29,h+.71,.65,light,u+.35,13.68-h*.5,-18.46);
-    }
-    m.box(50,21.64,10.71,"#dcc49e",91,-6,-6.3,{trim:1});
-    m.box(50.64,.54,11.3,light,91,15.61,-6.3);
-    for(let j=0;j<13;j++) for(const y of [7.33,11.51]) {
-      const u=68.5+3.71*j;
-      m.pane(1.27,2.23,"#4b463c",u,y,-.91);
-      m.box(1.78,.19,.73,light,u,y+2.29,-.91);
-    }
-    m.at(0,0,0,0);
-    for(const [u,v] of [[-83,48],[-72,50],[-64,51],[-54,50],[-45,48],[-34,44],[29,33],[42,39],[48,41],[62,45],[76,48]]) {
-      const [x,z]=point(gate,u,v), y=groundH(x,z), foot=u<0?53.2:52.3;
-      // Rooted at the foot of the wall, with the crowns above it. None in the ditch.
-      if(foot-y<5) maltaCanopy.tree(x,y-.1,z,x*21+z,foot-y+9.68+hash2(x,z)*1.51,"pine");
-    }
-    // Low canopies at the flanks of the pedestrian approach.
-    for(const sign of both)for(const [u,v] of [[22,76],[25,71],[30,68],[33,73],[37,67]]) {
-      const [x,z]=point(gate,sign*u,v);
-      maltaCanopy.tree(x,groundH(x,z),z,x*13+z,4.32+hash2(x,z)*1.42,"broad");
+      m.pane(.68,h,"#a39383",u,14.01-h*.5,-21.71);
+      m.box(.29,h+.71,.65,light,u+.35,13.68-h*.5,-21.46);
     }
     m.at(...prev);
   }
   function gateBridge() {
     const steel="#687176",ry=gate[2];
-    W3D.block(...point(gate,-47,-20.05),56,4.86,ry,48,67.72);
-    W3D.block(...point(gate,43.5,-19.88),47,4.91,ry,48,67.15);
-    W3D.block(...point(gate,91,-4.98),50,10.71,ry,43,64.64);
+    W3D.block(...point(gate,-47,-20.05),56,4.86,ry,STREET-1,STREET+18.72);
+    W3D.block(...point(gate,40,-22.88),40,4.91,ry,STREET-2,STREET+18.15);
     // Paired lighting masts on the cross-axis of the fountain.
     for(const s of both) {
       const [x,z]=point(gate,s*25.5,88);
@@ -938,12 +870,12 @@ const vallettaSights=(()=>{
         m.floor(b-a-.016,.834,tone<.3?"#cdbda3":tone<.76?"#ddd0ba":"#e5dac6",(a+b)/2,.124,-.56+j*.85,{trim:3});
       }
       for(const s of both) {
-        m.box(3.5,14,36.4,shade,s*6.28,-15.2,17.9,{trim:1});
+        m.box(3.5,16.8,36.4,shade,s*6.28,-18,17.9,{trim:1});
         m.box(3.62,.34,36.6,stone,s*6.28,-1.24,17.9);
         for(const v of [6,18,30]) {
           const f=m.n;
           m.room(18,48);
-          for(const [y,z] of [[-14.6,-4.7],...Array.from({length:15},(_,i)=>[-6.5+4.7*Math.sin(i*Math.PI/14),-4.7*Math.cos(i*Math.PI/14)]),[-14.6,4.7]])
+          for(const [y,z] of [[-17.4,-4.7],...Array.from({length:15},(_,i)=>[-6.5+4.7*Math.sin(i*Math.PI/14),-4.7*Math.cos(i*Math.PI/14)]),[-17.4,4.7]])
             m.v(s*8.06,y,v+z,...(y<-14?[62,53,43]:[31,27,23]),0);
           for(let i=1;i<16;i++) {
             if(s>0) m.t(f,f+i,f+i+1);
@@ -961,20 +893,20 @@ const vallettaSights=(()=>{
         for(let j=0;j<182;j++) m.box(.013,.94,.075,j%14?"#75777a":"#5f6468",s*4.45,.21,-.1+j*.2);
       }
     }
-    W3D.put(...point(gate,0,0),m=>bridge(m,true),m=>bridge(m,false),{ry,y:49});
-    W3D.plat(...point(gate,0,18),9.02,37.6,ry,49.12);
-    for(const {u,v,len,angle} of ends) W3D.block(...point(gate,u,v),len+.3,.36,ry+angle,45.1,49.93,false);
+    W3D.put(...point(gate,0,0),m=>bridge(m,true),m=>bridge(m,false),{ry,y:STREET});
+    W3D.plat(...point(gate,0,18),9.02,37.6,ry,STREET+.12);
+    for(const {u,v,len,angle} of ends) W3D.block(...point(gate,u,v),len+.3,.36,ry+angle,STREET-3.9,STREET+.93,false);
     for(const s of both) for(const v of [6,18,30]) {
       const [x,z]=point(gate,s*8.12,v);
-      W3D.put(x,z,m=>arch(m,0,-6.5,0,4.68,.62,.3,20),null,{ry:ry+Math.PI/2,y:49});
+      W3D.put(x,z,m=>arch(m,0,-6.5,0,4.68,.62,.3,20),null,{ry:ry+Math.PI/2,y:STREET});
     }
     for(const s of both) {
       // A cut block, a tall steel sheet, then the weathered bastion. The
       // Parliament side has a second block behind a deep steel recess.
       const here=(u,v)=>point(gate,u*s,v), old=s>0?28.2:14.1;
-      W3D.block(...here(4.434,18),.173,36,ry,49,50.13,false);
-      W3D.block(...here(8.8,-4.94),9.4,10.3,ry,33,59.7);
-      W3D.block(...here((13.5+81.5)/2,-5.34),68,10.41,ry,33,59.4);
+      W3D.block(...here(4.434,18),.173,36,ry,STREET,STREET+1.13,false);
+      W3D.block(...here(8.8,-3.94),9.4,8.3,ry,STREET-18,STREET+8.9);
+      W3D.block(...here((13.5+CURTAIN)/2,-4.05),CURTAIN-13.5,8.1,ry,STREET-18,STREET+8.7);
       function blade(m,near) {
         const cut="#eadac0",sheet="#959ca3";
         // Swap the corners on the mirrored side to keep them anticlockwise.
@@ -987,49 +919,93 @@ const vallettaSights=(()=>{
           face([[b,0,v1],[b,0,v0],[b,top,v0],[b,top,v1]],1,1,cut,false);
           face([[l,top,v1],[b,top,v1],[b,top,v0],[l,top,v0]],3,3,cut,near,seed+2);
         }
-        block(4,13.42,3.9,10.9,-9.96,.13,3);
-        m.box(9.3,15.2,10.09,"#cdb48d",8.85*s,-15.2,-4.915,{trim:1});
-        plate(m,s*13.74,.17,[[-15,.52],[14.1,.52],[10.6,-10.2],[-15,-10.2]],sheet);
+        block(4,13.42,3.2,8.9,-7.96,.13,3);
+        m.box(9.3,18,8.09,"#cdb48d",8.85*s,-18,-3.915,{trim:1});
+        plate(m,s*13.74,.17,[[-18,.52],[11.8,.52],[8.8,-8.2],[-18,-8.2]],sheet);
         if(s>0) {
-          m.box(4.2,11.6,.3,"#50575d",15.9,0,-4.4);
-          m.box(4.3,15.3,10,"#3f4448",15.9,-15.3,-5.4);
+          m.box(4.2,9.2,.3,"#50575d",15.9,0,-4.4);
+          m.box(4.3,18.1,8,"#3f4448",15.9,-18.1,-4.4);
           m.box(4.2,.16,4.9,"#8b8e90",15.9,-.02,-2);
           m.pane(1.5,2.5,"#4a5a62",15.2,.14,-4.23,{trim:5});
           m.pane(4,1.08,"#6d8087",15.9,.14,.3,{trim:5});
-          if(near) for(let j=0;j<7;j++) m.box(.07,11.6,.14,"#6b7278",14.1+j*.6,0,-4.2);
-          block(18.1,27.3,1.15,10.35,-8.3,-.28,21);
-          m.box(9.3,15.2,8.1,"#cdb48d",22.75,-15.2,-4.29,{trim:1});
-          plate(m,27.6,.17,[[-15,.34],[13.2,.34],[10,-9.6],[-15,-9.6]],sheet);
+          if(near) for(let j=0;j<7;j++) m.box(.07,9.2,.14,"#6b7278",14.1+j*.6,0,-4.2);
+          block(18.1,27.3,1.15,8.5,-7.9,-.28,21);
+          m.box(9.3,18,7.7,"#cdb48d",22.75,-18,-4.09,{trim:1});
+          plate(m,27.6,.17,[[-18,.34],[11,.34],[8.6,-8],[-18,-8]],sheet);
         }
         // Rough, honey-coloured courses of the sixteenth-century work.
-        const w=81.5-old,c=(81.5+old)/2;
-        m.box(w,25.34,10.41,"#c39d6b",c*s,-15,-5.34,{trim:1});
-        m.box(w+.1,.42,10.62,"#d4b283",c*s,10.34,-5.34);
-        m.box(w,.36,.4,"#caa677",c*s,6.9,.05);
+        const w=CURTAIN-old,c=(CURTAIN+old)/2;
+        m.box(w,26.3,8.1,"#c39d6b",c*s,-18,-4.05,{trim:1});
+        m.box(w+.1,.42,8.3,"#d4b283",c*s,8.3,-4.05);
+        m.box(w,.36,.4,"#caa677",c*s,6.1,.05);
         // The masts stand on V-shaped struts pinned to the top of the block.
         const x=s*4.95,z=-1.1;
-        m.cyl(.05,.125,2.6,near?10:6,"#d7dadb",x,8.1,z);
-        m.cyl(.125,.03,17.2,near?10:6,"#e2e4e4",x,10.7,z);
+        m.cyl(.05,.125,2.6,near?10:6,"#d7dadb",x,6.1,z);
+        m.cyl(.125,.03,17.2,near?10:6,"#e2e4e4",x,8.7,z);
         for(const d of both) {
-          m.beam([x,8.3,z],[s*7.6,9.9,z+d*1.1],.045,"#c4c8ca");
-          m.beam([x,11.9,z],[s*7.95,10.9,z+d*1.1],.045,"#c4c8ca");
+          m.beam([x,6.3,z],[s*7.6,7.9,z+d*1.1],.045,"#c4c8ca");
+          m.beam([x,9.9,z],[s*7.95,8.9,z+d*1.1],.045,"#c4c8ca");
         }
       }
-      W3D.put(...here(0,0),m=>blade(m,true),m=>blade(m,false),{ry,y:49});
-      const stair=56;
-      for(let i=0;i<stair;i++) {
-        const [x,z]=here(6+i*.78,-14.65);
-        W3D.tread(x,z,7.68,.78,ry+Math.PI/2,49+(i+1)*.184);
-      }
-      W3D.put(...here(6,-14.65),m=>{
-        for(let i=0;i<stair;i++) {
-          m.box(.78,2.1+.184*(i+1),7.67,stone,s*i*.78,-2.1,0,{trim:1});
-          m.box(.78,.057,7.67,light,s*i*.78,.184*(i+1)-.057);
-          if(i%4===0) for(const z of [-3.64,3.64]) m.cyl(.03,.03,1.07,6,steel,s*i*.78,.184*(i+1),z);
-        }
-        for(const z of [-3.64,3.64]) m.beam([0,1.21,z],[42.9*s,11.33,z],.042,steel);
-      },null,{y:49,ry});
+      W3D.put(...here(0,0),m=>blade(m,true),m=>blade(m,false),{ry,y:STREET});
     }
+  }
+
+  // The two flights behind the curtain wall, from the street at City Gate up to the streets on the bastions:
+  // Pope Pius V Steps on the left as one walks in, Saint George Preca Steps on the right. Steps, foot and top are
+  // measured; u runs away from the gate, v across the flight.
+  const flights=[
+    {side:-1,steps:65,u:[14.6,50.2],y:[48,54.9],v:[-17.4,-8.2]},
+    {side:1,steps:67,u:[19.6,61.4],y:[47,55.6],v:[-17.9,-8.2]}
+  ];
+  const climb=({u:[a,b],y:[lo,hi]},u)=>lerp(lo,hi,clamp((u-a)/(b-a),0,1));
+  // The ground under the steps, a little below them. Parliament's side stays low right up to the wall of the flight.
+  function stairGround(u,v,h) {
+    for(const f of flights) {
+      const w=u*f.side;
+      if(w<f.u[0]-1 || w>f.u[1]+3.4 || v<-25 || v>-6) continue;
+      if(f.side>0 && v<f.v[0]+2.4) { if(w<f.u[1]+.6) h=Math.min(h,f.y[0]); }
+      else if(w<f.u[1]) h=climb(f,w)-.22;
+      else h=Math.max(h,f.y[1]-.1);
+    }
+    return h;
+  }
+  function gateStairs() {
+    const steel="#687176", ry=gate[2];
+    for(const f of flights) {
+      const {side,steps,u:[a,b],y:[lo,hi],v:[v0,v1]}=f;
+      const going=(b-a)/steps, rise=(hi-lo)/steps, width=v1-v0, mid=(v0+v1)/2;
+      const foot=(i,k=.5)=>a+(i+k)*going, top=i=>lo+(i+1)*rise;
+      for(let i=0;i<steps;i++) W3D.tread(...point(gate,side*foot(i),mid),width,going+.01,ry+Math.PI/2,top(i));
+      // Eight steps to a piece, so that a long flight is only drawn as far as one can see it.
+      for(let i=0;i<steps;i+=8) {
+        const n=Math.min(8,steps-i), u=foot(i+n/2,0), base=lo-1.6;
+        const piece=(m,near)=>{
+          for(let k=0;k<n;k++) {
+            const x=side*(foot(i+k)-u), y=top(i+k)-base, tone=["#dcc7a0","#e2cfab","#d6c097"][Math.floor(3*hash2(i+k,side+3))];
+            m.box(going+.004,y-.05,width,tone,x,0,0,{trim:3});
+            m.box(going+.03,.05,width,near?"#e9dcc0":tone,x-side*.012,y-.05,0,{trim:3});
+          }
+          // A solid wall holds the open side, with a coping at the height of a railing. A steel rail follows both sides.
+          const y0=top(i)-base, y1=top(i+n-1)-base, half=n*going/2;
+          if(side>0) for(let k=0;k<n;k+=2) {
+            const x=foot(i+k+1,0)-u, y=top(Math.min(i+k+1,steps-1))-base+.62;
+            m.box(2*going+.01,y,.42,stone,x,0,-width/2-.2,{trim:1});
+            m.box(2*going+.03,.12,.54,light,x,y,-width/2-.2);
+          }
+          for(const z of [-width/2+.16,0,width/2-.16]) {
+            m.beam([-side*half,y0+.93,z],[side*half,y1+.93,z],.026,steel);
+            for(const k of near?[0,4]:[0]) if(k<n) m.beam([side*(foot(i+k)-u),top(i+k)-base,z],[side*(foot(i+k)-u),top(i+k)-base+.95,z],.02,steel);
+          }
+        };
+        W3D.put(...point(gate,side*u,mid),m=>piece(m,true),m=>piece(m,false),{y:base,ry});
+        if(side>0) W3D.block(...point(gate,u,v0-.2),n*going+.02,.42,ry,lo-2,top(i+n-1)+.75,false);
+      }
+    }
+    // The landing at the head of the flight. The ground below it falls towards the lower street.
+    const f=flights[1], wide=f.v[1]-f.v[0], landing=point(gate,f.u[1]+2,(f.v[0]+f.v[1])/2);
+    W3D.put(...landing,m=>m.box(4.1,.3,wide,"#d6c4a4",0,0,0,{trim:3}),undefined,{y:f.y[1]-.3,ry});
+    W3D.plat(...landing,4.2,wide,ry,f.y[1]);
   }
 
   // Enclosed timber galleries, with a projecting sill and turned brackets.
@@ -1312,11 +1288,9 @@ const vallettaSights=(()=>{
     if(f.site==="elmoBarrack") return Math.min(standard,27.6);
     if(f.site==="ursulaCorner") return 40.2;
     if(f.site==="rocca") return 44.3;
-    if(f.site==="ditch") return 54.4;
-    if(f.site==="gardenLodge") return 51.7;
-    if(f.site==="gateGallery") return 67.5;
-    if(f.site==="parliament") return 67.1;
-    if(f.site==="gateWall") return 59.7;
+    if(f.site==="gateGallery") return 66.5;
+    if(f.site==="parliament") return 66.1;
+    if(f.site==="gateWall") return 63;
   }
   // Centre lines in the same projected grid as the local street extract.
   // +u runs north-east along Republic and Strait, uphill on St Ursula.
@@ -1688,7 +1662,7 @@ const vallettaSights=(()=>{
     }
   }
   function build() {
-    gardens();cityGate();gateBridge();elmo();rimWall(bastion,()=>12,12.5,true);siegeBell();republicWalk();shops();straitWalk();ursulaWalk();
+    gardens();gateBridge();gateStairs();elmo();rimWall(bastion,()=>12,12.5,true);siegeBell();republicWalk();shops();straitWalk();ursulaWalk();
     // The house banner hangs from a pole beside the door.
     W3D.put(...point(palace,0,0),m=>{
       const at=[m.x+m.ox,m.y,m.z+m.oz,m.ry];
@@ -2080,5 +2054,5 @@ const vallettaSights=(()=>{
     },null,{ry:face[2],y});
   }
 
-  return {prepare,draw,roof,gateFront,level,granaryLevel,paving,fountain,triton,memorial,build};
+  return {prepare,draw,roof,gateFront,level,granaryLevel,paving,fountain,triton,memorial,build,letters};
 })();

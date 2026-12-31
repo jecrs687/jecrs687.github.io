@@ -47,6 +47,7 @@
       canopy: "canopy.bin.gz?v=2",
       land: "land.webp?v=1",
       districts: "districts.json.gz?v=3",
+      valletta: "valletta-ground.bin.gz?v=1",
     }, MALTA_EARLY = {};
     function maltaFile(name) {
       return fetch("/world/malta/" + MALTA_FILES[name]).then(function (r) {
@@ -199,7 +200,11 @@
 <script src="/world/malta/streets/facades.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/st-julians/beggars.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/valletta/triton-plaza.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/valletta/triton-square.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/valletta/statues.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/valletta/floriana.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/valletta/triton-water.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/valletta/ground.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/valletta/valletta.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/sights/heritage.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/sights/sites.js" onerror="worldFail(OFFLINE)"></script>
@@ -211,6 +216,7 @@
 <script src="/world/malta/valletta/walls.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/streets/stairs.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/valletta/churches.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/malta/valletta/st-publius.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/sights/landmarks.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/valletta/st-johns.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/malta/st-julians/mercury.js" onerror="worldFail(OFFLINE)"></script>

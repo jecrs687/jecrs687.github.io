@@ -54,7 +54,7 @@ const maltaHeritage=(()=>{
   register(43147.7,22473.3,43153.15,22478.7,-1.272,11.68,vallettaSights.memorial);
   register(34617.3,15669.4,34644,15694,.25,9.3,drawnNorth);
   function props() {
-    tritonPlaza.props();
+    tritonSquare.props();
     stJohns.props();
     // The plinth of the Ball monument, up to the iron railing around it.
     W3D.mass(43153.15,22478.7,10.86,10.86,-1.272,11,13.5);

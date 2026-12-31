@@ -83,6 +83,9 @@ const maltaPeople=(()=>{
       const w=local(fixed.length,words[0]);
       fixed.push(Object.assign(w,style,{still:[x,z,ry]}));
     });
+    // The sellers of the market on Pjazza Tritoni, each behind a counter.
+    for(const [i,[x,z,ry,line]] of tritonSquare.sellers().entries())
+      fixed.push(Object.assign(local(720+i,line),{keeper:true,still:[x,z,ry]}));
     // Small groups rest on the coping. The central plaza approaches
     // remain open, with a clear view between groups at the arrival.
     const seats=[[-1.19,2],[-.46,3],[.48,2],[1.78,2],[2.53,3],[3.56,2]];
