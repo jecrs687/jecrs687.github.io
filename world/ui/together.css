@@ -1,0 +1,70 @@
+/* Several people in one world: names over heads, who to be, the avatar maker, the list of players, and dots on the maps. */
+.mate { position: fixed; left: 0; top: 0; z-index: 1; padding: 3px 10px; border-radius: 11px; background: var(--paper); border-bottom: 3px solid var(--shirt); font-weight: 700; font-size: 14px; line-height: 1.25; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.mate.on { opacity: 1; }
+#whoBtn { grid-auto-flow: column; gap: 7px; padding-inline: 12px; } #whoBtn svg { width: 24px; height: 24px; fill: var(--ink); } #whoBtn b { font: inherit; font-variant-numeric: tabular-nums; } #whoBtn b:empty { display: none; }
+.mate-dot { position: absolute; width: 19px; height: 19px; margin: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px #14353f88; transform: translate(-50%, -50%); pointer-events: none; z-index: 3; }
+#atlasPins .mate-dot { box-shadow: 0 1px 4px #14353f88; width: 19px; height: 19px; }
+.mate-dot b { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(-50%); padding: 1px 7px; border-radius: 8px; background: var(--ink); color: var(--paper); font: 700 13px/1.4 var(--body); white-space: nowrap; }
+#mapMates { margin: 0 8px 0 auto; box-shadow: none !important; } #mapMates::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 3px solid var(--ink); background: none; } #mapMates { grid-auto-flow: column; gap: 8px; } #mapMates[aria-pressed=true]::before { background: var(--ipe); }
+
+#who { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 18px; border: 0; border-radius: 20px; background: var(--paper); color: inherit; overflow: auto; overscroll-behavior: contain; } #who::backdrop { background: rgba(10,30,38,.55); }
+#who h2 { margin: 0; font: 400 26px/1.1 var(--display); } #who .key { background: #e6f1ea; } #who .maphead { min-height: 44px; }
+#whoNote { margin: -4px 0 14px; } #whoNote:empty { display: none; }
+#who:not(.choose) #whoCards, #who:not(.make) #whoMake, #who:not(.players) :is(#whoList, #whoSwitches) { display: none; }
+#who .face { display: block; } #who .face svg { display: block; width: 100%; height: 100%; }
+#who.busy > * { opacity: .6; pointer-events: none; }
+
+#whoCards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } #whoCards h3 { grid-column: 1 / -1; margin: 6px 0 -2px; font: 700 15px/1.3 var(--body); }
+#whoCards button { display: grid; justify-items: center; align-content: center; padding: 8px 6px; border: 0; border-radius: 14px; background: #e6f1ea; box-shadow: 0 4px 0 var(--edge); transition: transform .08s, box-shadow .08s; }
+#whoCards button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
+#whoCards i { font: 700 13px/1.3 var(--body); } #whoCards i:empty { display: none; }
+#whoCards .big { min-height: 168px; } #whoCards .big .face { width: 104px; height: 104px; } #whoCards .big b { font: 400 21px/1.3 var(--display); }
+#whoCards .first { background: var(--yuzu); box-shadow: 0 4px 0 var(--yuzu-edge); } #whoCards .first:active:not(:disabled) { box-shadow: 0 1px 0 var(--yuzu-edge); }
+#whoCards .plus { display: grid; place-items: center; font: 400 64px/1 var(--body); border: 3px dashed #8fa79c; border-radius: 50%; margin: 6px; } #whoCards .big .plus { width: 92px; height: 92px; }
+.friends { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(9, 1fr); gap: 7px; } #whoCards .friends button { padding: 6px 0; min-width: 0; align-content: start; box-shadow: none; } .friends .face { width: 46px; height: 46px; } .friends b { font: 700 13px/1.35 var(--body); } #whoCards .friends i { font-size: 12px; }
+#whoCards .friends .mine { background: var(--yuzu); } #whoCards button:disabled { background: #eef0ec; box-shadow: none; color: #55696f; cursor: default; } #whoCards button:disabled .face { opacity: .45; }
+@media (hover: hover) { #whoCards button:not(.first, .mine, :disabled):hover { background: #d5e8dd; } }
+
+/* The maker leaves room for the avatar, which stands in the world beside it */
+#who.make { width: min(400px, 46vw); height: calc(100dvh - 24px); margin: 12px 12px 12px auto; } #who.make[open] { display: flex; flex-direction: column; } #who.make::backdrop { background: none; cursor: grab; } #who.make .maphead { display: none; }
+.mirror .top > #pauseBtn { display: none; } .mirror :is(.top, .place, .pad, .quest, #miniMap, #say, #say2, #help, #stick, #strip) { visibility: hidden !important; }
+#whoMake { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.named { display: flex; align-items: center; gap: 8px; } .named b { flex: 1; text-align: center; font: 400 22px/1.2 var(--display); } .named .key { padding-inline: 14px; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } #who .tabs .key { box-shadow: none; padding-inline: 6px; } #who .tabs [aria-pressed=true] { background: var(--ink); color: #fff; }
+.rows { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px; } .rows fieldset { margin: 0 0 14px; padding: 0; border: 0; } .rows legend { padding: 0; margin-bottom: 6px; font-weight: 700; font-size: 15px; }
+.chips2, .swatches { display: flex; flex-wrap: wrap; gap: 6px; } .rows label { position: relative; cursor: pointer; } .rows input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.chips2 span { display: grid; place-items: center; min-height: 40px; padding: 4px 12px; border-radius: 10px; background: #e6f1ea; font-weight: 700; font-size: 14px; } .chips2 :checked + span { background: var(--ink); color: #fff; }
+.swatches span { display: block; width: 38px; height: 38px; border-radius: 50%; background: var(--c); border: 1px solid #14353f40; } .swatches :checked + span { border: 3px solid var(--paper); box-shadow: 0 0 0 3px var(--ink); }
+.rows :focus-visible + span { outline: 3px solid var(--ipe); outline-offset: 3px; }
+.ends { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding-bottom: 4px; } #who .main { background: var(--yuzu); box-shadow: 0 4px 0 var(--yuzu-edge); font-size: 17px; }
+
+#who.players { width: min(460px, calc(100vw - 24px)); }
+#whoList { margin: 0; padding: 0; list-style: none; } #whoList li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 0; border-top: 2px solid #e6f1ea; } #whoList .face { flex: none; width: 46px; height: 46px; border-radius: 12px; background: #bfe4ef; overflow: hidden; } #whoList div { flex: 1; min-width: 0; display: grid; line-height: 1.25; } #whoList small { font-size: 14px; } #whoList .key { box-shadow: none; padding-inline: 12px; }
+#whoSwitches { border-top: 2px solid #e6f1ea; padding-top: 6px; } .switch { display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-weight: 700; font-size: 15px; cursor: pointer; }
+.switch input { appearance: none; flex: none; width: 52px; height: 30px; margin: 0; border-radius: 15px; background: #c3cfc9; position: relative; transition: background .15s; cursor: pointer; } .switch input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; } .switch input:checked { background: var(--ipe); } .switch input:checked::after { transform: translateX(22px); }
+
+@media (max-width: 560px) {
+  #who { padding: 14px; } #whoCards { gap: 10px; } #whoCards .big { min-height: 142px; } #whoCards .big .face { width: 84px; height: 84px; } #whoCards .big .plus { width: 72px; height: 72px; } #whoCards .big b { font-size: 18px; }
+  .friends { grid-template-columns: repeat(5, 1fr); }
+  #who.make { width: 100vw; max-width: none; height: 52dvh; max-height: none; margin: auto 0 0; border-radius: 20px 20px 0 0; padding: 12px 12px max(12px, env(safe-area-inset-bottom)); } #whoMake { gap: 9px; }
+  #who .named .key { min-height: 40px; }
+}
+@media (max-height: 500px) and (min-width: 560px) {
+  #who { padding: 10px 14px; } #whoCards { gap: 7px 10px; } #whoCards .big { min-height: 96px; grid-auto-flow: column; justify-content: center; align-items: center; gap: 0 14px; } #whoCards .big .face { width: 72px; height: 72px; } #whoCards .big .plus { width: 60px; height: 60px; } #whoCards button { padding: 4px 6px; }
+  #whoCards h3 { margin: 0; } .friends .face { width: 40px; height: 40px; } #whoMake { gap: 7px; } #who.make { padding: 8px 12px; } #who.make .key { min-height: 36px; }
+}
+
+/* A phone keeps its screen for the world: the place, the players and the menu. Coins show for a moment when there are more,
+   goals and the website are in the menu, and in Malta the small map opens the large one. */
+#goalsToo { display: none; }
+@media (max-width: 700px) and (orientation: portrait), (max-height: 500px) {
+  .top { left: auto; right: var(--r); justify-content: flex-end; gap: 8px; } .top > a, .exploring .top #mapBtn, body:not(.carded) .top #goalsBtn:not(.won) { display: none; }
+  body:not(.exploring) #goalsToo { display: block; }
+  #map h2 { font-size: 21px; } .top .key { min-height: 44px; } #whoBtn { min-width: 44px; padding-inline: 10px; }
+  .place { top: var(--t); max-width: calc(100vw - 32px); } .folded.place { max-width: calc(100vw - var(--l) - var(--r) - 118px); } body:not(.exploring) .folded.place { max-width: calc(100vw - var(--l) - var(--r) - 184px); }
+  .folded #more { min-height: 44px; padding: 6px 12px; gap: 10px; font-size: 16px; } .folded #name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .place:not(.folded) { z-index: 3; max-width: min(360px, calc(100vw - 32px)); }
+  .top #fruit { position: fixed; right: var(--r); top: calc(var(--t) + 56px); opacity: 0; } .top #fruit.bump { animation: earned 3.5s; } .exploring .top #fruit { top: calc(var(--t) + 196px); }
+}
+@media (max-height: 500px) { .top #fruit, .exploring .top #fruit { top: var(--t); right: calc(var(--r) + 190px); } }
+@keyframes earned { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
