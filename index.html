@@ -83,7 +83,7 @@
     #loader.bad #ldEmma { animation: none; } #loader.bad::before { opacity: 0; } #loader.bad #ldText { font-size: 18px; opacity: 1; } #loader.bad #ldTip { display: none; }
     @media (prefers-reduced-motion: reduce) { #ldEmma { animation: none; } }
   </style>
-  <script type="module" crossorigin src="/assets/world-rpW28Fg4.js"></script>
+  <script type="module" crossorigin src="/assets/world-BKmecjgT.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-YP0FEG5d.js">
   <link rel="modulepreload" crossorigin href="/assets/preload-helper-BhLMWRjL.js">
 </head>
@@ -164,7 +164,9 @@
   function worldFail(why) { if (LOAD.failed) return; LOAD.failed = true; var l = document.getElementById("loader"); if (!l) return; l.classList.add("bad"); document.getElementById("ldText").textContent = why; document.getElementById("ldAgain").hidden = false; }
   var OFFLINE = "The world could not load. Check your connection and try again.";
 </script>
+<script src="/visits.js"></script>
 <script src="/world/lib/three.min.js?v=149" onerror="worldFail(OFFLINE)"></script>
+
 
 
 
