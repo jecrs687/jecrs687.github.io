@@ -13,7 +13,7 @@ use tungstenite::protocol::{CloseFrame, Role, WebSocketConfig};
 use tungstenite::{Error, Message, WebSocket};
 
 use crate::limits::{Bucket, Rate};
-use crate::room::{Heard, MOST_PLAYERS, PER_VISITOR, Place};
+use crate::room::{Heard, MOST_PLAYERS, PER_VISITOR, Place, Wish};
 use crate::server::World;
 
 const TICK: Duration = Duration::from_millis(100);
@@ -27,6 +27,8 @@ const UNDECIDED: Duration = Duration::from_secs(5);
 const FAREWELL: Duration = Duration::from_secs(2);
 /// The game sends 8 messages a second. The burst is for those that a bad connection held up.
 const MESSAGES: Rate = Rate { per_second: 12.0, burst: 60.0 };
+/// Reactions, games and points. Whoever wishes more often is not heard.
+const WISHES: Rate = Rate { per_second: 3.0, burst: 12.0 };
 /// Bytes read from one line before the next has its turn. The game needs about 200 a tick.
 const SHARE: usize = 8 * 1024;
 /// Whoever uses up the whole share so many times in a row is cut off.
@@ -81,6 +83,7 @@ struct Line {
     ending: Option<Instant>,
     heard: Heard,
     messages: Bucket,
+    wishes: Bucket,
     /// Ticks in a row in which the whole share was used up.
     greedy: u32,
     /// Part of the last message is still here.
@@ -109,6 +112,7 @@ impl Line {
             ending: None,
             heard: Heard::default(),
             messages: Bucket::full(MESSAGES, now),
+            wishes: Bucket::full(WISHES, now),
             greedy: 0,
             held: false,
             told: now,
@@ -146,7 +150,7 @@ impl Line {
         match world.join(wish, self.visitor, now) {
             Ok(pass) => {
                 self.seat = Some((pass.who, pass.line));
-                self.send(Message::text(format!(r#"{{"ok":true,"id":{},"token":"{}"}}"#, pass.id, pass.token)), now)
+                self.send(Message::text(format!(r#"{{"ok":true,"id":{},"token":"{}","games":1}}"#, pass.id, pass.token)), now)
             }
             Err(no) => {
                 let sent = self.send(Message::text(no.text()), now);
@@ -171,14 +175,20 @@ impl Line {
             }
             if let Message::Close(_) = message {
                 if let Some((who, line)) = self.seat.take() {
-                    world.room().leave(who, line);
+                    world.room().leave(who, line, now);
                 }
                 self.ending = Some(now);
             } else if !self.messages.take(MESSAGES, now) {
                 self.end(CloseCode::Policy, world, now);
             } else if let Message::Text(text) = message {
-                if self.seat.is_some() {
-                    newest = Some(text); // only the last place counts
+                if let Some((who, line)) = self.seat {
+                    if let Ok(place) = serde_json::from_str::<Place>(&text) {
+                        newest = Some(place); // only the last place counts
+                    } else if let Ok(wish) = serde_json::from_str::<Wish>(&text)
+                        && self.wishes.take(WISHES, now)
+                    {
+                        world.room().wished(who, line, wish, now);
+                    }
                 } else if !self.join(&text, world, now) {
                     return false;
                 }
@@ -190,8 +200,7 @@ impl Line {
         if self.greedy >= GREEDY {
             return false;
         }
-        if let (Some((who, line)), Some(text)) = (self.seat, newest)
-            && let Ok(place) = serde_json::from_str::<Place>(&text)
+        if let (Some((who, line)), Some(place)) = (self.seat, newest)
             && place.fits()
         {
             world.room().moved(who, line, place, now);
@@ -222,7 +231,7 @@ impl Line {
             self.end(CloseCode::Normal, world, now);
             return true;
         }
-        let news = room.news(who, &mut self.heard, far_too);
+        let news = room.news(who, &mut self.heard, far_too, now);
         drop(room);
         match news {
             Some(news) => self.send(Message::text(news), now),
@@ -272,6 +281,7 @@ pub fn run(world: &World, arrivals: &Receiver<Arrival>, stop: &AtomicBool) {
             let stays = line.hear(world, now);
             keep(line, stays)
         });
+        world.room().tick(now);
         lines.retain_mut(|line| {
             let stays = line.tell(world, tick % FAR_EVERY == 0, now);
             keep(line, stays)

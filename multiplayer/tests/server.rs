@@ -149,6 +149,30 @@ fn two_people_see_each_other() {
 }
 
 #[test]
+fn people_react_and_race_together() {
+    let server = Server::start();
+    let mut emma = server.join("1.1.1.1", r#"{"who":"emma"}"#);
+    let mut dani = server.join("2.2.2.2", r#"{"who":"dani"}"#);
+    emma.step(42_100.0);
+    dani.step(42_103.0);
+    emma.say(r#"{"say":3}"#);
+    dani.wait_for(r#""said":[[1,3]]"#);
+    for nonsense in [r#"{"say":99}"#, r#"{"play":[9,0]}"#, r#"{"play":[1,200]}"#, r#"{"mark":5}"#, r#"{"go":true}"#, r#"{"quit":true}"#] {
+        emma.say(nonsense);
+    }
+    dani.say(r#"{"play":[1,0]}"#); // the invitation
+    emma.wait_for(r#""rounds":[[1,1,0,0,"#);
+    emma.say(r#"{"play":[1,0]}"#);
+    dani.wait_for("[[2,0,0,0],[1,0,0,0]]");
+    dani.say(r#"{"go":true}"#);
+    emma.wait_for(r#""rounds":[[1,1,0,1,"#); // after the countdown it runs
+    emma.say(r#"{"mark":21,"time":60,"done":true}"#);
+    assert!(dani.wait_for("[1,21,").contains(",1]]"), "at the finish");
+    dani.say(r#"{"quit":true}"#);
+    emma.wait_for(r#""rounds":[[1,1,0,2,"#); // nobody is left on the way: the results
+}
+
+#[test]
 fn whoever_was_cut_off_comes_back_as_themselves() {
     let server = Server::start();
     let mut dani = server.join("2.2.2.2", r#"{"who":"dani"}"#);

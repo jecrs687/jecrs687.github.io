@@ -66,6 +66,7 @@ function light(x, z) {
   // The lower, open steps share Bay Street daylight. The covered end
   // above the cross passage blends back into the club lighting.
   if (x > 8000) w[2] *= smooth(46, 77, Math.hypot(x - 40501, z - 19480));
+  if (MOOD.night && x > 8000) w[2] = lerp(w[2], 1, MOOD.night);
   const rest = Math.max(0, 1 - w.reduce((a, b) => a + b, 0)),
     sum = rest + w.reduce((a, b) => a + b, 0);
   for (const k in OPEN) {

@@ -1244,8 +1244,9 @@ function rideRoll(v, q, C, h) {
   v.sl += (sl - v.sl) * ease(v.sea ? 9 : 26, h);
 }
 function rideStayOnMap(v, dt, p) {
-  const X = clamp(p.x, BOUND.x0 - 12, BOUND.x0 + BOUND.w + 16),
-    Z = clamp(p.z, BOUND.z0 - 4, BOUND.z0 + BOUND.d + 4);
+  const B = journeys.bounds(p.x),
+    X = clamp(p.x, B.x0 - 12, B.x0 + B.w + 16),
+    Z = clamp(p.z, B.z0 - 4, B.z0 + B.d + 4);
   if (X === p.x && Z === p.z) return;
   p.x = X;
   p.z = Z;
@@ -1475,9 +1476,10 @@ function planeMove(v, dt, I) {
     v.sp *= 0.8;
     rideBump(v, 4, q.x, q.z);
   }
-  p.set(ridePt.x, Math.min(q.y, 26), ridePt.z);
-  p.x = clamp(p.x, BOUND.x0 + 8, BOUND.x0 + BOUND.w - 8);
-  p.z = clamp(p.z, BOUND.z0 + 6, BOUND.z0 + BOUND.d - 6);
+  const B = journeys.bounds(p.x);
+  p.set(ridePt.x, Math.min(q.y, p.x > 700 ? 400 : 26), ridePt.z);
+  p.x = clamp(p.x, B.x0 + 8, B.x0 + B.w - 8);
+  p.z = clamp(p.z, B.z0 + 6, B.z0 + B.d - 6);
   v.sp = speed = Math.max(4, v.sp);
   heading = v.ry = rotY;
   v.x = p.x;
@@ -1508,6 +1510,7 @@ function planeMove(v, dt, I) {
   }
 }
 function planeEnd(v) {
+  if (rounds.mine) return DRIVE.leave(); // game/races.js throws it again
   // down in the sea: a quick fade, then the nearest beach
   const p = RIG.position;
   let best = null;
@@ -1814,7 +1817,7 @@ ON.setup.push(() => {
     text: () => (chat() ? chat().label.split(" ")[0] : "Get off"),
     icon: RIDE_ICON.off,
     key: "KeyX",
-    when: () => !!(DRIVE.now && DRIVE.now.k),
+    when: () => !!(DRIVE.now && DRIVE.now.k) && !rounds.mine,
     down: () => {
       const h = chat();
       if (h) h.run();

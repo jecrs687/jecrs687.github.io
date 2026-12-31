@@ -1873,6 +1873,7 @@ const QUESTS = (() => {
         .multiplyScalar(U.uNight.value * 1.7);
     }
     if (!open()) running(dt, t);
+    for (const f of ON.show) f(show, t);
     spots(t);
     coins(dt, t);
     tricks(dt);

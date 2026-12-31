@@ -14,7 +14,7 @@ const together = (() => {
     NAMED = 60;
   const MODE = ["ground", "slide", "air", "glide", "fly", "pound", "rail", "zip", "swim"],
     RIDE = ["", "skate", "scooter", "kart", "jet", "plane", "capybara"],
-    DOING = [null, WAVE, DANCE];
+    DOING = [null, WAVE, DANCE, LAUGH, HEART, COME, CHEER];
   // The names the server knows, how they are written here and whose figure they have. Emma has his own.
   const CAST = [
     ["emma", "Emma"], ["dani", "Dani", "dani"], ["erich", "Erich", "eric"], ["camilo", "Camilo", "camilo"],
@@ -42,7 +42,7 @@ const together = (() => {
   const me = {
     who: known(remember("who")) || remember("who") === "own" ? remember("who") : null, look: remember("look") && saved(),
     online: remember("online") !== "0", mapped: remember("mapped") !== "0",
-    id: 0, token: "", line: null, asked: 0, taken: [], up: false, wait: 0, timer: 0,
+    id: 0, token: "", games: false, line: null, asked: 0, taken: [], up: false, wait: 0, timer: 0,
   };
   if (me.who === "own" && !me.look) me.who = null;
   const others = new Map(); // number from the server: somebody else
@@ -85,7 +85,7 @@ const together = (() => {
         if (mine !== me.asked) return end("");
         if (!r.ok) return end(r.taken ? "taken" : r.full ? "full" : r.slowDown ? "slow" : "");
         hangUp();
-        Object.assign(me, { id: r.id, token: r.token, up: true, wait: 0, line });
+        Object.assign(me, { id: r.id, token: r.token, games: r.games === 1, up: true, wait: 0, line });
         sent.x = NaN;
         line.onclose = () => line === me.line && lost();
         line.onmessage = e => line === me.line && news(e.data);
@@ -104,6 +104,7 @@ const together = (() => {
     line?.close();
     clearTimeout(me.timer);
     for (const id of [...others.keys()]) goodbye(id);
+    rounds.hear([]);
     crew();
   }
   // The connection broke: play goes on alone, and now and then it tries again without a word. Not everybody at once
@@ -156,6 +157,10 @@ const together = (() => {
     Object.assign(sent, place, { at: now });
     me.line.send(JSON.stringify({ ...place, when: Math.round(now) }));
   }
+  // Everything that is not a place: a reaction, a game, points. An older server does not know them
+  function say(what) {
+    if (me.games && me.line?.readyState === WebSocket.OPEN) me.line.send(JSON.stringify(what));
+  }
   // also behind an open screen, where no picture is drawn
   setInterval(() => {
     if (!document.hidden && performance.now() - sent.at > STILL) tellPlace(true);
@@ -176,6 +181,8 @@ const together = (() => {
       const o = others.get(+id);
       if (o && Array.isArray(place) && place.length === 9 && place.every(Number.isFinite)) heard(o, place);
     }
+    if (Array.isArray(n.rounds)) rounds.hear(n.rounds);
+    for (const [id, what] of n.said || []) if (others.has(id)) reactions.hear(others.get(id), what);
   }
   function heard(o, [x, y, z, turn, mode, doing, ride, hidden, when]) {
     const now = performance.now(),
@@ -286,7 +293,7 @@ const together = (() => {
   function getOn(o, kind) {
     getOff(o);
     if (!KINDS[kind]) return;
-    const paint = RIDES.find(v => v.kind === kind)?.paint || "#ffc93c";
+    const paint = rounds.playing(o.id) ? (o.figure || EMMAS).shirt : RIDES.find(v => v.kind === kind)?.paint || "#ffc93c";
     o.model = rideModel(kind, paint);
     o.vehicle = {
       ...KINDS[kind], kind, in: 1, sp: 0, sl: 0, st: 0, steer: 0, sus: 0, flip: 0, wob: 0, wheel: 0, pitch: 0, roll: 0, grind: null,
@@ -394,7 +401,7 @@ const together = (() => {
   const head = V3(0, 0, 0);
   function nameTag(o, away) {
     head.set(o.at.x, o.at.y + 1.55 + o.rideW * 0.5, o.at.z).project(cam);
-    const on = away < NAMED && head.z < 1 && Math.abs(head.x) < 1.05 && Math.abs(head.y) < 1.05 && !busy && !TALK.on && !fete.on;
+    const on = away < NAMED && head.z < 1 && Math.abs(head.x) < 1.05 && Math.abs(head.y) < 1.05 && !busy && !TALK.on && !fete.on && !rounds.secret(o.id);
     o.label.classList.toggle("on", on);
     if (!on) return;
     const x = ((head.x + 1) / 2) * VW,
@@ -631,6 +638,7 @@ const together = (() => {
     );
   }
   const whereIs = o => {
+    if (rounds.playing(o.id)) return rounds.playing(o.id).def.doing;
     if (o.fresh) return "On the way";
     if (o.hidden) return "Not on the map";
     const d = Math.hypot(o.at.x - RIG.position.x, o.at.z - RIG.position.z);
@@ -675,7 +683,7 @@ const together = (() => {
     if (page !== "players") return;
     for (const [o, [place, go]] of rows) {
       place.textContent = whereIs(o);
-      go.hidden = o.fresh || o.hidden;
+      go.hidden = o.fresh || o.hidden || !!rounds.mine || !!rounds.playing(o.id);
     }
     note.textContent = !me.online ? "You play alone." : !me.line ? "The others can’t be reached right now." : others.size ? "" : "Nobody else is here right now.";
   }
@@ -704,9 +712,10 @@ const together = (() => {
     }
     page = what;
     box.className = what;
-    $("whoTitle").textContent = { choose: "Who are you?", make: "Your avatar", players: "Players" }[what];
+    $("whoTitle").textContent = { choose: "Who are you?", make: "Your avatar", players: "Players", games: "Play together" }[what];
     $("whoClose").hidden = what === "make" || !me.who;
     note.textContent = says;
+    [...pages.children].forEach((b, i) => b.setAttribute("aria-pressed", String(what === ["players", "games"][i])));
     if (what === "make") {
       mirror.start();
       refit();
@@ -714,9 +723,20 @@ const together = (() => {
     } else mirror.stop();
     if (what === "choose") chooser();
     if (what === "players") players();
+    if (what === "games") games();
     box.scrollTop = 0;
     (box.querySelector(what === "choose" ? ".mine, .first:not(:disabled), .big:not(.first)" : what === "make" ? ".tabs [aria-pressed=true]" : "#whoClose")).focus({ focusVisible: false });
   }
+  // ---------- the games ----------
+  function games() {
+    $("whoGames").replaceChildren(...rounds.menu());
+    note.textContent = me.games && me.line ? "" : !me.online ? "You play alone. Switch on “Play with others” in the list of players." : "The others can’t be reached right now.";
+  }
+  const pages = make("div", { id: "whoPages", className: "tabs" }),
+    tabOf = (what, text) => make("button", { type: "button", className: "key", textContent: text, onclick: () => show(what) });
+  pages.append(tabOf("players", "Players"), tabOf("games", "Games"));
+  note.before(pages);
+  $("whoList").before(make("div", { id: "whoGames" }));
   function crew() {
     const b = $("whoBtn"),
       n = me.line ? others.size + 1 : 0,
@@ -726,10 +746,12 @@ const together = (() => {
     m.hidden = n < 2;
     m.setAttribute("aria-pressed", String(me.mapped));
     if (box.open && page === "players") players();
+    reactions.ready();
   }
   setInterval(() => {
     if (!box.open || document.hidden || box.classList.contains("busy")) return;
     if (page === "players") refresh();
+    else if (page === "games") games();
     else if (page === "choose" && !me.line && me.up) {
       const before = String(me.taken);
       look().then(() => page === "choose" && String(me.taken) !== before && chooser());
@@ -779,8 +801,24 @@ const together = (() => {
     },
     // Those who may be shown on a map
     get list() {
-      return me.mapped ? [...others.values()].filter(o => !o.fresh && !o.hidden) : [];
+      return me.mapped ? [...others.values()].filter(o => !o.fresh && !o.hidden && !rounds.secret(o.id)) : [];
     },
+    say,
+    visit,
+    tellPlace,
+    others,
+    show,
+    close: () => box.close(),
+    get id() {
+      return me.line ? me.id : 0;
+    },
+    get games() {
+      return me.games && !!me.line;
+    },
+    // Anybody by their number, me too
+    who: id => (id === me.id ? { name: myName(), figure: myFigure() || EMMAS } : others.has(id) ? { name: others.get(id).name, figure: others.get(id).figure || EMMAS } : null),
+    make,
+    face,
     shirt: o => (o.figure || EMMAS).shirt,
     // Is this friend from the island somebody now? Then nobody else with that face stands about in Malta
     played: friend => known(me.who)?.friend?.id === friend || [...others.values()].some(o => o.figure?.id === friend),

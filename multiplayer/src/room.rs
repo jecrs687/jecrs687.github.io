@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
+use crate::rounds::Rounds;
 use crate::server::BUSY;
 
 /// One person can be each of them; everybody else makes a figure of their own. The game knows the same names (public/world/game/together.js).
@@ -20,6 +21,10 @@ const CHOICE_END: u8 = 64;
 const SILENCE: Duration = Duration::from_secs(30);
 /// How long a character waits for its player after the connection broke.
 const GRACE: Duration = Duration::from_secs(10);
+/// The game knows so many reactions: wave, laugh, heart, follow me, let’s race.
+const REACTIONS: u8 = 5;
+/// Older reactions are not told any more.
+const FRESH: Duration = Duration::from_secs(2);
 /// Further apart than this (in metres) people hear of each other once a second instead of ten times.
 const NEAR: f64 = 400.0;
 
@@ -68,6 +73,22 @@ impl Place {
     }
 }
 
+/// Everything else a player can say. Numbers again, and at most one thing at a time makes sense.
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Wish {
+    /// A reaction.
+    say: Option<u8>,
+    /// Join or start this game on this course.
+    play: Option<(u8, u8)>,
+    go: bool,
+    quit: bool,
+    /// How far they are in the round, when that was, and whether they are done.
+    mark: Option<u16>,
+    time: Option<u32>,
+    done: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Figure {
     Cast(usize),
@@ -97,6 +118,8 @@ struct Player {
     heard: Instant,
     place: Option<Place>,
     version: u64,
+    /// The last reaction: which one, when, and its version.
+    said: Option<(u8, Instant, u64)>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -132,6 +155,8 @@ pub struct Heard {
     roster: u64,
     /// For each seat the newest place told. Versions are never used twice, so a new player in the seat is news.
     versions: [u64; MOST_PLAYERS],
+    said: u64,
+    rounds: u64,
 }
 
 pub struct Room {
@@ -140,6 +165,7 @@ pub struct Room {
     roster: u64,
     version: u64,
     lines: u64,
+    rounds: Rounds,
 }
 
 /// 128 random bits. Without them nobody can be let in, so a failure stops the request and not more.
@@ -160,7 +186,7 @@ fn same(one: &str, other: &str) -> bool {
 impl Room {
     #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
-        Room { players: Default::default(), joined: 0, roster: 1, version: 0, lines: 0 }
+        Room { players: Default::default(), joined: 0, roster: 1, version: 0, lines: 0, rounds: Rounds::default() }
     }
 
     pub fn taken(&self) -> Vec<&'static str> {
@@ -194,6 +220,7 @@ impl Room {
                 self.joined
             }
         };
+        let replaced = old.as_ref().map(|old| old.id).filter(|old| *old != id);
         self.lines += 1;
         self.version += 1;
         self.players[who] = Some(Player {
@@ -206,7 +233,11 @@ impl Room {
             heard: now,
             place: old.and_then(|old| old.place),
             version: self.version,
+            said: None,
         });
+        if let Some(gone) = replaced {
+            self.rounds.quit(gone, now);
+        }
         Ok(Pass { id, token, who, line: self.lines })
     }
 
@@ -225,10 +256,42 @@ impl Room {
         }
     }
 
-    pub fn leave(&mut self, who: usize, line: u64) {
-        if self.on_line(who, line).is_some() {
+    pub fn wished(&mut self, who: usize, line: u64, wish: Wish, now: Instant) {
+        let version = self.version + 1;
+        let Some(player) = self.on_line(who, line) else { return };
+        let id = player.id;
+        if let Some(what) = wish.say.filter(|what| (1..=REACTIONS).contains(what)) {
+            player.said = Some((what, now, version));
+            self.version = version;
+        }
+        if wish.quit {
+            self.rounds.quit(id, now);
+        }
+        if let Some((game, course)) = wish.play {
+            self.rounds.play(id, game, course, now);
+        }
+        if wish.go {
+            self.rounds.go(id, now);
+        }
+        if let Some(mark) = wish.mark {
+            self.rounds.mark(id, mark, wish.time, wish.done, now);
+        }
+    }
+
+    /// Goes on with the games.
+    pub fn tick(&mut self, now: Instant) {
+        let players = &self.players;
+        self.rounds.tick(now, |id| {
+            let place = players.iter().flatten().find(|player| player.id == id)?.place?;
+            Some((place.x, place.y, place.z))
+        });
+    }
+
+    pub fn leave(&mut self, who: usize, line: u64, now: Instant) {
+        if let Some(id) = self.on_line(who, line).map(|player| player.id) {
             self.players[who] = None;
             self.roster += 1;
+            self.rounds.quit(id, now);
         }
     }
 
@@ -250,8 +313,8 @@ impl Room {
                 now.saturating_duration_since(player.heard) > SILENCE
                     || player.alone.is_some_and(|since| now.saturating_duration_since(since) > GRACE)
             });
-            if gone {
-                *slot = None;
+            if gone && let Some(player) = slot.take() {
+                self.rounds.quit(player.id, now);
                 self.roster += 1;
             }
         }
@@ -271,7 +334,7 @@ impl Room {
     }
 
     /// The news for one listener, or nothing. It holds only names from the cast and numbers.
-    pub fn news(&self, who: usize, heard: &mut Heard, far_too: bool) -> Option<String> {
+    pub fn news(&self, who: usize, heard: &mut Heard, far_too: bool, now: Instant) -> Option<String> {
         let own = self.players[who].as_ref()?.place;
         let mut places = String::new();
         for (other, player) in self.players.iter().enumerate() {
@@ -287,16 +350,34 @@ impl Room {
             let Place { x, y, z, turn, mode, doing, ride, hidden, when } = place;
             let _ = write!(places, r#"{comma}"{}":[{x:.2},{y:.2},{z:.2},{turn:.2},{mode},{doing},{ride},{hidden},{when}]"#, player.id);
         }
+        let mut said = String::new();
+        for (other, player) in self.players.iter().enumerate() {
+            let Some((id, (what, when, version))) = player.as_ref().and_then(|player| Some((player.id, player.said?))) else { continue };
+            if other != who && version > heard.said && now.saturating_duration_since(when) < FRESH {
+                let comma = if said.is_empty() { "" } else { "," };
+                let _ = write!(said, "{comma}[{id},{what}]");
+            }
+        }
+        heard.said = self.version;
         let new_roster = heard.roster != self.roster;
-        if places.is_empty() && !new_roster {
+        let new_rounds = heard.rounds != self.rounds.version;
+        if places.is_empty() && said.is_empty() && !new_roster && !new_rounds {
             return None;
         }
-        let at = format!(r#""at":{{{places}}}"#);
-        if !new_roster {
-            return Some(format!("{{{at}}}"));
+        let mut news = String::from("{");
+        if new_roster {
+            heard.roster = self.roster;
+            let _ = write!(news, r#""here":[{}],"#, self.everybody());
         }
-        heard.roster = self.roster;
-        Some(format!(r#"{{"here":[{}],{at}}}"#, self.everybody()))
+        if new_rounds {
+            heard.rounds = self.rounds.version;
+            let _ = write!(news, r#""rounds":[{}],"#, self.rounds.text(now));
+        }
+        if !said.is_empty() {
+            let _ = write!(news, r#""said":[{said}],"#);
+        }
+        let _ = write!(news, r#""at":{{{places}}}}}"#);
+        Some(news)
     }
 }
 
@@ -332,7 +413,7 @@ mod tests {
         assert_eq!(room.join(cast("dani"), 2, None, now).err(), Some(No::Taken));
         assert_eq!(room.join(cast("dani"), 2, Some("guess"), now).err(), Some(No::Taken));
         assert_eq!(Figure::cast("<b>"), None);
-        room.leave(pass.who, pass.line);
+        room.leave(pass.who, pass.line, now);
         assert!(room.join(cast("dani"), 2, None, now).is_ok());
     }
 
@@ -395,7 +476,7 @@ mod tests {
         // whatever still comes from the old line changes nothing
         room.moved(old.who, old.line, at(9.0, 9.0), now);
         room.hung_up(old.who, old.line, now);
-        room.leave(old.who, old.line);
+        room.leave(old.who, old.line, now);
         room.sweep(later(now, 20));
         assert!(room.holds(new.who, new.line));
         assert_eq!(room.join(cast("emma"), 5, Some(&old.token), now).err(), Some(No::Taken));
@@ -409,11 +490,11 @@ mod tests {
         let emma = enter(&mut room, cast("emma"), 1, now);
         room.moved(emma.who, emma.line, at(3.0, 4.0), now);
         let mut heard = Heard::default();
-        room.news(dani.who, &mut heard, true);
+        room.news(dani.who, &mut heard, true, now);
         assert_eq!(room.join(cast("dani"), 1, Some(&emma.token), now).err(), Some(No::Taken));
         assert!(room.holds(emma.who, emma.line), "a refused change leaves everything as it was");
         room.join(own(), 1, Some(&emma.token), now).ok().unwrap();
-        let news = room.news(dani.who, &mut heard, true).unwrap();
+        let news = room.news(dani.who, &mut heard, true, now).unwrap();
         assert_eq!(news, r#"{"here":[[1,"dani"],[3,[1,2,3]]],"at":{"3":[3.00,1.00,4.00,0.50,0,0,0,0,7]}}"#);
     }
 
@@ -426,12 +507,51 @@ mod tests {
         room.moved(emma.who, emma.line, at(0.0, 0.0), now);
         room.moved(dani.who, dani.line, at(3.0, 4.0), now);
         let mut heard = Heard::default();
-        let news = room.news(0, &mut heard, false).unwrap();
+        let news = room.news(0, &mut heard, false, now).unwrap();
         assert_eq!(news, r#"{"here":[[1,"emma"],[2,[5,0,12]]],"at":{"2":[3.00,1.00,4.00,0.50,0,0,0,0,7]}}"#);
-        assert_eq!(room.news(0, &mut heard, true), None);
+        assert_eq!(room.news(0, &mut heard, true, now), None);
         room.moved(dani.who, dani.line, Place { when: 99, ..at(3.0, 4.0) }, now);
-        assert_eq!(room.news(0, &mut heard, true), None);
+        assert_eq!(room.news(0, &mut heard, true, now), None);
         assert!(!news.contains(&dani.token));
+    }
+
+    #[test]
+    fn reactions_are_told_once_while_they_are_new() {
+        let now = Instant::now();
+        let mut room = Room::new();
+        let emma = enter(&mut room, cast("emma"), 1, now);
+        let dani = enter(&mut room, cast("dani"), 2, now);
+        let (mut one, mut two) = (Heard::default(), Heard::default());
+        room.news(dani.who, &mut one, true, now);
+        let say = |what| Wish { say: Some(what), ..Wish::default() };
+        room.wished(emma.who, emma.line, say(3), now);
+        assert_eq!(room.news(dani.who, &mut one, true, now).unwrap(), r#"{"said":[[1,3]],"at":{}}"#);
+        assert_eq!(room.news(dani.who, &mut one, true, now), None);
+        assert!(!room.news(emma.who, &mut Heard::default(), true, now).unwrap().contains("said"), "not to oneself");
+        assert!(!room.news(dani.who, &mut two, true, later(now, 3)).unwrap().contains("said"), "not to somebody who comes later");
+        for what in [0, 6, 255] {
+            room.wished(emma.who, emma.line, say(what), now);
+        }
+        assert_eq!(room.news(dani.who, &mut one, true, now), None);
+    }
+
+    #[test]
+    fn whoever_leaves_or_changes_leaves_their_round_too() {
+        let now = Instant::now();
+        let mut room = Room::new();
+        let emma = enter(&mut room, cast("emma"), 1, now);
+        let dani = enter(&mut room, cast("dani"), 2, now);
+        let play = Wish { play: Some((1, 2)), ..Wish::default() };
+        room.wished(emma.who, emma.line, play, now);
+        room.wished(dani.who, dani.line, play, now);
+        let mut heard = Heard::default();
+        assert!(room.news(dani.who, &mut heard, true, now).unwrap().contains(r#""rounds":[[1,1,2,0,-30000,0,[[1,0,0,0],[2,0,0,0]]]]"#));
+        let again = room.join(cast("emma"), 1, Some(&emma.token), now).ok().unwrap();
+        assert_eq!(room.news(dani.who, &mut heard, true, now), None, "the same person after a broken connection");
+        room.join(own(), 1, Some(&again.token), now).ok().unwrap();
+        assert!(room.news(dani.who, &mut heard, true, now).unwrap().contains("[[2,0,0,0]]"));
+        room.leave(dani.who, dani.line, now);
+        assert!(room.rounds.text(now).is_empty());
     }
 
     #[test]
@@ -442,10 +562,10 @@ mod tests {
         let dani = enter(&mut room, cast("dani"), 2, now);
         room.moved(emma.who, emma.line, at(0.0, 0.0), now);
         let mut heard = Heard::default();
-        room.news(0, &mut heard, true);
+        room.news(0, &mut heard, true, now);
         room.moved(dani.who, dani.line, at(40_000.0, 0.0), now);
-        assert_eq!(room.news(0, &mut heard, false), None);
-        assert!(room.news(0, &mut heard, true).unwrap().contains("40000.00"));
+        assert_eq!(room.news(0, &mut heard, false, now), None);
+        assert!(room.news(0, &mut heard, true, now).unwrap().contains("40000.00"));
     }
 
     #[test]

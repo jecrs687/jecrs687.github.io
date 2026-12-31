@@ -29,6 +29,42 @@ let ready = false,
   walked = 0,
   PROPS = null,
   action = null;
+// What the reactions look like on somebody who stands (game/reactions.js)
+const LAUGH = {
+    label: "Stop",
+    yaw: 0,
+    pose: (P, t, a) => {
+      const shake = Math.sin(t * 19);
+      for (const [k, s] of [["L", -1], ["R", 1]]) mixArm(P.arms[k], { sx: -0.75, sz: s * 0.25, ex: -1.35, ez: -s * 0.75, hy: 0, curl: 0.4, thumb: 0.4 }, a); // both hands on the belly
+      P.lean += (0.16 + 0.03 * shake) * a;
+      P.y += 0.012 * shake * a;
+      P.headX += (-0.2 + 0.05 * shake) * a;
+      P.grin = Math.max(P.grin, a);
+      if (a > 0.5) P.eyes = "happy";
+    },
+  },
+  HEART = {
+    label: "Stop",
+    yaw: 0,
+    pose: (P, t, a) => {
+      for (const [k, s] of [["L", -1], ["R", 1]]) mixArm(P.arms[k], { sx: -0.95, sz: s * 0.2, ex: -1.5, ez: -s * 0.85, hy: s * 0.6, curl: 0.5, thumb: 0.2 }, a); // hands on the heart
+      P.headZ += 0.13 * Math.sin(t * 3) * a;
+      P.hipRoll += 0.05 * Math.sin(t * 3) * a;
+      P.smile = Math.max(P.smile, a);
+      if (a > 0.5) P.eyes = "happy";
+    },
+  },
+  COME = {
+    label: "Stop",
+    yaw: 0,
+    pose: (P, t, a) => {
+      mixArm(P.arms.R, { sx: -0.5, sz: 1.5, ex: -0.9 - 0.6 * Math.sin(t * 8), ez: -0.5, hy: 1.2, curl: 0.3 + 0.3 * Math.sin(t * 8), thumb: 0.3 }, a); // a big sweep towards themselves
+      P.twist += 0.14 * a;
+      P.smile = Math.max(P.smile, a);
+      P.brow += 0.5 * a;
+    },
+  },
+  CHEER = { label: "Stop", yaw: 0, pose: (P, t, a) => addJoy(P, t, a) };
 const WAVE = { label: "Wave", yaw: 0, pose: (P, t, a) => addWave(P, t, a, "R") };
 let spotNow = null;
 const open = () => busy || dance.on || TALK.on || $("map").open || $("goals").open || $("pause").open || $("who").open;

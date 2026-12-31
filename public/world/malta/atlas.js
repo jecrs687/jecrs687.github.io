@@ -204,7 +204,8 @@ const malta = (() => {
       if(f.type===100) {
         // A scrap of road between two footpaths belongs to the square around it.
         if(ends.has(f)) f.walk=ends.get(f).every(({next})=>next.size>0 && [...next].every(g=>g.walk));
-        f.country=f.walk && !near(x,z,()=>true);
+        // The houses beside a street in Valletta may be in another tile.
+        f.country=f.walk && !vallettaCore(x,z) && !near(x,z,()=>true);
         f.shoulder||=f.country;   // no kerb and no paved margin either
       }
       else if(f.type<3 && !f.val && !ownModel(f) && span(f)<18) f.alone=!near(x,z,g=>g!==f && span(g)>9 && touching(f,g));

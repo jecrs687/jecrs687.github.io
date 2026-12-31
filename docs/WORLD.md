@@ -76,6 +76,9 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `game/story.js` | The named people (`FRIENDS`), what they ask and what Emma says (`LIGHTS`), capybara, arrows, football, dance, deliveries, photos, saved progress |
 | `game/quests.js` | The reason to play: coins, lights, challenges, rivals, combos, unlocks, hints, the guide and the goals screen |
 | `game/together.js`, `ui/together.css` | [Several people in one world](#several-people-in-one-world): the connection, the other players, the choice of who you are, the avatar maker and the list of players |
+| `game/rounds.js`, `ui/rounds.css` | [Games for several players](#games-for-several-players): invitation, way to the start, countdown, results, the list of games |
+| `game/races.js`, `game/hide.js`, `game/disco.js` | The courses of the three races, hide and seek, and the dance on the Piazza |
+| `game/reactions.js` | The five quick reactions: buttons, keys 1 to 5, bubbles and poses |
 | `game/festa.js` | Talking (`TALK`), the opening, Nico's stall, the two music games and the ending |
 | `public/world/world.pack` | Emma and only the models the island uses, zipped. Made by `python3 tools/pack-world.py` |
 | `public/film/emma.js`, `props.bin`, `emma.bin` | Emma, the poses and the prop models, shared with the film. The island reads its copies from `world.pack` |
@@ -383,6 +386,20 @@ Everybody who opens the page is somebody: Emma (the large first choice), an avat
 | Players | The button with the people opens the list: who is here, near which place and how far away, *Go there*, *Change*, and the two switches |
 
 To try it on one machine, start the server (`cd multiplayer && cargo run`) and open the local site with `/?play=http://127.0.0.1:8795` in two browsers. `?play=` only works on `localhost` and `127.0.0.1`.
+
+### Games for several players
+
+The button with the people has a second page, *Games*. Whoever starts one invites everybody who is online; all who join within 30 s are brought to the start. Races and the dance also work alone, hide and seek needs two.
+
+| Game | How it works |
+| --- | --- |
+| Races | Karts through Valletta (about 90 s), jet skis in Spinola Bay (40 s), paper planes from Mercury Tower (55 s). A course is one `course({…})` in `game/races.js`: a start and gates `[x, z]`, for planes `[x, z, y]`. Everybody drives their own vehicle in the colour of their shirt; vehicles pass through each other. *Back to gate* (Z) puts you on the last gate |
+| Hide and seek | Around the Piazza or St George’s Square, inside a ring of light. The seeker sees nothing for 30 s. While people hide, their names and dots are gone for everybody (`rounds.secret`); the seeker is only told how warm it is. The server decides who is found |
+| Dance | The dance of the island with one song for everybody: same start, same arrows (the number of the round is the seed). The floor gets brighter the better the whole group is. `MOOD.night` makes it evening |
+
+The server knows games and courses only by their numbers, in the order in which they are added. **New courses go at the end**, or players with an older page end up in another game. A new kind of game calls `rounds.add({ game, name, place, stop, grid, begin, step, end, results, title })`; the comment above `add` in `game/rounds.js` lists every field.
+
+During a round `race.on` is set: below 0 `race.t` holds the player still. Flying is off (`rounds.grounded`). Travelling away, Escape or a lost connection means leaving. If the server doesn’t know games yet (no `games` in its answer), the button for reactions and the games are not offered.
 
 ## Things that move on their own
 

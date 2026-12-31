@@ -3,5 +3,6 @@
 pub mod http;
 pub mod limits;
 pub mod room;
+pub mod rounds;
 pub mod server;
 pub mod sockets;

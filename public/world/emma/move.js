@@ -273,7 +273,7 @@ const lowUp = () => {
   MV.low = false;
 };
 function flyKey() {
-  if (!ready || halted() || DRIVE.now || !SKILL.fly) return;
+  if (!ready || halted() || DRIVE.now || !SKILL.fly || rounds.grounded) return;
   if (riding) {
     if (swimming) return SFX.no();
     toggleRide();
@@ -336,7 +336,7 @@ PAD.add({
   key: "KeyF",
   icon: ICON.fly,
   text: () => (MV.mode === "fly" ? "Land" : "Fly"),
-  when: () => SKILL.fly && !DRIVE.now,
+  when: () => SKILL.fly && !DRIVE.now && !rounds.grounded,
   down: flyKey,
 });
 
@@ -1530,4 +1530,4 @@ function around() {
   }
   if (hot) MV.lost = 0; // it stays a moment, so the button doesn't blink
 }
-const ACTS = [WAVE, DANCE];
+const ACTS = [WAVE, DANCE, LAUGH, HEART, COME, CHEER];

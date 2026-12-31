@@ -1575,17 +1575,17 @@ const DANCE = {
     [() => addWave(P, t, a, "L"), () => addHips(P, a), () => addJoy(P, t, a), () => addWave(P, t, a, "R")][m]();
   },
 };
-function startDance() {
+// With others (game/disco.js) `show` says where, from when on, for how many beats, which arrows, and who wants to know the points
+function startDance(show) {
   stopRace();
   if (DRIVE.now) DRIVE.leave();
   swimming = flying = false;
   vy = 0;
   if (riding) toggleRide();
   const p = RIG.position;
-  p.x = 121.3;
-  p.z = -5.5;
-  p.y = 1.18;
-  view.az = -Math.PI / 2;
+  if (show) p.set(show.x, show.y, show.z);
+  else p.set(121.3, 1.18, -5.5);
+  view.az = show ? show.az : -Math.PI / 2;
   view.el = 0.12;
   speed = 0;
   act(DANCE);
@@ -1595,17 +1595,20 @@ function startDance() {
     clock: live ? () => SND.ctx.currentTime : () => performance.now() / 1000,
     hits: 0,
     wrong: 0,
+    points: 0,
     row: 0,
     top: 0,
     move: 1,
     beat: 60 / 124,
     sched: 0,
     notes: [],
+    show,
+    beats: show ? show.beats : 64,
   });
-  dance.t0 = dance.clock() + 2.6;
-  const r = mulberry32(SAVE.bestDance * 7 + 11);
+  dance.t0 = dance.clock() + 2.6 - (show ? (performance.now() - show.start) / 1000 : 0);
+  const r = mulberry32(show ? show.seed : SAVE.bestDance * 7 + 11);
   let was = -1;
-  for (let b = 0; b < 64; b++) {
+  for (let b = 0; b < dance.beats; b++) {
     const halves = b > 24 && r() < 0.3 ? [0, 0.5] : r() < 0.86 ? [0] : [];
     for (const h of halves) {
       let l = Math.floor(r() * 4);
@@ -1640,6 +1643,7 @@ function press(l) {
   if (!n) {
     b.classList.add("bad");
     dance.wrong++;
+    dance.points = Math.max(0, dance.points - 1);
     dance.row = 0;
     $("combo").textContent = "Oops!";
     SFX.no();
@@ -1648,6 +1652,7 @@ function press(l) {
   n.hit = true;
   n.el.remove();
   dance.hits++;
+  dance.points++;
   dance.row++;
   dance.top = Math.max(dance.top, dance.row);
   b.classList.add("hit");
@@ -1658,7 +1663,7 @@ function dancing() {
   if (!dance.on) return;
   const now = dance.clock() - dance.t0,
     B = dance.beat;
-  while (dance.sched < 68 && dance.sched * B < now + 0.3) {
+  while (dance.sched < dance.beats + 4 && dance.sched * B < now + 0.3) {
     const i = dance.sched++,
       at = Math.max(0, i * B - now),
       root = [38, 38, 34, 36][(i >> 2) % 4],
@@ -1686,7 +1691,7 @@ function dancing() {
       n.el.style.transform = `translateY(${(1 - d / 2) * H}px)`;
     }
   }
-  if (now > 65 * B + 0.6) endDance(true);
+  if (now > (dance.beats + 1) * B + 0.6) endDance(true);
 }
 function endDance(full) {
   if (!dance.on) return;
@@ -1696,7 +1701,8 @@ function endDance(full) {
   for (const n of dance.notes) n.el.remove();
   act(null);
   const q = Math.max(0, dance.hits - dance.wrong) / dance.total;
-  if (full) {
+  if (dance.show) dance.show.end(full);
+  else if (full) {
     SAVE.bestDance = Math.max(SAVE.bestDance, dance.hits);
     finishTrial("dance", Math.round(q * 100));
   }
