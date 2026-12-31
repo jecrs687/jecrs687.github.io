@@ -21,7 +21,7 @@ The fourteen guide entries below use original geometry in `public/world/malta/si
 
 ## Measured coasts
 
-The heights of the whole country have a point every 16 m, which turns a sheer cliff into a ramp. `coast-ground.js` holds finer heights for Dingli, the Blue Grotto and St Peter's Pool, one point every 2 to 4 m, from the [2018 laser survey](https://malta.coverage.wetransform.eu). It also holds the lines of the cliffs: for every column of rock the place of its lip, the way it faces, the heights of lip and foot, and the rise of the land behind it.
+The heights of the whole country have a point every 16 m, which turns a sheer cliff into a ramp. `coast-ground.js` holds finer heights for Dingli, the Blue Grotto and St Peter's Pool, one point every 2 to 4 m, from the [2018 laser survey](https://malta.coverage.wetransform.eu). Two more patches cover the parks in St Julian’s and Sliema (see [ST-JULIANS-BAYS.md](ST-JULIANS-BAYS.md)). It also holds the lines of the cliffs: for every column of rock the place of its lip, the way it faces, the heights of lip and foot, and the rise of the land behind it.
 
 The ground under each cliff is lowered to the foot. `coast.js` then draws the face, a sheet of rock over the lip and ramps behind it, so the edge is sharp and can still be walked on. At the two viewpoints of Dingli and the Blue Grotto a small patch keeps the true ground to the very edge. `atlas.js` asks `coastGround.height`, and the distant land in `far-city.js` asks `coastGround.lowest`, so that neither stands in front of a drawn face.
 

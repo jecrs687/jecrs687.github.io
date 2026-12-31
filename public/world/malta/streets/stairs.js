@@ -136,7 +136,7 @@ const maltaStairs=(()=>{
       }
       const mid=pts[pts.length>>1], first=pts[0], last=pts.at(-1);
       // Landmarks with their own modelled stairs keep them.
-      if([first,mid,last].some(([x,z])=>taken(x,z,groundH(x,z)))) return;
+      if(maltaGardens.stairs(...mid) || [first,mid,last].some(([x,z])=>taken(x,z,groundH(x,z)))) return;
       let lo=1e3, hi=-1e3;
       for(let i=1;i<pts.length;i++) for(let k=0;k<=8;k++) { const y=groundH(lerp(pts[i-1][0],pts[i][0],k/8),lerp(pts[i-1][1],pts[i][1],k/8)); lo=Math.min(lo,y); hi=Math.max(hi,y); }
       const total=hi-lo; if(total<.3) return;

@@ -5,13 +5,15 @@
 "use strict";
 // Which kerbs of a road take parked vehicles, and how much of it they use.
 // Parking never narrows a street below the width that its traffic needs.
-function maltaKerbs(f) {
-  if(f.type!==100 || f.val<4 || f.val>8 || f.portomaso || f.clearway || f.esplanade || f.shoulder || f.walk || f.flags&32) return [];
+// `i`: the piece of the road, which can be narrower than the rest (streets/carriageways.js).
+function maltaKerbs(f,i) {
+  const [left,right]=maltaCarriageways.through(f,i), width=right-left;
+  if(f.type!==100 || width<4 || f.val>8 || f.portomaso || f.clearway || f.esplanade || f.shoulder || f.walk || f.flags&32) return [];
   const oneWay=!!(f.flags&16), need=oneWay?2.7:3.8, side=hash2(f.id,22)<.5?-1:1;
-  const bikes=f.val-1.95<need;
-  if(f.val-(bikes?1:1.95)<need) return [];
+  const bikes=width-1.95<need;
+  if(width-(bikes?1:1.95)<need) return [];
   const row={side,bikes,depth:bikes?1:1.95};
-  const both=f.val>=6.7 && f.flags&24 && f.val-3.9>=need;
+  const both=width>=6.7 && f.flags&24 && width-3.9>=need;
   return both?[row,{...row,side:-side}]:[row];
 }
 const maltaTraffic=(()=>{
@@ -24,12 +26,11 @@ const maltaTraffic=(()=>{
   // ---------- lanes ----------
   const drivable=f=>f.type===100 && !f.walk && !f.gravel && !f.shoulder && f.wide>=3.9;
   // Offset of a lane from the middle of the road, to the right of the drawn line.
-  function offsets(f) {
-    const half=f.val/2;
-    let a=-half,b=half;
-    for(const k of maltaKerbs(f)) if(k.side<0) a+=k.depth; else b-=k.depth;
+  function offsets(f,i,from,to) {
+    let [a,b]=maltaCarriageways.through(f,i,from,to);
+    for(const k of maltaKerbs(f,i)) if(k.side<0) a+=k.depth; else b-=k.depth;
     const w=b-a;
-    if(f.flags&16) return w<2.4?[]:[[1,w>6?a+w*.32:(a+b)/2]];
+    if(f.flags&16) return w<2.1?[]:[[1,w>6?a+w*.32:(a+b)/2]];
     if(w<3.75) return [];
     const q=Math.min(w/4,1.75);
     return [[1,Math.max(a+.95,(a+b)/2-q)],[-1,Math.min(b-.95,(a+b)/2+q)]];
@@ -57,7 +58,7 @@ const maltaTraffic=(()=>{
     for(const f of roads) for(let i=1;i<f.pts.length;i++) {
       const [a,b]=f.pts[i-1],[c,d]=f.pts[i],len=Math.hypot(c-a,d-b);
       if(len<.05 || Math.max(a,c)<x-REACH || Math.min(a,c)>x+REACH || Math.max(b,d)<z-REACH || Math.min(b,d)>z+REACH) continue;
-      const s={f,a,b,dx:c-a,dz:d-b,len,cuts:[0,1]};
+      const s={f,i,a,b,dx:c-a,dz:d-b,len,cuts:[0,1]};
       segs.push(s);
       for(let u=Math.floor((Math.min(a,c)-1)/CELL);u<=Math.floor((Math.max(a,c)+1)/CELL);u++)
         for(let v=Math.floor((Math.min(b,d)-1)/CELL);v<=Math.floor((Math.max(b,d)+1)/CELL);v++) {
@@ -94,11 +95,15 @@ const maltaTraffic=(()=>{
     }
     lanes=[]; out=new Map();
     for(const s of segs) {
-      const cuts=[...new Set(s.cuts)].sort((a,b)=>a-b), ways=offsets(s.f);
+      // A road that bends around a house has no straight lane over its whole length: take it in short pieces.
+      if(s.f.spots?.[s.i]?.length && s.len>9 && !offsets(s.f,s.i,0,1).length)
+        for(let n=Math.ceil(s.len/6),k=1;k<n;k++) if(!s.cuts.some(t=>Math.abs(t-k/n)*s.len<2)) s.cuts.push(k/n);
+      const cuts=[...new Set(s.cuts)].sort((a,b)=>a-b);
       for(let i=1;i<cuts.length;i++) {
         if((cuts[i]-cuts[i-1])*s.len<.3) continue;
         const p=node(s.a+cuts[i-1]*s.dx,s.b+cuts[i-1]*s.dz), q=node(s.a+cuts[i]*s.dx,s.b+cuts[i]*s.dz);
         if(p===q) continue;
+        const ways=offsets(s.f,s.i,cuts[i-1],cuts[i]);
         p.roads++; q.roads++;
         p.wide=Math.max(p.wide,s.f.val); q.wide=Math.max(q.wide,s.f.val);
         for(const [dir,side] of ways) {

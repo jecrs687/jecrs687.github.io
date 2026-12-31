@@ -25,23 +25,23 @@ const maltaPavements=(()=>{
     segments=[];
     for(const road of list) {
       if(road.type!==100 || road.walk || road.val<2.3) continue;
-      const half=road.val/2, r=half+BAND;
+      const r=road.val/2+BAND+2;
       if(road.x0-r>cx+REACH || road.x1+r<cx-REACH || road.z0-r>cz+REACH || road.z1+r<cz-REACH) continue;
-      for(let i=1;i<road.pts.length;i++) {
-        const [a,b]=road.pts[i-1],[c,d]=road.pts[i],len=Math.hypot(c-a,d-b);
+      for(const {a,b,c,d,half,wide} of maltaCarriageways.pieces(road)) {
+        const len=Math.hypot(c-a,d-b);
         if(len<.05 || Math.min(a,c)-r>cx+REACH || Math.max(a,c)+r<cx-REACH ||
            Math.min(b,d)-r>cz+REACH || Math.max(b,d)+r<cz-REACH) continue;
-        segments.push({a,b,c,d,len,half,road,ux:(c-a)/len,uz:(d-b)/len,kerbed:kerbed(road)});
+        segments.push({a,b,c,d,len,half,wide,road,ux:(c-a)/len,uz:(d-b)/len,kerbed:kerbed(road)});
       }
     }
   }
   function spread(s,n) {
-    const r=s.half+BAND, soft=Math.min(2.2,s.half*.75);
+    const r=Math.max(s.half,s.wide)+BAND, soft=Math.min(2.2,s.half*.75);
     const i0=Math.max(0,Math.ceil(Math.min(s.a,s.c)-r-x0)),i1=Math.min(N-1,Math.floor(Math.max(s.a,s.c)+r-x0));
     const j0=Math.max(0,Math.ceil(Math.min(s.b,s.d)-r-z0)),j1=Math.min(N-1,Math.floor(Math.max(s.b,s.d)+r-z0));
     for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++) {
       const px=x0+i-s.a,pz=z0+j-s.b,t=clamp(px*s.ux+pz*s.uz,0,s.len);
-      const dx=px-t*s.ux,dz=pz-t*s.uz,l=Math.hypot(dx,dz),d=l-s.half;
+      const dx=px-t*s.ux,dz=pz-t*s.uz,l=Math.hypot(dx,dz),d=l-lerp(s.half,s.wide,t/s.len);
       if(d>BAND) continue;
       const k=j*N+i,gx=l>.01?dx/l:0,gz=l>.01?dz/l:0,old=far[k];
       raw[k]=Math.min(raw[k],d);

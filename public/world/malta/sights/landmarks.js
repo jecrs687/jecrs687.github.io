@@ -1,7 +1,7 @@
 // Landmark shells use the same streamed meshes and surveyed collision rings as
 // the rest of Malta. Match by position, since offsets change on a map rebuild.
 "use strict";
-const maltaDetails=[vallettaSights,centralSights,northernSights,harbourSights,stJuliansSights,portomaso,vallettaWalls,maltaStairs,vallettaChurches,stPublius,floriana,{build:mostaSolids}];
+const maltaDetails=[vallettaSights,centralSights,northernSights,harbourSights,stJuliansSights,portomaso,vallettaWalls,maltaGardens,maltaStairs,vallettaChurches,stPublius,floriana,{build:mostaSolids}];
 function maltaRoof(f,base,standard) {
   if(f.mer || f.spi || f.port) return f.top;
   for(const site of maltaDetails) {

@@ -320,7 +320,11 @@ const maltaPeople=(()=>{
         const busy=f.walk && f.street && f.val>=2.5 && distance(f)<55**2;
         for(let j=busy?1.5:4;j<len-3 && routes<54;j+=busy?11:21) {
           const spans=[busy?9:19,busy?6:12].map(s=>Math.min(s,len-j-1));
-          for(const d of [offset,-offset]) {
+          for(let d of [offset,-offset]) {
+            if(f.spots) {      // where the road makes room for a house, the pavement is narrow
+              const [left,right]=maltaCarriageways.through(f,i,j/len,(j+spans[0])/len);
+              if(right-left<f.val-.1) d=d>0 ? right+.45 : left-.45;
+            }
             const cx=u+j*dx-d*dz,cz=v+j*dz+d*dx;
             if(!near(cx,cz,115)||paceville.inLane(cx,cz)) continue;
             const id=seed+Math.floor(j)+(busy && d<0?17:0), sides=f.walk?[1,-1]:[Math.sign(d)];

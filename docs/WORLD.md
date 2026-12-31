@@ -53,11 +53,13 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `malta/streets/car-parks.js` | [Car parks](MALTA.md#car-parks): bays, parked cars, lamps, the walled yard at the Westin and the mouths of the underground ones |
 | `malta/streets/furniture.js` | Surveyed street furniture, wall segments, planted verges, utility lines, parking, drains and manhole covers |
 | `malta/streets/pavements.js` | Kerb lines, raised paving, paint up to the houses, and the height people stand on |
+| `malta/streets/carriageways.js` | The width of each road at each spot: it narrows or bends where a house juts out |
 | `malta/streets/shops.js` | Which wall each venue gets, shopfronts and their names |
 | `malta/streets/canopy.js`, `malta/streets/tree-forms.js` | Malta's trees and palms: where they stand, their limbs, leaves and wind |
 | `malta/streets/stairs.js`, `malta/valletta/walls.js` | Mapped staircases; Valletta's bastions |
 | `malta/streets/facades.js` | Façades and galleries of the mapped houses, bins, benches and other single pieces of street furniture |
 | `malta/sights/landmarks.js` | Mosta Rotunda, the plain front of St John’s, and the floor of every roof (`maltaDeck`) |
+| `malta/sights/gardens.js` | The square and palace garden by Portomaso, Independence Garden (the cat park), the cat corner |
 | `malta/valletta/st-johns.js`, `malta/valletta/churches.js` | The detailed St John’s Co-Cathedral; the Carmelite dome and the spire of St Paul’s in Valletta |
 | `malta/stops.js` | Highlight names, regions, arrivals and camera targets |
 | `malta/sights/sites.js`, `malta/sights/heritage.js` | The Point, Mercury Tower, selected monuments, temple shelters and coastal details |

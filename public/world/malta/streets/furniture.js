@@ -210,8 +210,9 @@ function* maltaStreetEdges(m, list, index, cx, cz, pavement, access, solids) {
         prev={a,y};verges+=m.n-before;
       }
     }
-    const districtAtStart=maltaSettlement(x,z);
-    if(length>(districtAtStart==="coastal"?12:18) && half<3.6 && verges<vergeCap*.7 &&
+    // Valletta has its cables on the walls of the houses, not on poles.
+    const districtAtStart=maltaSettlement(x,z), inValletta=(x-42788)**2+(z-22322)**2<785**2;
+    if(!inValletta && length>(districtAtStart==="coastal"?12:18) && half<3.6 && verges<vergeCap*.7 &&
        (road.farm || hash2(road.id,i+75)<(districtAtStart==="town"?.29:districtAtStart==="village"?.59:1)))overhead(-parkingSide);
     // Work in road coordinates so the face follows the grade. The upper
     // ring is narrower than the foot and each shoulder breaks differently.
@@ -390,13 +391,14 @@ function* maltaStreetEdges(m, list, index, cx, cz, pavement, access, solids) {
           }
         }
       }
+      const [left,right]=maltaCarriageways.span(road,i,mid/length), middle=(left+right)/2;
       if(!occupied.size && !road.shoulder && half>=3.5 && j%4===1 && !junction(mid,0))
-        paint(a,b,-.057,.057,random<.32?"#b0ada3":"#d4cdb8");
+        paint(a,b,middle-.057,middle+.057,random<.32?"#b0ada3":"#d4cdb8");
       // One lid in each stretch of 38 m, anywhere in it and off the middle.
       const part=Math.floor((along+mid)/38), lid=38*(part+.1+.8*hash2(road.id,part+61))-along;
       if(!road.farm && !coastal && lid>=a && lid<b && !junction(lid,0)) {
         const side=hash2(road.id,part)<.5?-1:1;
-        manhole(lid,side*Math.min(1.6,half*(.24+.3*random)),hash2(part,road.id)<.6);
+        manhole(lid,middle+side*Math.min(1.6,half*(.24+.3*random)),hash2(part,road.id)<.6);
       }
       for(const side of [-1,1]) {
         if(side===pairedSide)continue;
@@ -525,7 +527,7 @@ function* maltaStreetEdges(m, list, index, cx, cz, pavement, access, solids) {
         // Inside Valletta's walls there are none: only parapets above the sea.
         const city=(gx-42788)**2+(gz-22322)**2<785**2;
         const plot=city ? malta.distance(gx,gz)<22 && !vallettaWalls.near(gx,gz,7) : district==="town" ? garden || green || deep : rural || garden || wide || green || deep || run>.62;
-        const boundary=open && !passage && !apron && Math.hypot(gx-42739,gz-22290)>7 && plot && !stJuliansSights.open(gx,gz) && !portomaso.open(gx,gz) &&
+        const boundary=open && !passage && !apron && Math.hypot(gx-42739,gz-22290)>7 && plot && !stJuliansSights.open(gx,gz) && !portomaso.open(gx,gz) && !maltaGardens.open(gx,gz) &&
           (connects(mid-step) || connects(mid+step)) &&
           !junction(a,verge) && !junction(b,verge);
         if(boundary && verges<vergeCap) {

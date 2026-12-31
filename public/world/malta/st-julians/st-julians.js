@@ -1001,35 +1001,6 @@ const stJuliansSights = (() => {
     for (let k = 0; k < 4; k++) m.box(1.8, 0.045, 0.1, "#5f4431", 0, 0.44, -0.18 + k * 0.125, { trim: 2 });
     for (let k = 0; k < 3; k++) m.box(1.8, 0.1, 0.04, "#5f4431", 0, 0.58 + k * 0.14, -0.28 - k * 0.02, { trim: 2 });
   }
-  function fountain(m, near) {
-    m.cyl(4.7, 4.6, 0.62, near ? 28 : 14, "#d9cdb0", 0, -0.1, 0, { cap: false });
-    m.cyl(4.6, 4.2, 0.04, near ? 28 : 14, "#ece2c8", 0, 0.52, 0, { cap: false });
-    m.cyl(4.2, 4.2, 0.02, near ? 28 : 14, "#3f9fb2", 0, 0.36, 0, { glow: 4 });
-    m.cyl(0.5, 0.35, 0.5, 10, "#d9cdb0", 0, 0.1, 0);
-    if (near)
-      for (let k = 0; k < 7; k++) {
-        const a = (k * TAU) / 6,
-          r = k < 6 ? 1.7 : 0,
-          h = k < 6 ? 0.9 : 1.9;
-        for (let i = 0; i < 4; i++)
-          m.blob(
-            0.09 + 0.03 * i,
-            0.28,
-            0.09 + 0.03 * i,
-            "#e4f3f5",
-            Math.cos(a) * r + 0.05 * i,
-            0.45 + (h * (i + 0.5)) / 4,
-            Math.sin(a) * r,
-            { rough: 0.35, glow: 24 },
-          );
-      }
-    if (near)
-      for (let k = 0; k < 22; k++) {
-        const a = (k * TAU) / 22;
-        m.box(1.5, 0.04, 0.03, iron, Math.cos(a) * 5.3, 0.6, Math.sin(a) * 5.3, { ry: -a + Math.PI / 2 });
-        m.box(0.03, 0.62, 0.03, iron, Math.cos(a) * 5.3, 0, Math.sin(a) * 5.3);
-      }
-  }
   function railing(m, L, rise, near, j) {
     const at = (u, y, z = 0) => [u * L - L / 2, y + rise * (u - 0.5), z];
     // The plinth leans with the rail and goes well into the ground, so that no light shows under it.
@@ -1181,14 +1152,6 @@ const stJuliansSights = (() => {
       { ry: -0.04 },
     );
     W3D.block(41483, 20219.6, 10.4, 10.4, -0.04, undefined, groundH(41483, 20219.6) + 10);
-    // In the middle of its round path, clear of the house next to it.
-    W3D.put(
-      41381.5,
-      20453.5,
-      m => fountain(m, true),
-      m => fountain(m, false),
-    );
-    W3D.round(41381.5, 20453.5, 4.7, 0.9);
     BRIDGE.forEach(bridgeSide);
     let r = 0;
     for (const [pts, trees] of [[sea, 4.6], [gardens, 3.1]])
@@ -1204,15 +1167,18 @@ const stJuliansSights = (() => {
             z = b + (d - b) * u,
             j = r++;
           if ([-0.45, -0.15, 0.15, 0.45].some(t => maltaStairs.near(x + ((c - a) / n) * t, z + ((d - b) / n) * t, 0.8))) continue;
-          W3D.put(
-            x,
-            z,
-            m => posts(m, L / n, true, j),
-            m => posts(m, L / n, false, j),
-            { ry },
-          );
-          if (j % 4 === 1) W3D.streetLamp(x - (c - a) / n / 2, groundH(x, z) + 5, z - (d - b) / n / 2);
-          W3D.block(x, z, L / n, 0.5, ry, groundH(x, z) - 1, groundH(x, z) + 1.3, false);
+          // The wall above Independence Garden stands in malta/sights/gardens.js.
+          if (pts === sea) {
+            W3D.put(
+              x,
+              z,
+              m => posts(m, L / n, true, j),
+              m => posts(m, L / n, false, j),
+              { ry },
+            );
+            if (j % 4 === 1) W3D.streetLamp(x - (c - a) / n / 2, groundH(x, z) + 5, z - (d - b) / n / 2);
+            W3D.block(x, z, L / n, 0.5, ry, groundH(x, z) - 1, groundH(x, z) + 1.3, false);
+          }
           if (L < 8) continue;
           if (j % 4 === 3) {
             const [p, q] = turn(0, 1.2, ry);
@@ -1284,6 +1250,9 @@ const stJuliansSights = (() => {
       return (x - a - t * u) ** 2 + (z - b - t * v) ** 2 < r * r;
     });
   const open = (x, z) =>
+    // The shops and flats of Paceville open on to the pavement. The terrace on Triq il-Wilġa brings its own garden
+    // walls (paceville.js). Only the post office has a garden wall.
+    (x > 40640 && x < 40852 && z > 19512 && z < 19742 && !(x > 40763 && x < 40783 && z > 19596 && z < 19643)) ||
     (x > 41340 &&
       x < 41990 &&
       z > 20200 &&

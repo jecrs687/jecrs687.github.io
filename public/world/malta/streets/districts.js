@@ -245,7 +245,7 @@ const maltaDistricts=(()=>{
         m.at(a,y,b,Math.atan2(.6,.8));
         const cream="#e2c794",blue="#203f50";
         m.box(4.04,9.5,len,cream,0,4.1,-len/2,{trim:1});
-        for(const t of [-.2,-len+.2]) {
+        for(const t of [-.2]) {
           const sign=t< -1?-1:1;
           for(const s of [-1,1]){
             m.box(.44,5.6,.81,"#d6b680",s*2.12,-.8,t,{trim:1});

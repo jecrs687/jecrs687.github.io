@@ -125,6 +125,7 @@ Everything between the landmarks is drawn from map data around Emma, by `malta/a
 
 - `malta.onStreet` says whether a point is on a road. `malta.roadside(x, z)` gives the distance to the nearest edge of a carriageway, below zero on it and 9 when none is near.
 - Pavements (`malta/streets/pavements.js`) are 11 cm high and up to 2.3 m wide, behind one line of kerb stones around all carriageways. `maltaPavements.floor` gives their height to feet, tyres and street furniture.
+- `malta/streets/carriageways.js` keeps houses off the road. The map has one width for a whole street. After each map refresh the file measures the distance to the walls every 2 m, then narrows the road or moves it aside so that .85 m stays free. Two-way streets keep 3.9 m if half a metre is left on both sides, otherwise they get no traffic. Alleys that are too narrow for both keep .35 m. `pieces` gives the real edges to kerbs and paint, `span` and `through` to traffic and parking.
 - Everything along the kerb is solid: lamps, poles, signs, bins, benches, planters, trunks and garden walls. `streetPost(x, y, z, r, h)` makes such a post. They are collected while the window is drawn and made solid at its end, because gates and driveways still cut gaps.
 - Stairs come from `malta/streets/stairs.js`. Every step is a platform.
 

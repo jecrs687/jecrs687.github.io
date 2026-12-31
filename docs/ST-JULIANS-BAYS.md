@@ -125,18 +125,92 @@ No photograph is included in the game.
 - [Spinola Beleveder and buildings 18](https://commons.wikimedia.org/wiki/File%3ASpinola_Beleveder_and_buildings_18.jpg), Continentaleurope, 2017-04-17, CC BY-SA 4.0
 - [Spinola Beleveder and buildings 19](https://commons.wikimedia.org/wiki/File%3ASpinola_Beleveder_and_buildings_19.jpg), Continentaleurope, 2017-04-17, CC BY-SA 4.0
 - [Fisherman and cat sculpture](https://commons.wikimedia.org/wiki/File%3AFisherman_and_cat_sculpture.jpg), Anton Zelenov, 2015-03-21, CC BY-SA 4.0
-- [Spinola, St Julian's, Malta - panoramio](https://commons.wikimedia.org/wiki/File%3ASpinola%2C_St_Julian%27s%2C_Malta_-_panoramio.jpg), Alan C. Bonnici, Taken on 9, CC BY-SA 3.0
-- [Spinola, St Julian's, Malta - panoramio (1)](https://commons.wikimedia.org/wiki/File%3ASpinola%2C_St_Julian%27s%2C_Malta_-_panoramio_%281%29.jpg), Alan C. Bonnici, Taken on 9, CC BY-SA 3.0
+- [Spinola, St Julian's, Malta - panoramio](https://commons.wikimedia.org/wiki/File%3ASpinola%2C_St_Julian%27s%2C_Malta_-_panoramio.jpg), Alan C. Bonnici, 9, CC BY-SA 3.0
+- [Spinola, St Julian's, Malta - panoramio (1)](https://commons.wikimedia.org/wiki/File%3ASpinola%2C_St_Julian%27s%2C_Malta_-_panoramio_%281%29.jpg), Alan C. Bonnici, 9, CC BY-SA 3.0
 - [Malta, Spinola Bay](https://commons.wikimedia.org/wiki/File%3AMalta%2C_Spinola_Bay.jpg), Boguslaw Garbacz, 2012-04-16, CC BY 3.0
 - [DIMG 1583 (4996589793)](https://commons.wikimedia.org/wiki/File%3ADIMG_1583_%284996589793%29.jpg), Bengt Nyman from Vaxholm, Sweden, 2010-09-14, CC BY 2.0
 - [DIMG 1591 (4996592615)](https://commons.wikimedia.org/wiki/File%3ADIMG_1591_%284996592615%29.jpg), Bengt Nyman from Vaxholm, Sweden, 2010-09-14, CC BY 2.0
 - [Malta - St. Julian's - Triq Gorg Borg Olivier+Triq San Gorg+Triq Spinola 01 ies](https://commons.wikimedia.org/wiki/File%3AMalta_-_St._Julian%27s_-_Triq_Gorg_Borg_Olivier%2BTriq_San_Gorg%2BTriq_Spinola_01_ies.jpg), Frank Vincentz, 2014-04-21, CC BY-SA 3.0
 - [Malta - St. Julian's - Triq San Gorg+Triq Spinola 02 ies](https://commons.wikimedia.org/wiki/File%3AMalta_-_St._Julian%27s_-_Triq_San_Gorg%2BTriq_Spinola_02_ies.jpg), Frank Vincentz, 2014-04-21, CC BY-SA 3.0
 - [Malta - St. Julian's - Triq Spinola 04 ies](https://commons.wikimedia.org/wiki/File%3AMalta_-_St._Julian%27s_-_Triq_Spinola_04_ies.jpg), Frank Vincentz, 2014-04-21, CC BY-SA 3.0
-- [Malta - panoramio (15)](https://commons.wikimedia.org/wiki/File%3AMalta_-_panoramio_%2815%29.jpg), Ainars Brūvelis, Taken on 1, CC BY-SA 3.0
+- [Malta - panoramio (15)](https://commons.wikimedia.org/wiki/File%3AMalta_-_panoramio_%2815%29.jpg), Ainars Brūvelis, 1, CC BY-SA 3.0
 - [Malta - St. Julian's - Triq Gorg Borg Olivier 02 ies](https://commons.wikimedia.org/wiki/File%3AMalta_-_St._Julian%27s_-_Triq_Gorg_Borg_Olivier_02_ies.jpg), Frank Vincentz, 2014-04-21, CC BY-SA 3.0
 - [2018 Spinola 01](https://commons.wikimedia.org/wiki/File%3A2018_Spinola_01.jpg), Continentaleurope, 2018-05-12, CC BY-SA 4.0
 - [2018 Spinola 04](https://commons.wikimedia.org/wiki/File%3A2018_Spinola_04.jpg), Continentaleurope, 2018-05-12, CC BY-SA 4.0
 - [Banda San Giljan](https://commons.wikimedia.org/wiki/File%3ABanda_San_Giljan.jpg), Continentaleurope, 2017-04-17, CC BY-SA 4.0
 - [St Julian's Overgrowth](https://commons.wikimedia.org/wiki/File%3ASt_Julian%27s_Overgrowth.png), Ibexxome, 2024-09-26, CC BY-SA 4.0
 - [Malta - St. Julian's - St. George's Road - View on Statue of the Sacred Heart of Jesus](https://commons.wikimedia.org/wiki/File%3AMalta_-_St._Julian%27s_-_St._George%27s_Road_-_View_on_Statue_of_the_Sacred_Heart_of_Jesus.jpg), Txllxt TxllxT, 2017-10-07, CC BY-SA 4.0
+
+## The two parks and the cats, December 2026
+
+`malta/sights/gardens.js` holds four places. Their ground comes from the 2018 survey as two patches in `malta/sights/coast-ground.js`.
+
+- **Square beside Portomaso:** the white ring pergola, planted courts, benches and tables, the bus shelter on Triq Spinola.
+- **Spinola Palace:** the front with its blind panels and green shutters, and the walled garden with two fountains.
+- **Independence Garden in Sliema, the cat park:** the promenade wall with four bays and curved stairs, round steps, tent roofs with hexagonal benches, ponds, the pool with jets, the cat statue, playground, two kiosks, cat houses and cats.
+- **Cat corner on Triq Spinola:** the old olive tree that replaced the cat village, four small houses and bowls.
+
+`maltaGardens.prepare` changes the map there, `paving` paints the paths, `holds` and `open` keep automatic trees and furniture out, `stairs` skips mapped stairs that are drawn here. The promenade is one strip 4.9 m wide behind `WALL`. It slopes down to the ground behind it, so nothing pokes through. `gap` leaves the railing open where stairs arrive.
+
+| Part | Basis |
+| --- | --- |
+| Outlines, paths, trees, walls, roof colours | Official aerial photo of 2018 and OpenStreetMap, December 2026 |
+| Heights of ground, walls and palace | Laser survey of 2018 |
+| Statue: day and night sky, heart on the collar | Press reports of 2020 and later |
+| Statue: size and pose; colours of the shelters; cat houses; small furniture | Estimated |
+| Kiosk fronts | Estimated, names from OpenStreetMap |
+
+The aerial photo is from 2018. Changes after that year show only where OpenStreetMap or a report has them.
+
+### Photographs of the parks used for comparison
+
+- [St Julian's, Malta - panoramio (37)](https://commons.wikimedia.org/wiki/File:St_Julian%27s,_Malta_-_panoramio_(37).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [Triq Spinola, San Ġiljan, Malta - panoramio (29)](https://commons.wikimedia.org/wiki/File:Triq_Spinola,_San_%C4%A0iljan,_Malta_-_panoramio_(29).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [Vjal Portomaso, St Julian's, Malta - panoramio (17)](https://commons.wikimedia.org/wiki/File:Vjal_Portomaso,_St_Julian%27s,_Malta_-_panoramio_(17).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [St Julian's, Malta - panoramio (21)](https://commons.wikimedia.org/wiki/File:St_Julian%27s,_Malta_-_panoramio_(21).jpg), Alan C. Bonnici, 24 December 2014, CC BY-SA 3.0
+- [Triq Spinola, San Ġiljan, Malta - panoramio (21)](https://commons.wikimedia.org/wiki/File:Triq_Spinola,_San_%C4%A0iljan,_Malta_-_panoramio_(21).jpg), Alan C. Bonnici, 24 December 2014, CC BY-SA 3.0
+- [Vjal Portomaso, St Julian's, Malta - panoramio (3)](https://commons.wikimedia.org/wiki/File:Vjal_Portomaso,_St_Julian%27s,_Malta_-_panoramio_(3).jpg), Alan C. Bonnici, 24 December 2014, CC BY-SA 3.0
+- [St Julian's, Malta - panoramio](https://commons.wikimedia.org/wiki/File:St_Julian%27s,_Malta_-_panoramio.jpg), hartmut_bach, 19 June 2011, CC BY 3.0
+- [St Julian's, Malta - panoramio (4)](https://commons.wikimedia.org/wiki/File:St_Julian%27s,_Malta_-_panoramio_(4).jpg), hartmut_bach, 19 June 2011, CC BY 3.0
+- [St Julian's, Malta - panoramio (3)](https://commons.wikimedia.org/wiki/File:St_Julian%27s,_Malta_-_panoramio_(3).jpg), hartmut_bach, 18 June 2011, CC BY 3.0
+- [St Julians, Malta - panoramio](https://commons.wikimedia.org/wiki/File:St_Julians,_Malta_-_panoramio.jpg), Tim Tregenza, 14 November 2012, CC BY-SA 3.0
+- [Malta - St. Julian's - St. George's Road - View on San Giulano Seafood, Spinola Bay](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_St._George%27s_Road_-_View_on_San_Giulano_Seafood,_Spinola_Bay.jpg), Txllxt TxllxT, 2017-10-07, CC BY-SA 4.0
+- [Malta - St. Julian's - St. George's Road - View on Triq il-Mensija](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_St._George%27s_Road_-_View_on_Triq_il-Mensija.jpg), Txllxt TxllxT, 2017-10-07, CC BY-SA 4.0
+- [Malta - St. Julian's - Triq Spinola - View on Spinola Bay](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Triq_Spinola_-_View_on_Spinola_Bay.jpg), Txllxt TxllxT, 2017-10-07, CC BY-SA 4.0
+- [Malta - St. Julian's - Triq Spinola - Sleeping Cat](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Triq_Spinola_-_Sleeping_Cat.jpg), Txllxt TxllxT, 2017-10-07, CC BY-SA 4.0
+- [Malta - St. Julian's - Portomaso Marina 02](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Portomaso_Marina_02.jpg), Txllxt TxllxT, 2017-10-07, CC BY-SA 4.0
+- [Malta - St. Julian's - Portomaso Marina 01](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Portomaso_Marina_01.jpg), Txllxt TxllxT, 2017-10-07, CC BY-SA 4.0
+- [Malta - St. Julian's - Vjal Portomaso - Entrance to Portomaso Marina 02](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Vjal_Portomaso_-_Entrance_to_Portomaso_Marina_02.jpg), Txllxt TxllxT, 2017-10-07, CC BY-SA 4.0
+- [Malta - St. Julian's - Vjal Portomaso - Entrance to Portomaso Marina 01](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Vjal_Portomaso_-_Entrance_to_Portomaso_Marina_01.jpg), Txllxt TxllxT, 2017-10-07, CC BY-SA 4.0
+- [Malta - St.Julian's - Vjal Portomaso - View on Triq Ross](https://commons.wikimedia.org/wiki/File:Malta_-_St.Julian%27s_-_Vjal_Portomaso_-_View_on_Triq_Ross.jpg), Txllxt TxllxT, 2017-10-07, CC BY-SA 4.0
+- [Malta - St. Julian's - St. George's Road - Triq Ross - View on Spinola Garden](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_St._George%27s_Road_-_Triq_Ross_-_View_on_Spinola_Garden.jpg), Txllxt TxllxT, 2017-10-07, CC BY-SA 4.0
+- [Malta - St. Julian's - Triq Gort - View on Portomaso Tower](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Triq_Gort_-_View_on_Portomaso_Tower.jpg), Txllxt TxllxT, 2017-10-05, CC BY-SA 4.0
+- [Malta - St. Julian's - Vjal Portomaso 01](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Vjal_Portomaso_01.jpg), Txllxt TxllxT, 2017-10-05, CC BY-SA 4.0
+- [Malta - St. Julian's - Church Street - Portomaso Tower](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Church_Street_-_Portomaso_Tower.jpg), Txllxt TxllxT, 2017-10-05, CC BY-SA 4.0
+- [Spinola Beleveder and buildings 20](https://commons.wikimedia.org/wiki/File:Spinola_Beleveder_and_buildings_20.jpg), Continentaleurope, 2017-04-17, CC BY-SA 4.0
+- [Spinola Beleveder and buildings 19](https://commons.wikimedia.org/wiki/File:Spinola_Beleveder_and_buildings_19.jpg), Continentaleurope, 2017-04-17, CC BY-SA 4.0
+- [Tower Road, Sliema, Malta - panoramio (18)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(18).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (19)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(19).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (20)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(20).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (21)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(21).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (22)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(22).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (23)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(23).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (25)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(25).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (26)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(26).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (31)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(31).jpg), Alan C. Bonnici, 9 May 2015, CC BY-SA 3.0
+- [A feral cat in Malta-2016-12-25-2](https://commons.wikimedia.org/wiki/File:A_feral_cat_in_Malta-2016-12-25-2.jpg), Alexey Komarov, 25 December 2016, 07:32:00, CC BY-SA 4.0
+- [Tower Road, Sliema, Malta - panoramio (1)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(1).jpg), Alan C. Bonnici, 24 December 2014, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (3)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(3).jpg), Alan C. Bonnici, 24 December 2014, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (4)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(4).jpg), Alan C. Bonnici, 24 December 2014, CC BY-SA 3.0
+- [Triq Sir Adrian Dingli, Tas-Sliema, Malta - panoramio](https://commons.wikimedia.org/wiki/File:Triq_Sir_Adrian_Dingli,_Tas-Sliema,_Malta_-_panoramio.jpg), Alan C. Bonnici, 24 December 2014, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (7)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(7).jpg), Alan C. Bonnici, 24 December 2014, CC BY-SA 3.0
+- [Tower Road, Sliema, Malta - panoramio (9)](https://commons.wikimedia.org/wiki/File:Tower_Road,_Sliema,_Malta_-_panoramio_(9).jpg), Alan C. Bonnici, 24 December 2014, CC BY-SA 3.0
+- [Waiting for the summer - panoramio (1)](https://commons.wikimedia.org/wiki/File:Waiting_for_the_summer_-_panoramio_(1).jpg), Tim Tregenza, 22 January 2012, CC BY-SA 3.0
+- [Saint Julians Malta - panoramio (7)](https://commons.wikimedia.org/wiki/File:Saint_Julians_Malta_-_panoramio_(7).jpg), Michelle Maria, 21 June 2013, CC BY 3.0
+- [Valletta, Malta - panoramio (34)](https://commons.wikimedia.org/wiki/File:Valletta,_Malta_-_panoramio_(34).jpg), Michelle Maria, 21 June 2013, CC BY 3.0
+- [Valletta, Malta - panoramio (35)](https://commons.wikimedia.org/wiki/File:Valletta,_Malta_-_panoramio_(35).jpg), Michelle Maria, 21 June 2013, CC BY 3.0
+- [Malta - panoramio (30)](https://commons.wikimedia.org/wiki/File:Malta_-_panoramio_(30).jpg), Ainars Brūvelis, 18 November 2012, CC BY-SA 3.0
+- [St Julians, Malta - panoramio (1)](https://commons.wikimedia.org/wiki/File:St_Julians,_Malta_-_panoramio_(1).jpg), Tim Tregenza, 14 November 2012, CC BY-SA 3.0
+- [San Ġiljan. Bajja ta' San Ġiljan 5](https://commons.wikimedia.org/wiki/File:San_%C4%A0iljan._Bajja_ta%27_San_%C4%A0iljan_5.jpg), Enrique Íñiguez Rodríguez (Qoan), 2017-11-29, CC BY-SA 4.0
+- [San Ġiljan. Bajja ta' San Ġiljan 4](https://commons.wikimedia.org/wiki/File:San_%C4%A0iljan._Bajja_ta%27_San_%C4%A0iljan_4.jpg), Enrique Íñiguez Rodríguez (Qoan), 2017-11-29, CC BY-SA 4.0
+- [San Ġiljan. Bajja ta' San Ġiljan 3](https://commons.wikimedia.org/wiki/File:San_%C4%A0iljan._Bajja_ta%27_San_%C4%A0iljan_3.jpg), Enrique Íñiguez Rodríguez (Qoan), 2017-11-29, CC BY-SA 4.0

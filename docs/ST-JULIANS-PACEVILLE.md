@@ -49,6 +49,31 @@ Private game comparisons use a level camera 1.65 m above the walkable surface. T
 
 An initial walk produced empty scenes around the piazza. A second pass recovered Google’s September 2016 street sequence. Review `pv-after-4.jpg` at (40598.25, 19547.38) facing 221° and `pv-after-6.jpg` / `pv-after-7.jpg` at (40630.93, 19577.21) facing 315° / 93°. In the old panorama, a white entrance with columns faces a black tiled return with raised orange letters. Paired palms frame the low bar and red fascia on Triq il-Wilġa. The 2016 clubfront shows a different tenant mix. Use the newer views to check the shopfronts and the older views for the street layout. Street parking, advertising and individual shop logos differ.
 
+## From Mercury Tower to Beggars Inn
+
+The walk is about 230 m: the piazza, Triq il-Wilġa past Triq Ball, Triq Paceville to the south, and Triq Schreiber to the pub.
+
+`plots` in `malta/st-julians/paceville.js` lists each house between the piazza, Triq id-Dragunara, Church Street and Triq Dobbie. A row holds the height from the street to the roof, a kind from `malta.kinds`, and the corners in metres from (40500,19500), with the street front first. A last word is either a way to draw the house (`villa`) or a shop at its door (`"market:Mom & Pop"`). Corners and heights were read from the 2018 aerial photo and laser survey. Other shops come from OpenStreetMap and find the nearest wall by themselves (`malta/streets/shops.js`).
+
+| Place | How it is drawn | From |
+| --- | --- | --- |
+| Triq il-Wilġa, north side, below Triq Paceville | Six stone houses of two floors with louvred shutters, porches with balconies, and gardens behind balustrades (`villa`) | Photograph of 2014, heights |
+| Grey corner of the piazza, and the block over the old Burger King | The first is 11 m along Wilġa, the second 32 m | Heights, photographs of 2014 and 2017 |
+| My Way and Luke's Kebab | Counters in the house beside the grey corner (`takeaways` in `piazza.js`) | OpenStreetMap; their look is a guess |
+| Terrace on Triq Ball | A flat roof 3 m up along the hotel wall (`pergola`) | Heights; furniture is a guess |
+| The George, between Triq Ball and Triq Paceville | One block of 21 m instead of eight narrow houses | OpenStreetMap, heights |
+| Block opposite Beggars Inn | 28 m high. A crane still stood over it in 2018 | Heights |
+| Alexandra Hotel | The front runs on to Church Street (`beggars.js`) | Heights |
+| Crossing at Church Street | On the spot that the map gives | OpenStreetMap |
+
+Estimates: façades without a photograph, the house at (40826,19616), which was a building site in 2018, everything built after 2018, and the plots of the two building sites opposite Mercury. Shoreditch stands on the wall nearest to its point, 11 m away. The sign of the Lombard Bank is missing, because its wall lies behind a garden. The ground in this part of the game is 7 to 13 m higher than in the survey, with nearly the same slope.
+
+Sources:
+
+- [Aerial photo](https://portal.data.gov.mt/dataset/orthoimagery-2018), [surface heights](https://portal.data.gov.mt/dataset/digital-surface-model-2018) and [ground heights](https://portal.data.gov.mt/dataset/digital-terrain-model-2018) of 2018, Planning Authority, Malta, CC BY 4.0
+- OpenStreetMap contributors, 31 December 2026, ODbL
+- Photographs on Wikimedia Commons: [Triq il-Wilġa and Triq Paceville](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Triq_il-Wilga-Triq_Paceville_01_ies.jpg), Frank Vincentz, CC BY-SA 3.0; [Gentleman's Club in Paceville 1](https://commons.wikimedia.org/wiki/File:Gentleman%27s_Club_in_Paceville_1.jpg), CC BY-SA 4.0; [Piazza Paceville](https://commons.wikimedia.org/wiki/File:Malta_-_St._Julian%27s_-_Piazza_Paceville_-_St._George%27s_Road.jpg), CC BY-SA 4.0
+
 ## Portomaso marina and the seafront
 
 [Portomaso](PORTOMASO.md) has its own file and document. `malta/st-julians/st-julians.js` models the seafront row, the police station, the college, the palace and the barracks. Outlines are from OpenStreetMap. The red dragon in two of the marina photographs belonged to a conference and is left out.

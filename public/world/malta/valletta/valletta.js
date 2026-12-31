@@ -289,6 +289,7 @@ const vallettaSights=(()=>{
     "42584.3,22808","42595.5,22729.2"]);
   function prepare(f) {
     const at=(x,z)=>f.x0===x && f.z0===z;
+    if(republicStreet.prepare(f)===false) return false;
     if(f.type<100 && flat.has(f.x0+","+f.z0)) return false;
     if(at(42962.8,22454.4)) f.site="ursulaCorner";
     if(at(42934,22205.4)) f.site="rocca";
@@ -301,9 +302,6 @@ const vallettaSights=(()=>{
       f.site=barracks.has(f.x0)?"elmoBarrack":"elmoWall";
       f.parapet=f.site==="elmoWall"?1.25:.55;
     }
-    // Roof levels on either side of the gate line up with the gallery and ashlar faces.
-    if(at(42366.3,22529)) f.site="gateGallery";
-    if(at(42420.1,22626.4)||at(42431.1,22618.8)) f.site="parliament";
     if(at(42430.3,22669.4)) f.site="gateWall";
     // Duplicate outlines on the monument steps and the City Gate ramparts.
     return !(at(42658.7,22794.5)||at(43147.2,22480.8)||at(43143.6,22484.9)||at(42392.9,22619.3)||at(42383.3,22616.4)
@@ -795,7 +793,6 @@ const vallettaSights=(()=>{
   // Submit with the regional building mesh so the facade remains visible
   // from the opposite edge of the plaza even on short view distances.
   function gateFront(m) {
-    const steel="#687176";
     const prev=[m.x+m.ox,m.y,m.z+m.oz,m.ry];
     const [gx,gz]=point(gate,0,1.32);
     m.at(gx,STREET,gz,gate[2]);
@@ -818,22 +815,11 @@ const vallettaSights=(()=>{
         for(let k=-1;k<=1;k++) m.pane(.88,1.68,"#5a7a72",u+k*1.053,y+.83,-17.91,{trim:5});
       }
     }
-    // Between Parliament and the stairs lies a strip of the lower street.
-    m.box(40,19.15,4.91,"#f0ddbb",40,-1,-24.2,{trim:1});
-    m.box(11.7,6.85,1.83,"#40525a",31.13,11.33,-21.34);
-    for(let j=0;j<10;j++) m.box(.107,6.9,.33,steel,25.7+1.2*j,11.3,-20.34);
-    m.box(12.68,.36,2.36,iron,31.13,18.18,-21.3);
-    for(let j=0;j<21;j++) {
-      const u=37.65+j*1.052,h=2.34+1.7*Math.sin(j*.23);
-      m.pane(.68,h,"#a39383",u,14.01-h*.5,-21.71);
-      m.box(.29,h+.71,.65,light,u+.35,13.68-h*.5,-21.46);
-    }
     m.at(...prev);
   }
   function gateBridge() {
     const steel="#687176",ry=gate[2];
     W3D.block(...point(gate,-47,-20.05),56,4.86,ry,STREET-1,STREET+18.72);
-    W3D.block(...point(gate,40,-22.88),40,4.91,ry,STREET-2,STREET+18.15);
     // Paired lighting masts on the cross-axis of the fountain.
     for(const s of both) {
       const [x,z]=point(gate,s*25.5,88);
@@ -1271,6 +1257,7 @@ const vallettaSights=(()=>{
     m.at(...prev);
   }
   function draw(f,m,near,base,top) {
+    if(f.site==="republic") return republicStreet.draw(f,m,near,base,top);
     if(f.site==="ursulaCorner") {
       const prev=[m.x+m.ox,m.y,m.z+m.oz,m.ry];
       const lane=[42977.6,22462.9,-142*Math.PI/180], [x,z]=point(lane,5.5,2.48);
@@ -1284,12 +1271,12 @@ const vallettaSights=(()=>{
     return true;
   }
   function roof(f,base,standard) {
+    const street=republicStreet.roof(f);
+    if(street) return street;
     if(f.site==="elmoWall") return f.x0===43192.3?25.3:Math.max(base+6,Math.min(standard,24.4));
     if(f.site==="elmoBarrack") return Math.min(standard,27.6);
     if(f.site==="ursulaCorner") return 40.2;
     if(f.site==="rocca") return 44.3;
-    if(f.site==="gateGallery") return 66.5;
-    if(f.site==="parliament") return 66.1;
     if(f.site==="gateWall") return 63;
   }
   // Centre lines in the same projected grid as the local street extract.
@@ -1433,7 +1420,7 @@ const vallettaSights=(()=>{
       for(let k=-43;k<=43;k++)m.box(.031,1.16,.036,iron,k*.21,4.71,1.63);
       for(const y of [4.8,5.83])m.box(18.2,.072,.061,iron,0,y,1.63);
     });
-    for(const u of [-71,-41,-9,55,99,112])for(const s of both){
+    for(const u of [-71,-41,-9,99,112])for(const s of both){
       furnishing(republic,u,s*3.26,m=>{
         if(s<0){
           m.box(1.29,.81,.42,"#715640",0,.041,0,{trim:2});
@@ -1450,31 +1437,9 @@ const vallettaSights=(()=>{
     furnishing(republic,13.73,4.81,telephone);
     furnishing(republic,-27,-4.79,telephone);
     for(const [u,v] of [[-96,3.79],[-87,3.4],[-83,3.4],[-67,3.73],[-58,3.81],
-      [-14,-4.73],[4.58,4.03],[8.68,4.12],[10.1,6.32],[48,5.35],[55,6.09],[64,5.71],[71,5.64]]){
+      [-14,-4.73],[4.58,4.03],[8.68,4.12],[10.1,6.32]]){
       furnishing(republic,u,v,m=>patio(m,false));
       chairs(republic,u,v,.68,.52);
-    }
-    for(const u of [47,55,63,71])furnishing(republic,u,7.23,m=>{
-      m.cyl(.043,.04,2.9,6,woodBrown);
-      m.cyl(2.76,.19,.72,8,"#f2e5c7",0,2.32);
-      for(let j=0;j<8;j++){
-        const a=j*TAU/8;
-        m.beam([0,2.95,0],[2.73*Math.cos(a),2.32,2.73*Math.sin(a)],.023,woodBrown);
-      }
-      m.cyl(.21,.21,.096,7,"#ffde9d",0,2.12,0,{glow:NIGHT});
-    });
-    for(const [u,v] of [[45,10.94],[58,11.2],[75,10.47],[51,-3.61],[67,-3.57]]){
-      furnishing(republic,u,v,m=>{
-        const h=v>0?5.93:4.37,r=v>0?3.41:1.62;
-        m.cyl(.84,.81,.44,10,shade,0,-.14);
-        m.cyl(.86,.87,.12,10,light,0,.27);
-        m.cyl(.35,.209,h,8,"#645243");
-        for(let j=0;j<5;j++){
-          const a=u+j*2.4,x=r*.64*Math.sin(a),z=r*.61*Math.cos(a),y=h+hash2(u,j)*1.3;
-          m.beam([0,h*.53,0],[x,y,z],.124,"#5e493e");
-          m.blob(r,r*.71,r,j%2?"#344e2e":"#496933",x,y,z,{rough:.17,sway:22});
-        }
-      });
     }
     // Arcade opposite the shops, with a bay suspended above each pair
     // of piers and a dark reveal between the arch and the store window.
@@ -1662,7 +1627,7 @@ const vallettaSights=(()=>{
     }
   }
   function build() {
-    gardens();gateBridge();gateStairs();elmo();rimWall(bastion,()=>12,12.5,true);siegeBell();republicWalk();shops();straitWalk();ursulaWalk();
+    gardens();gateBridge();gateStairs();elmo();rimWall(bastion,()=>12,12.5,true);siegeBell();republicWalk();republicStreet.build(patio);shops();straitWalk();ursulaWalk();
     // The house banner hangs from a pole beside the door.
     W3D.put(...point(palace,0,0),m=>{
       const at=[m.x+m.ox,m.y,m.z+m.oz,m.ry];

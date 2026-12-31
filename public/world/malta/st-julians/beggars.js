@@ -483,22 +483,24 @@ function schreiberStreet(x,z,ry) {
       }
     }
   }
-  const [fx,fz]=at(-22,-.56);
-  W3D.put(fx,fz,m=>wing(m,true,22),m=>wing(m,false,22),{y,ry});
-  W3D.block(...at(-22,-4.74),22,7.8,ry,y-2,y+23.72);
+  // It runs on to Church Street, as the aerial photo shows.
+  const [fx,fz]=at(-26,-.56);
+  W3D.put(fx,fz,m=>wing(m,true,30),m=>wing(m,false,30),{y,ry});
+  W3D.block(...at(-26,-4.74),30,7.8,ry,y-2,y+23.72);
   // A shallow angled bay with the hotel name and awning over the corner.
-  const [ax,az]=at(-34.62,-2.21), turnAngle=ry-Math.PI/4;
+  const [ax,az]=at(-42.62,-2.21), turnAngle=ry-Math.PI/4;
   W3D.block(ax,az,4.55,1.15,turnAngle,y-2,y+23.6);
+  const step=groundH(...at(-42.62,-1.2))-y;
   W3D.put(ax,az,m=>{
     m.box(4.72,25.6,5,stone,0,-2,-2.5,{trim:3});
     m.box(4.9,.21,5.18,trim,0,23.62,-2.5);
-    m.pane(4.41,5.32,"#231f25",0,0,.01,{trim:5});
+    m.pane(4.41,5.32-step,"#231f25",0,step,.01,{trim:5});
     m.sign(panel,4.34,1.41,0,4.26,.05);
     for(const s of [-1,1]){
-      m.box(.24,3.32,.31,iron,1.75*s,0,.12);
-      m.box(.12,2.61,.13,iron,.64*s,0,.12);
-      m.cyl(.29,.39,.62,9,trim,s*1.84,0,.73);
-      m.blob(.51,.65,.53,"#365531",s*1.84,1.14,.73);
+      m.box(.24,3.32-step,.31,iron,1.75*s,step,.12);
+      m.box(.12,2.61-step,.13,iron,.64*s,step,.12);
+      m.cyl(.29,.39,.62,9,trim,s*1.84,step-.04,.73);
+      m.blob(.51,.65,.53,"#365531",s*1.84,step+1.1,.73);
     }
     m.box(4.67,.3,1.07,"#edd8ad",0,2.85,.46);
     m.sign(entrance,2.81,.39,0,2.79,1.017);
@@ -510,18 +512,18 @@ function schreiberStreet(x,z,ry) {
       m.box(2.13,.07,.067,iron,0,a+1,.75);
     }
   },m=>m.box(4.72,25.6,5,stone,0,-2,-2.5),{y,ry:turnAngle});
-  const [sx,sz]=at(-36.23,-7.06);
+  const [sx,sz]=at(-44.23,-7.06);
   W3D.put(sx,sz,m=>wing(m,true,6.6),m=>wing(m,false,6.6),{y,ry:ry-Math.PI/2});
-  W3D.block(...at(-34.55,-7.06),3.44,6.6,ry,y-2,y+23.7);
-  for (const u of [-14,-22,-30,-34]){
+  W3D.block(...at(-42.55,-7.06),3.44,6.6,ry,y-2,y+23.7);
+  for (const u of [-14,-22,-30,-38,-42]){
     const [a,b]=at(u,.22);
     W3D.lamp(a,y+2.42,b,6,"#ffa856",1.55);
   }
-  for(const u of [-36,31]){
-    const [X,Z]=at(u,4.5);
+  // The crossings at both ends. The map has the one at Church Street.
+  for(const [X,Z] of [[40842.8,19650.7],at(31,4.5)]){
     W3D.put(X,Z,m=>{
-      for(let j=-4;j<=4;j++) {
-        const v=j*.56, [a,b]=turn(0,v,ry);
+      for(let j=-3;j<=3;j++) {
+        const v=j*.6, [a,b]=turn(0,v,ry);
         m.floor(2.38,.33,"#eae4d8",0,groundH(X+a,Z+b)-m.y+.046,v);
       }
     },null,{ry});

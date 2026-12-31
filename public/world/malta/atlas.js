@@ -60,7 +60,7 @@ const malta = (() => {
   function altitude(x,z) {
     return sample(dem,columns,(x-9216)/16,(z+1024)/16)/2;
   }
-  // Three coasts have their measured ground (sights/coast-ground.js); a seam ties it to the rest.
+  // Three coasts and two parks have their measured ground (sights/coast-ground.js); a seam ties it to the rest.
   function height(x,z) {
     const share=coastGround.share(x,z);
     return share===1 ? coastGround.height(x,z) : share ? lerp(natural(x,z),coastGround.height(x,z),share) : natural(x,z);
@@ -370,7 +370,7 @@ const malta = (() => {
         // Houses in the garden suburbs stand well back from the road.
         const reach=f.val*.5+(a>38640 && a<40400 && b>19130 && b<20620 ? 15 : 6.25);
         indexArea(streetIndex,Math.min(a,c)-reach,Math.min(b,d)-reach,
-          Math.max(a,c)+reach,Math.max(b,d)+reach,{a,b,dx,dz,reach,len,road:f});
+          Math.max(a,c)+reach,Math.max(b,d)+reach,{a,b,dx,dz,reach,len,road:f,i:j});
       }
     }
   }
@@ -467,16 +467,16 @@ const malta = (() => {
   }
   function parking(list) {
     const plazas=list.filter(f=>f.type===104);
-    for(const f of list) {
-      const rows=maltaKerbs(f);
-      if(!rows.length) continue;
+    for(const f of list) if(f.type===100) {
       for(let i=1;i<f.pts.length;i++) {
+        const rows=maltaKerbs(f,i);
+        if(!rows.length) continue;
         const [a,b]=f.pts[i-1],dx=f.pts[i][0]-a,dz=f.pts[i][1]-b,len=Math.hypot(dx,dz);
         if(len<10) continue;
-        const off=f.val*.5-.96;
         for(const {side,bikes} of rows) {
           const c=side*dx/len,s=-side*dz/len;
           for(let t=4.6;t<len-4.1;t+=5.85) {
+            const [left,right]=maltaCarriageways.through(f,i,(t-2.4)/len,(t+2.4)/len), off=(side<0?-left:right)-.96;
             // Keep the kerb free beside a mapped pedestrian square.
             const verge=off+4.18;
             if(plazas.some(p=>inside(p,a+dx*t/len+s*verge,b+dz*t/len+c*verge))) continue;
@@ -542,11 +542,8 @@ const malta = (() => {
   // Metres from this point to the edge of the nearest carriageway.
   function roadside(x,z) {
     let best=9;
-    for(const {a,b,dx,dz,len,road} of streetIndex.get(keyOf(x,z))||[]) {
-      if(road.walk || road.val<2.3) continue;
-      const t=clamp(((x-a)*dx+(z-b)*dz)/(len*len),0,1);
-      best=Math.min(best,Math.hypot(x-a-t*dx,z-b-t*dz)-road.val/2);
-    }
+    for(const edge of streetIndex.get(keyOf(x,z))||[])
+      if(!edge.road.walk && edge.road.val>=2.3) best=Math.min(best,maltaCarriageways.away(edge,x,z));
     return best;
   }
   // Mapped houses can overlap by some centimetres. A window or a door in such a
@@ -841,6 +838,7 @@ const malta = (() => {
     indexStreets(list);
     squares=w.squares=list.filter(f=>f.type===104);
     for(const f of list) if(f.type<100 && f.type!==10) indexArea(plots,f.x0,f.z0,f.x1,f.z1,f);
+    yield* maltaCarriageways.fit(list,plots,x,z,extent);
     maltaShops.assign(x,z,list,streetIndex,extent);
     wide.reset(x,z); wide.houses.clear();
     islandDaylight.planLamps();
@@ -1042,7 +1040,8 @@ const malta = (() => {
     for(const f of list) if(f.type===100 && f.shoulder && !f.gravel && !f.walk && !f.aisle)
       line(f,"#0000ff",f.val+1.1);
     for (const f of list) if (f.type===100 && !f.walk && f.val>2) {
-      line(f,f.aisle || (f.gravel?"#ff0000":f.setts?"#ff30a8":"#ff00ff"),f.val);
+      const surface=f.aisle || (f.gravel?"#ff0000":f.setts?"#ff30a8":"#ff00ff");
+      if(f.spots) maltaCarriageways.paint(g,f,surface); else line(f,surface,f.val);
     }
     maltaPavements.corners(g);
     // Paved approaches in historic squares where land-use polygons stop
@@ -1059,6 +1058,7 @@ const malta = (() => {
     maltaSites.paving(g);
     stJuliansSights.paving(g);
     portomaso.paving(g);
+    maltaGardens.paving(g,x,z);
   }
   function* furnish(x,z,list,features,wide,streetItems,street) {
     const g=pavement;

@@ -235,7 +235,7 @@ const piazza=(()=>{
     }
   }
   function cornerRoof(m,near,top) {
-    m.at(X+59,top,Z+60,-.3);
+    m.at(X+52.4,top,Z+66.8,-.12);
     m.box(9,2.9,8,"#dccdb0",3,0,-1,{trim:3});m.box(5,2.1,5,"#d9bfae",-4,0,2.4,{trim:3});
     m.box(9.3,.2,8.3,"#e9dfc8",3,2.9,-1,{trim:3});
     for(const [x,z,c] of [[5,-2,"#3a6fb0"],[3.6,-2,"#3a6fb0"],[-4.4,2,"#c9cbc9"]]) { m.cyl(.55,.5,1.15,near?10:6,c,x,x>0?3.5:2.5,z);m.box(1.2,.5,1.2,"#9b978d",x,x>0?3:2.1,z); }
@@ -427,13 +427,39 @@ const piazza=(()=>{
       }
     }
   }
+  // Two take-aways side by side in the ground floor of the flats next to the grey corner: Triq il-Wilġa 5 and its neighbour.
+  function takeaways() {
+    const [a,b,c,d]=[60.5,76.4,73,77.8],ry=Math.atan2(b-d,c-a),l=Math.hypot(c-a,d-b);
+    [["way",3.2,"#a3231f","#f2ead8"],["luke",6.3,"#1d3d2c","#e8c45a"]].forEach(([name,at,ink,pale],k)=>{
+      const x=lerp(a,c,at/l),z=lerp(b,d,at/l),w=2.96,G=[-1.4,0,1.4].map(u=>groundH(X+x+u,Z+z+u*.11)),low=Math.min(...G),y=Math.max(...G);
+      const front=near=>m=>{
+        const f=y-low;
+        m.box(w,3.7+f,.3,ink,0,-.3,.12);m.box(w-.4,2.45,.06,"#2b2420",0,f+.06,.26);
+        m.pane(w-.5,1.42,"#f3cd8e",0,f+1.05,.3,{trim:5,glow:NIGHT});
+        m.box(w-.42,.98+f,.42,"#b9bdc0",-.0,-.02,.42);m.box(w-.34,.06,.56,"#dfe2e3",0,f+.95,.45);
+        m.sign(lettering()[name],w-.2,.6,0,f+2.5,.34);
+        if(near) {
+          for(let i=0;i<3;i++) m.box(.72,.34,.03,["#d3542f","#e7b13d","#efe6d2"][(i+k)%3],(i-1)*.8,f+2.02,.33,{glow:NIGHT});
+          // The spit, the salad bowls and the glass in front of them
+          m.cyl(.2,.13,.7,10,"#9a5a34",w*.3,f+1.12,.33);m.cyl(.02,.02,.95,5,"#c9cdd0",w*.3,f+1.04,.33);
+          for(let i=0;i<4;i++) m.cyl(.12,.09,.08,8,["#5f8f3b","#c8402f","#e8dcc0","#8a4a7a"][i],-w*.36+i*.3,f+1.01,.42);
+          m.box(w*.55,.3,.02,"#9fb4b8",-w*.18,f+1.02,.64);
+        }
+        m.box(w+.06,.1,.34,pale,0,f+3.3,.3,{trim:3});if(near) for(const u of [-1,0,1]) m.box(.12,.05,.12,"#ffe9b8",u,f+3.25,.4,{glow:NIGHT});
+      };
+      maltaShops.reserve(X+x,Z+z,w/2);
+      W3D.put(X+x,Z+z,front(true),front(false),{ry,y:low});
+      const [p,q]=turn(0,.34,ry);W3D.block(X+x+p,Z+z+q,w,.7,ry,low-.5,y+1.1,false);
+    });
+  }
   function build() {
     // Lettering on the grey corner, hung along its canopy.
-    for(const [a,b,list] of [[[149.6,75.1],[146.4,66.2],[["mint",0,5.2,.62]]],[[168,76.9],[149.6,75.1],[["hostel",-6.9,1.6,.55],["way",4.9,3,.72],["luke",7.85,2.6,.6]]]]) {
+    for(const [a,b,list] of [[[149.6,75.1],[146.4,66.2],[["mint",0,5.2,.62]]],[[160.3,76.4],[149.6,75.1],[["hostel",-3,1.6,.55]]]]) {
       const x=(a[0]+b[0])/2-100,z=(a[1]+b[1])/2,ry=Math.atan2(b[1]-a[1],a[0]-b[0]);
       const y=Math.min(groundH(X+a[0]-100,Z+a[1]),groundH(X+b[0]-100,Z+b[1]),groundH(X+x,Z+z));
       W3D.put(X+x,Z+z,...[1,1].map(()=>m=>{ for(const [name,u,w,h] of list) m.sign(lettering()[name],w,h,u,3.36-h/2,1.56); }),{ry,y});
     }
+    takeaways();
     // Dark red setts. The pattern itself is laid in the shader (tag 28).
     const lay=known(setts,.055,(m,rise)=>mesh(m,setts,30,79,1,rise,"#453f3d",28));
     W3D.put(X+30,Z+79,lay,lay,{y:0});

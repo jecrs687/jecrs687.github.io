@@ -48,6 +48,61 @@ const paceville=(()=>{
       (u>-5 && u<75 && Math.abs(v)<7) || (x>40611 && x<40662 && z>19563 && z<19594) || (x>40620 && x<40647 && z>=19594 && z<19600) ||
       (x>=40662 && x<40700 && Math.abs(z-19577.8-(x-40629)*.1)<5.25);
   };
+  // The houses between the piazza, Triq id-Dragunara, Church Street and Triq Dobbie, one by one, from the aerial photo and
+  // the laser heights of 2018: metres from the street to the roof, a kind (malta.kinds), then the corners. The street front
+  // comes first. A tenth of the plots has been built on since: their heights are estimates (docs/ST-JULIANS-PACEVILLE.md).
+  const plots=[
+    // Between Trejqet id-Dragunara, Triq Ball and Triq il-Wilġa
+    [18.5,2,151,58.4,171,21.5,180,21,179,54,165,52.5,160.7,62.2],[18,2,180,21,194,21,197,54.5,179,54],
+    [14.5,2,160.5,76.4,173,77.8,173,62.4,160.7,62.4],[10.7,1,173,77.8,181.5,78.8,181.5,59,173,59],
+    [11,1,181.5,78.8,191,79.6,191,56,181.5,56],[10.3,1,191,79.6,196.5,79.9,199,77,198.8,56,191,56],
+    // South of Triq il-Wilġa, between St George's Road and Triq Ball
+    [11.2,8,137.7,98.6,141.3,112.8,161,110.5,158.6,97.6],[11,2,177.5,87.2,186.5,88,186.5,108,177.5,108],
+    [10.5,1,186.5,88,195,88.9,195,108.5,186.5,108],[12.3,2,195,88.9,200.6,89.6,201.4,117,196.8,117,196.5,108.5,195,108.5],
+    [16.5,2,201.4,117.2,201.5,119.5,177,119.5,177,112.5,196.6,112.5,196.6,117.2],[22,2,201.5,119.6,202,130.8,177,131,177,119.6],
+    [14.5,8,141.3,113,143.4,119.4,163.3,118.4,161,110.7],[19.5,2,157.6,120.2,157.6,129.2,168.5,127,168.5,118.4],
+    [7.5,8,202,131,202.3,135.7,183,135.7,180,131.2],[14.5,1,201,136,201.8,143,188,143,188,136],
+    [14.5,2,201.8,143,203,154.5,188,154,188,143],[13.5,1,203,154.5,203.3,161,185.5,161,185.5,154.5],
+    [8,8,172,139.5,173,150,160,151,160,141.4],[22.5,2,203.5,161,206,178.5,193,179,192,161],
+    [14.5,2,206,178.5,207,199,196,200,193,179],[14.5,1,207,199,209.5,218.6,198,218.4,196,200],
+    // Between Triq Ball and Triq Paceville, north and south of Triq il-Wilġa
+    [25.5,4,208.3,19,255,17.8,257.6,23,257.3,48,242.5,48,242.5,34,232,34,231.5,55.5,224,56,224,61.3,210.8,60.2],
+    [6.5,8,240,48.2,242.4,48.2,242.4,34.1,232.1,34.1,231.6,55.5,238.6,55.5],
+    [21,4,212.3,79.6,223,80.8,224,61.5,210.8,60.3,211.4,76],[17.5,2,223,80.8,236.3,82.5,237.5,64,231,64,230.5,56,224,56.2],
+    [11,8,256.5,48.3,256.4,60,238,60,240,48.3],[13.5,8,236.3,82.5,245,83.7,246,60,238,60],[13.5,8,245,83.7,253.4,85,256.2,82,256.4,60,246,60],
+    [15.8,4,214.5,94.4,228.4,96,228.4,109.3,214.2,109.3,"hotel:ASTE Hotel"],[8.3,1,228.4,96,239.6,97.3,239.6,108,228.4,106.5],
+    [12.3,1,239.6,97.3,246.5,98,246.5,108,239.6,108,"market:Mom & Pop"],[13.3,2,246.5,98,255.3,98.8,255.6,111,246.5,111],
+    [7.8,1,254.4,111.3,253.9,129.8,245,130,244.5,121,241,119,241,111.3],
+    [21.5,4,214.8,130.6,254.1,130.9,253.8,169.5,236,169.5,236,161.5,216,161.5],
+    [16,2,216.2,161.7,217.5,177.5,231,177,230.3,161.7],[11,1,217.5,178.2,217.8,184,234,183,234,178.2],
+    [10.3,8,217.8,184,219,199,235.5,198.5,232.5,184.5],[13,1,219.3,199,219.6,206,236,204.5,236,199],
+    [9.7,1,219.6,206,220,212,238,211,237,205],[14.8,2,220,212,220.5,218.5,238,217.5,238,211],
+    [10,1,220.5,218.5,221.5,225.5,232,225.5,231,218.5],
+    [8.3,1,251.5,170,250.6,182,239.5,182,239.5,170],[11.3,1,250.6,182,250,194,238,194,238,182],
+    [8.5,8,250,194,249.8,208.5,243,208.5,241,194],[8,1,249.6,208.5,248.7,219,241.5,219,242.5,208.5],
+    [8,1,248.7,219,248.3,224,240,224,241,219],
+    // Between Triq Paceville and Church Street, north of Triq il-Wilġa
+    [24,4,267.5,61,267,18.8,283.8,18.8,284,61],[26,4,284,18.8,326,18.8,334,27,338,40.3,319,44,317,41.5,284,41.5],
+    [27,2,338,40.3,344,58.3,325,65,318,56,319,44],[8,8,267.7,69.5,267.5,61.2,284,61.2,284,69],
+    [8.4,1,266.3,86.4,277.3,87.5,276.5,72.3,266.5,71.3,"villa"],[8.1,1,277.3,87.5,287.5,88.5,286.8,73.2,276.5,72.3,"villa"],
+    [8,1,287.5,88.5,297.5,89.5,297,74.2,286.8,73.2,"villa"],[8.2,1,297.5,89.5,307.3,90.5,306.8,75.2,297,74.2,"villa"],
+    [8,1,307.3,90.5,317,91.5,316.5,76,306.8,75.2,"villa"],[8.3,1,317,91.5,326.2,92.4,326.2,77,316.5,76,"villa"],
+    [17.5,2,326.3,92.4,335.6,93.4,335.6,81.8,326.3,80.5],[22,8,336,97.2,348,95,352.3,90,348.5,85,336,89.5],
+    [9.5,1,348,84,343,66.5,329,71,334,81],
+    // Between Triq il-Wilġa and Triq Schreiber. The post office block is on the map.
+    [9.5,1,282,101.8,288.8,102.5,290,121,289.3,139.3,281.9,138.6],[7,8,288.8,102.9,303,104.4,303,116,289.7,116],
+    [11,1,303,104.4,317,105,316.5,121,309,120,309,116,303,116],[6.5,1,317,105.3,322.6,105.8,322.4,120.5,316.6,120.5],
+    [14,2,322.6,105.8,329.4,106.4,329.4,127,322.6,127],
+    [22,4,335,106,345,106.7,351.5,111.8,354,119,349.5,131.6,335,130.3,329.8,122,329.6,107.3],
+    [28,4,289.4,141,316.4,143.6,317,128,308.5,124,290.5,121.2],[7.8,1,316.5,143.6,329.4,145.2,330,133.5,317.2,132.5],
+    [8.2,8,329.4,145.2,345,147.4,347.5,136.8,340,132,339,138,330,137],
+    // South of Triq Schreiber, behind the pub and the hotel front of malta/st-julians/beggars.js
+    [10.3,8,264.8,154.2,264.6,176.5,275.6,177,276.4,155.3],[20,2,276.6,155.4,284.4,156.4,283.5,167.4,275.9,166.6],
+    [9,2,284.6,156.4,290.6,157,290,168,283.8,167.4],[25,4,291,160.4,305,161.6,304,185,290,184.5],
+    [25,4,305,161.7,328,164.4,326,187,304,185],[24.5,4,339.6,166.6,335.5,186.5,326,186.2,328,165.2],
+    [23,4,276,184,275.8,167.6,290,169,290,184.5],[21,4,276.2,190.3,309.5,191.5,309.5,185.6,290,184.6,276,184.1],
+    [20,2,310,192.5,333,196,335.5,186.7,310,185.7],[8.5,1,264.6,177,264.8,188,275.7,189,275.6,177.2]
+  ];
   function blocks(row) {
     let id=4100;
     function add(pts,floors,type,pv) {
@@ -76,6 +131,20 @@ const paceville=(()=>{
     add([[-64,110],[-49,92],[-31,105],[-47,123]],5,8,"eden");
     add([[16,33],[25,36],[17,47],[10,42]],5,4,"resort");
     add([[61,97],[87,62],[102,78],[85,89]],6,8,"corner");
+    function houses() {
+      for(const [tall,type,...at] of plots) {
+        // A last word: the way it is drawn, or the shop at its door as "kind:name".
+        const word=typeof at.at(-1)==="string"?at.pop():"",[kind,name]=word.split(":"),pv=name?undefined:word||undefined,pts=[];
+        for(let i=0;i<at.length;i+=2) pts.push([at[i],at[i+1]]);
+        add(pts,1,type,pv);
+        // The height counts from the street, the roof from the highest corner.
+        const f=row.at(-1),[a,b]=f.pts,street=groundH((a[0]+b[0])/2,(a[1]+b[1])/2);
+        if(name) f.bars=[{kind,name,edge:0,at:Math.hypot(a[0]-b[0],a[1]-b[1])*.45,space:3}];
+        f.val=Math.max(2.9,tall+street-Math.max(...f.pts.map(p=>groundH(...p))));
+      }
+      // Beside the pub: two low houses, a tall one and a low one (malta/atlas.js gives their fronts).
+      for(const [id,val] of [[727,10],[726,10],[725,18.5],[724,8.7]]) { const f=row.find(f=>f.id===id); if(f) f.val=val; }
+    }
     // A parade is bounded by two segments. Give each lot its own party
     // walls, use, height, roof furniture and seed. Widths are estimated.
     function parade(a,b,c,d,floors,types) {
@@ -87,40 +156,16 @@ const paceville=(()=>{
         t=next;
       }
     }
-    // Piazza, Triq id-Dragunara, Wilġa and Ball. Retain the splayed corners.
-    add([[146.4,66.2],[160,42.6],[177,52],[168,76.9],[149.6,75.1]],2.62,8,"corner");
-    parade([160,43],[197,21],[177,52],[199,49],[5,5,4],[8,2,1]);
-    parade([168,76.9],[203,80.6],[177,52],[199,49],[4,5,6],[2,2,4]);
-    // The block over the old Burger King turns its long face to the square.
-    add([[145.9,84.9],[160,85.7],[165,119],[143.6,119],[137.4,98],[144.6,86.1]],5,8,"seaview");
-    parade([160,85.7],[204,90.6],[165,119],[206,121],[5,6,4,7],[8,1,2]);
-    const estilo=id;
-    parade([144,120],[206,122],[149,143],[208,150],[4,5,7,4,6],[2,4,1]);
-    const funland=id;
-    parade([155,157],[208,157],[177,218],[211,219],[4,5,4,6],[2,1,8]);
+    // The low club on the corner of the piazza, and the evacuated block opposite.
+    add([[146.4,66.2],[151,58.6],[160.5,62.4],[160.3,76.4],[149.6,75.1]],2.62,8,"corner");
+    add([[145.9,84.7],[177.3,87.2],[177.3,101.8],[163.6,101.8],[163,96.8],[137.4,98],[144.6,86.1]],4.8,8,"seaview");
     // Two plots opposite Mercury are building sites. The shop at no. 123
     // stands between them; malta/st-julians/piazza.js fences off the ground they leave.
-    for(const [lot,pts] of [[estilo,[[146.4,131.4],[157.3,131.8],[159.7,144.2],[149,143]]],[funland,[[160,173],[172.4,173],[177.9,192],[167.2,192]]]]) {
-      const f=row.find(f=>f.id===lot);
-      f.pts=pts.map(pos);
-      const xs=f.pts.map(p=>p[0]),zs=f.pts.map(p=>p[1]);
-      Object.assign(f,{x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)});
-    }
+    add([[146.4,131.4],[157.3,131.8],[159.7,144.2],[149,143]],4,2);
+    add([[160,173],[172.4,173],[177.9,192],[167.2,192]],4,2);
+    houses();
     parade([177,218],[211,219],[183,239],[212,240],[4,6,5],[1,8,2]);
-    parade([209,24],[231,20],[213,82],[237,85],[4,5],[8,2]);
-    parade([232,20],[260,18],[235,49],[259,48],[6,4,5],[2,8,1]);
-    parade([238,52],[259,51],[239,86],[257,88],[5,4],[2,1]);
-    parade([215,97],[255,101],[217,127],[253,129],[6,5,7],[4,8,2]);
-    parade([218,128],[222,221],[236,129],[238,222],[5,6,4,5,7,4,6],[2,8,1,4]);
-    parade([254,130],[251,222],[237,129],[239,222],[4,7,8,5,6,5],[2,4,1]);
     add([[223,226],[250,224],[248,239],[223,240]],4,8);
-    // Smaller lots either side of Schreiber. Keep the pub / hotel block
-    // clear for the hand-built interiors, neighbours and their doorways.
-    parade([267,22],[328,19],[270,53],[340,52],[5,6,4,4,5,7],[1,2,8]);
-    parade([270,54],[341,53],[273,88],[353,99],[4,5,3,6,7,4,4],[1,2,8]);
-    parade([284,106],[355,111],[284,142],[349,149],[5,6,5,7],[6,8,2]);
-    parade([266,154],[286,155],[264,187],[285,190],[5,4],[2,4]);
-    parade([287,160],[340,164],[286,190],[331,197],[7,6,8],[4,2,4]);
     parade([265,205],[328,209],[263,236],[323,235],[4,7,5,6,4],[2,8,4]);
   }
   const nightclubs=new Set(["clique","havana","footloose","smoke","corner"]);
@@ -191,8 +236,9 @@ const paceville=(()=>{
   // Where a street climbs along a facade, its lowest decks come down to the pavement: there they are terraces with a
   // body. Those over the heads of the passers-by need none.
   function terraces() {
+    gardens();
     for(const f of malta.features(X,Z,260)) {
-      if(!f.pv || f.mer || f.spi || f.pv==="seaview" || f.pv==="seven" || nightclubs.has(f.pv)) continue;
+      if(!f.pv || f.mer || f.spi || f.pv==="villa" || f.pv==="seaview" || f.pv==="seven" || nightclubs.has(f.pv)) continue;
       const p=f.pts,top=malta.levels(f,p.map(q=>groundH(...q))).top;
       const area=p.reduce((a,[x,z],i)=>a+x*p[(i+1)%p.length][1]-z*p[(i+1)%p.length][0],0),sign=area<0?1:-1;
       for(let i=0;i<p.length;i++) {
@@ -209,6 +255,133 @@ const paceville=(()=>{
       }
     }
   }
+  // Triq il-Wilġa, north side: a terrace of stone houses of two floors with louvred shutters. Each has a porch on two
+  // pillars with a balcony on it, and a strip of garden behind a balustrade.
+  const GARDEN=2.6,SIDE=2.1, corner=f=>f.x0<X+267, plaster="#eee7d6";
+  const villaTone=f=>["#e2b480","#e8c893","#ecd5a8","#dfb27a","#e9cda0","#e6c08c"][f.id%6];
+  const villaPaint=f=>corner(f)?"#2c7a55":["#ece6d6","#7b4a2d","#3a624f","#8a6a48","#2f4f63"][f.id%5];
+  const villaDoor=(f,w)=>(corner(f)||f.id%2?1:-1)*w*.17;
+  function louvres(m,near,x,y,wide,tall,col) {
+    m.box(wide+.34,tall+.3,.07,plaster,x,y-.12,.02,{trim:3});
+    m.box(wide+.46,.13,.24,plaster,x,y-.2,.08,{trim:3});
+    for(const s of [-1,1]) {
+      m.box(wide/2-.02,tall,.06,col,x+s*wide/4,y,.075,{trim:2});
+      if(near) for(let k=1;k<tall/.115-1;k++) m.box(wide/2-.13,.03,.03,"#1d2a24",x+s*wide/4,y+k*.115,.095);
+    }
+  }
+  // A garden wall from a to b along local x, in steps that follow the pavement.
+  function balusters(m,near,a,b,z,ground,tone) {
+    const n=Math.max(1,Math.round((b-a)/2.6)),q=(b-a)/n;
+    for(let i=0;i<n;i++) {
+      const x=a+(i+.5)*q,y=Math.max(ground(x-q/2,z),ground(x+q/2,z)),low=Math.min(ground(x-q/2,z),ground(x+q/2,z));
+      m.box(q,y-low+.62,.24,tone,x,low-.2,z,{trim:1});m.box(q,.1,.32,plaster,x,y+.4,z,{trim:3});
+      m.box(q,.12,.32,plaster,x,y+.98,z,{trim:3});
+      m.box(.32,y-low+1.42,.36,plaster,x-q/2+.16,low-.2,z,{trim:3});
+      if(i===n-1) m.box(.32,y-low+1.42,.36,plaster,x+q/2-.16,low-.2,z,{trim:3});
+      const k=near?Math.round((q-.4)/.26):Math.round((q-.4)/.6);
+      for(let j=0;j<k;j++) {
+        const u=x+((j+.5)/k-.5)*(q-.5);
+        if(near) { m.cyl(.05,.085,.22,6,plaster,u,y+.5,z,{cap:false});m.cyl(.085,.045,.27,6,plaster,u,y+.72,z,{cap:false}); }
+        else m.box(.16,.5,.12,plaster,u,y+.49,z);
+      }
+    }
+  }
+  function villa(m,f,i,w,h,near) {
+    const front=i===0,side=i===3&&corner(f),back=i===2;
+    if(!front && !side && !back) return;
+    const col=villaPaint(f),tone=villaTone(f),ox=m.x+m.ox,oz=m.z+m.oz;
+    const ground=(u,v)=>{ const [a,b]=turn(u,v,m.ry);return groundH(ox+a,oz+b)-m.y; };
+    const floor=Math.max(ground(-w/2,.3),ground(w/2,.3),ground(0,.3))+.18,mid=floor+(h-floor-.75)*.51,up=h-floor-.75-(mid-floor);
+    // Plinth, string course, cornice and parapet
+    m.box(w,floor+.75,.1,"#cfae82",0,-.5,.01,{trim:1});m.box(w+.04,.16,.16,tone,0,mid-.1,.03,{trim:1});
+    m.box(w+.1,.16,.42,plaster,0,h-.86,.1,{trim:3});m.box(w+.06,.12,.28,tone,0,h-1,.07,{trim:1});m.box(w+.06,.13,.3,plaster,0,h-.1,.02,{trim:3});
+    if(near) m.beam([-w/2,mid+.18,.12],[w/2,mid+.22,.12],.016,"#2a2a2c");
+    if(back) { for(const u of [-.28,.28]) for(const y of [floor+.9,mid+.8]) louvres(m,false,u*w,y,.9,1.4,col); return; }
+    if(side) {
+      const n=Math.round(w/3.6);
+      for(let k=0;k<n;k++) for(const y of [floor+.85,mid+.75]) louvres(m,near,((k+.5)/n-.5)*w,y,.95,1.65,col);
+      balusters(m,near,-w/2,w/2,SIDE,ground,tone);
+      m.box(w,.5,SIDE-.1,"#bdb29b",0,floor-.62,SIDE/2,{trim:3});
+      return;
+    }
+    const c=villaDoor(f,w),s=Math.sign(c),wide=Math.min(4.3,w/2-Math.abs(c)+w*.17),deep=2;
+    for(const y of [floor+.85,mid+.75]) louvres(m,near,-s*w*.32,y,.95,1.65,col);
+    // The porch: a door and a window below, a glazed door on the balcony above
+    const door=(x,y,tall,panel)=>{
+      m.box(1.42,tall+.2,.08,plaster,x,y,.02,{trim:3});m.box(1.06,tall,.08,panel,x,y,.05,{trim:2});
+      m.pane(.86,.42,"#53636a",x,y+tall-.5,.1,{trim:5,glow:NIGHT});
+      if(near) for(const e of [-.25,.25]) { m.box(.36,.8,.03,panel,x+e,y+.2,.1,{trim:2});m.box(.36,.7,.03,panel,x+e,y+1.15,.1,{trim:2}); }
+    };
+    door(c-s*wide*.22,floor,2.5,col);louvres(m,near,c+s*wide*.24,floor+.85,.85,1.6,col);
+    door(c,mid+.1,2.3,villaPaint(f)==="#ece6d6"?"#cfc8b6":col);louvres(m,near,s*w*.4,mid+.75,.75,1.65,col);
+    m.box(wide,.62,deep,"#d5c6a8",c,floor-.62,deep/2,{trim:3});
+    for(const e of [-1,1]) {
+      const x=c+e*(wide/2-.2);
+      m.box(.34,mid-floor-.3,.34,plaster,x,floor,deep-.2,{trim:3});m.box(.46,.14,.46,plaster,x,mid-.44,deep-.2,{trim:3});m.box(.46,.2,.46,plaster,x,floor,deep-.2,{trim:3});
+    }
+    m.box(wide+.06,.32,deep+.1,plaster,c,mid-.32,deep/2,{trim:3});m.box(wide+.2,.1,deep+.24,plaster,c,mid,deep/2,{trim:3});
+    const rail=(x0,z0,l,turned)=>{
+      const n=Math.max(2,Math.round(l/(near?.25:.6)));
+      m.box(turned?.24:l,.11,turned?l:.24,plaster,x0,mid+.82,z0,{trim:3});m.box(turned?.2:l,.1,turned?l:.2,plaster,x0,mid+.1,z0,{trim:3});
+      for(let k=0;k<n;k++) { const t=((k+.5)/n-.5)*l;m.box(near?.09:.16,.64,.09,plaster,x0+(turned?0:t),mid+.19,z0+(turned?t:0)); }
+    };
+    rail(c,deep-.05,wide,false);for(const e of [-1,1]) rail(c+e*(wide/2-.1),deep/2,deep-.1,true);
+    // The garden: tiles, pots, a balustrade and an iron gate below the porch
+    const gate=c-s*wide*.22,z=GARDEN;
+    m.box(w,.5,z-.1,"#bdb29b",0,floor-.66,z/2,{trim:3});
+    balusters(m,near,-w/2+.02,gate-.6,z,ground,tone);balusters(m,near,gate+.6,w/2-.02,z,ground,tone);
+    const foot=ground(gate,z);
+    if(floor-foot>.25) for(let k=0;k<Math.ceil((floor-foot)/.18);k++) m.box(1.1,.18*(k+1)+.3,.3,"#d8ccb2",gate,foot-.3,z+.05-k*.3,{trim:3});
+    for(const e of [-.28,.28]) for(let k=-2;k<=2;k++) if(near||!(k%2)) m.box(.025,1.05,.025,"#25282b",gate+e+k*.11,foot+.08,z);
+    for(const y of [.14,1.08]) m.box(1.14,.04,.04,"#25282b",gate,foot+y,z);
+    // Low walls towards the neighbours
+    for(const e of [-1,1]) if(!(corner(f)&&e<0)) m.box(.2,1.1,z,tone,e*(w/2-.1),floor-.75,z/2,{trim:1});
+    if(near) for(let k=0;k<3;k++) {
+      const x=-s*w*(.18+.12*k),r=.26+.1*hash2(f.id,k);
+      m.cyl(.2,.15,.34,9,"#b5653c",x,floor-.16,z-.62);m.blob(r,r*1.25,r,k%2?"#4c7a3d":"#3a6638",x,floor+.42,z-.62);
+      if(k===1) for(let j=0;j<5;j++) m.blob(.06,.06,.06,"#d8506a",x+.2*Math.cos(j*1.3),floor+.6+.1*(j%2),z-.62+.2*Math.sin(j*1.3));
+    }
+  }
+  // The covered terrace of the hotel on Triq Ball: the laser heights show its flat roof, 3 m up, along the whole wall.
+  function pergola() {
+    const x=X+213.1,frame="#3b3f42",bays=4,l=3.35;
+    for(let i=0;i<bays;i++) {
+      const z=Z+96.6+l*i,G=[-1,1].map(d=>groundH(x+d,z)),y=Math.max(...G),low=Math.min(...G);
+      const draw=near=>m=>{
+        m.box(2.1,.5,l,"#b9ad97",0,-.46,0,{trim:3});
+        for(const s of [-1,1]) m.box(.1,3.1,.1,frame,-1,0,s*(l/2-.05));
+        m.box(2.15,.12,l+.02,"#ece4d2",0,2.95,0,{trim:3});m.box(.1,.24,l,frame,-1.05,2.86,0);
+        // A planter towards the street, then a table with two chairs
+        m.box(.28,.5,l-.9,"#55483c",-.87,.02,0,{trim:2});
+        for(let k=0;k<(near?6:3);k++) m.blob(.19,.22,.3,k%2?"#4d7a3e":"#3c6a37",-.87,.66,((k+.5)/(near?6:3)-.5)*(l-1.1));
+        m.cyl(.36,.36,.04,near?14:8,"#8a6340",.15,.74,0,{trim:2});m.cyl(.04,.04,.74,6,frame,.15,0,0);m.cyl(.2,.22,.03,8,frame,.15,.01,0);
+        for(const s of [-1,1]) { m.box(.42,.05,.42,"#c07a3c",.15,.44,s*.75,{trim:2});m.box(.42,.5,.05,"#c07a3c",.15,.48,s*.95,{trim:2});if(near) for(const e of [-.18,.18]) for(const d of [.57,.93]) m.box(.04,.44,.04,"#a8652f",.15+e,0,s*d,{trim:2}); }
+        if(near) { m.box(.05,.05,l-.3,"#ffd9a0",.6,2.88,0,{glow:NIGHT});m.cyl(.03,.03,.16,6,"#7d9a86",.05,.78,.1); }
+      };
+      W3D.put(x,z,draw(true),draw(false),{y});
+      W3D.mass(x,z,2.1,l,0,low-.5,y+.04);
+      W3D.block(x-.87,z,.32,l-.9,0,low-.4,y+1,false);W3D.round(x+.15,z,.4,.8,y);
+      for(const s of [-1,1]) W3D.round(x-1,z+s*(l/2-.05),.08,3,y);
+    }
+  }
+  // The garden walls, porches and the boards of their floors are solid.
+  function gardens() {
+    for(const f of malta.features(X+290,Z+80,90)) if(f.pv==="villa") {
+      const [[a,b],[c,d]]=f.pts,w=Math.hypot(c-a,d-b),ry=Math.atan2(b-d,c-a),x=(a+c)/2,z=(b+d)/2,at=(u,v)=>{ const [p,q]=turn(u,v,ry);return [x+p,z+q]; };
+      const door=villaDoor(f,w),s=Math.sign(door),wide=Math.min(4.3,w/2-Math.abs(door)+w*.17),gate=door-s*wide*.22;
+      const wall=(u,v,l,t)=>{ const p=at(u,v),y=groundH(...p);W3D.block(...p,l,t,ry,y-.5,y+1.15,false); };
+      for(const [p,q] of [[-w/2,gate-.62],[gate+.62,w/2]]) wall((p+q)/2,GARDEN,q-p,.3);
+      for(const e of [-1,1]) if(!(corner(f)&&e<0)) wall(e*(w/2-.1),GARDEN/2,.2,GARDEN);
+      const y=Math.max(...[-w/2,0,w/2].map(u=>groundH(...at(u,.3))))+.18;
+      W3D.mass(...at(0,(GARDEN-.4)/2),w,GARDEN-.4,ry,y-1.2,y-.02);
+      for(const e of [-1,1]) W3D.block(...at(door+e*(wide/2-.2),1.8),.36,.36,ry,y-.5,y+3,false);
+      if(corner(f)) {
+        const [p,q]=f.pts[3],l=Math.hypot(p-a,q-b),r2=Math.atan2(q-b,p-a),ux=(p-a)/l,uz=(q-b)/l,g=[(a+p)/2+uz*SIDE,(b+q)/2-ux*SIDE];
+        const out=malta.inside(f,...g)?-1:1,m=[(a+p)/2+out*uz*SIDE,(b+q)/2-out*ux*SIDE],y=groundH(...m);
+        W3D.block(...m,l,.3,-r2,y-.7,y+1.15,false);
+      }
+    }
+  }
   // The near and far shells share an outline. One local frame per edge
   // keeps balconies and transoms parallel to the actual street.
   function draw(f,m,near,base,top) {
@@ -222,7 +395,7 @@ const paceville=(()=>{
     const area=p.reduce((a,[x,z],i)=>a+x*p[(i+1)%p.length][1]-z*p[(i+1)%p.length][0],0);
     const sign=area<0?1:-1;
     const wedge=f.pv==="corner" && f.x0>X+120;
-    const skin=wedge?"#b3b8bb":f.pv==="seaview"?"#cdbf9f":mirrored.has(f.pv)||nightclubs.has(f.pv)?black:f.pv==="park"?"#bf956d":"#cec5b6";
+    const skin=f.pv==="villa"?villaTone(f):wedge?"#b3b8bb":f.pv==="seaview"?"#cdbf9f":mirrored.has(f.pv)||nightclubs.has(f.pv)?black:f.pv==="park"?"#bf956d":"#cec5b6";
     m.at(p[0][0],top,p[0][1],0);
     const k=m.n;
     m.room(p.length,faces.length*3);
@@ -234,11 +407,13 @@ const paceville=(()=>{
       if(w<.1) continue;
       const bottom=Math.min(groundH(a,b),groundH(c,d),groundH(x,z));
       m.at(x,bottom,z,ry);
-      m.box(w+.008,top-base+1,.14,skin,0,base-bottom-1,-.084,{trim:3});
+      m.box(w+.008,top-base+1,.14,skin,0,base-bottom-1,-.084,{trim:f.pv==="villa"?1:3});
       if(w<1.41) continue;
+      if(f.pv==="villa") { villa(m,f,i,w,top-bottom,near); continue; }
       if(f.pv==="park" && i===3) continue;
       if(f.pv==="seaview") {
-        if(i===0 || i>2) piazza.seaview(m,w,top-bottom,near,["wilga","","","george","front","turn"][i],f.id+i*19);
+        const part=["wilga","","","","","front","turn"][i];
+        if(part) piazza.seaview(m,w,top-bottom,near,part,f.id+i*19);
         continue;
       }
       if(wedge) {
@@ -1175,7 +1350,7 @@ const paceville=(()=>{
     }
   }
   function build(row) {
-    blocks(row); bayStreet.lots(row); nightlife(); square(); piazza.build(); mercury.build(row); spinola.lots(row); spinola.build(); stJuliansShopfronts.build(); stairTerraces(); bayStreet.build();
+    blocks(row); bayStreet.lots(row); nightlife(); square(); piazza.build(); mercury.build(row); spinola.lots(row); spinola.build(); stJuliansShopfronts.build(); pergola(); stairTerraces(); bayStreet.build();
   }
   function paving(g,x,z) {
     if(Math.hypot(x-X-110,z-Z-52)>340) return;
