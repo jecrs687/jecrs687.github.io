@@ -25,7 +25,7 @@ This map is for virtual exploration only.
 
 Houses, roof heights and colours, ground heights, pools, gardens, trees and the
 colours of the land (islands.bin.gz, roofs.bin.gz, ground.bin.gz, valletta-ground.bin.gz,
-canopy.bin.gz and land.webp)
+portomaso-ground.bin.gz, canopy.bin.gz and land.webp)
 Planning Authority, Malta, aerial photo, Digital Terrain Model and
 Digital Surface Model 2018
 https://portal.data.gov.mt/dataset/orthoimagery-2018
