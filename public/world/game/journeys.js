@@ -293,6 +293,12 @@ const journeys = (() => {
   const near=(x,z)=>x>700
     ? (x>8000?stops:italy).reduce((a,b)=>Math.hypot(b.x-x,b.z-z)<Math.hypot(a.x-x,a.z-z)?b:a).name
     : "Emma’s island";
+  // The id of the stop somebody is at, or the part of the world
+  const stop=(x,z)=>{
+    if (x<=700) return PLACES.find(p=>rectDist(x,z,p)<=0)?.id || "island";
+    const p=(x>8000?stops:italy).reduce((a,b)=>Math.hypot(b.x-x,b.z-z)<Math.hypot(a.x-x,a.z-z)?b:a);
+    return Math.hypot(p.x-x,p.z-z)<350 ? p.id : x>8000 ? "malta-elsewhere" : "naples-elsewhere";
+  };
   sheet.onclick=e=>{
     if (region!==1 || loading) return;
     const b=panelBounds(), rect=sheet.getBoundingClientRect();
@@ -425,6 +431,6 @@ const journeys = (() => {
       await travel(place);
     } finally { loading=false; }
   }
-  return {bounds,activate,initial,visit,near,mates,show:layer=>selectRegion(home()||layer?0:RIG.position.x>8000?1:2,layer),
+  return {bounds,activate,initial,visit,near,stop,mates,show:layer=>selectRegion(home()||layer?0:RIG.position.x>8000?1:2,layer),
     resize:()=>{if(!region && home()) islandGuide.show(true);}};
 })();

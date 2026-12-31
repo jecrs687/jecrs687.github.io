@@ -1720,6 +1720,7 @@ function takeShot() {
   const id = shot.id;
   shot = null;
   if (!action) return;
+  window.VISITS?.did("photo");
   const c = document.createElement("canvas"),
     g = c.getContext("2d"),
     s = Math.min(canvas.width, canvas.height * 1.25),

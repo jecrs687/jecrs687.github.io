@@ -1319,6 +1319,7 @@ const QUESTS = (() => {
         (T.kind === "pins" ? PINS : T.kind === "climb" ? STEPS.list.length : T.pts && T.kind !== "race" ? T.pts.length : 0),
       n = S ? S.n || S.i || S.k + 1 || 0 : 0;
     quest.last = T;
+    window.VISITS?.did("challenge");
     stopRace();
     if (best && medal) SAVE.records[id] = +v.toFixed(1);
     const was = SAVE.medals[id] || 0;

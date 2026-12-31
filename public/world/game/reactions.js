@@ -44,6 +44,7 @@ const reactions = (() => {
     if (!ready || open() || !together.games || now - last < PAUSE) return;
     last = now;
     together.say({ say: i + 1 });
+    window.VISITS?.did("reaction");
     bubble("me", RIG.position, () => (riding ? 2.1 : 1.6), LIST[i]);
     SFX.pop();
     if (DRIVE.now || riding || flying || swimming || speed > 1 || quest.on || (action && action !== acted)) return;

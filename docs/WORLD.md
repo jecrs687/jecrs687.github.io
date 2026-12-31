@@ -79,6 +79,7 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `game/rounds.js`, `ui/rounds.css` | [Games for several players](#games-for-several-players): invitation, way to the start, countdown, results, the list of games |
 | `game/races.js`, `game/hide.js`, `game/disco.js` | The courses of the three races, hide and seek, and the dance on the Piazza |
 | `game/reactions.js` | The five quick reactions: buttons, keys 1 to 5, bubbles and poses |
+| `/visits.js`, `game/visits.js` | [Counting visits](#counting-visits), for the game and the website |
 | `game/festa.js` | Talking (`TALK`), the opening, Nico's stall, the two music games and the ending |
 | `public/world/world.pack` | Emma and only the models the island uses, zipped. Made by `python3 tools/pack-world.py` |
 | `public/film/emma.js`, `props.bin`, `emma.bin` | Emma, the poses and the prop models, shared with the film. The island reads its copies from `world.pack` |
@@ -373,7 +374,7 @@ The stick measures movement from the first touch even near a screen edge. Openin
 
 ## Several people in one world
 
-Everybody who opens the page is somebody: Emma (the large first choice), an avatar of their own, or one of nine friends. The choice is kept in the browser (`emma-who`, `emma-look`). Emma and each friend can be only one person at a time; any number of people can have their own avatar, up to 24 players in all and 12 on one internet connection. The server is a small Rust program in [`multiplayer/`](../multiplayer/README.md). It keeps nothing but who is here and where, in memory.
+Everybody who opens the page is somebody: Emma (the large first choice), an avatar of their own, or one of nine friends. The choice is kept in the browser (`emma-who`, `emma-look`). Emma and each friend can be only one person at a time; any number of people can have their own avatar, up to 50 players in all and 12 on one internet connection. The server is a small Rust program in [`multiplayer/`](../multiplayer/README.md). It keeps nothing but who is here and where, in memory.
 
 **Without the server** the game is the usual one for a single player. It waits at most 2.5 s for the first answer, while the world loads. When the connection breaks during play the others disappear, play goes on, and it tries again after 2 s, then less and less often up to once a minute. No message mentions any of this; only the list of players says that the others can’t be reached.
 
@@ -384,6 +385,7 @@ Everybody who opens the page is somebody: Emma (the large first choice), an avat
 | Places | One WebSocket carries everything. My place is sent at most 8 times a second and only when it changed, and every 10 s as a sign of life. The others are drawn 260 ms late, between two known places |
 | Maps | The others are dots on the small map and on all large maps, with their names. The switch *Players on the map* is on at first. Off, I see nobody on my maps and nobody sees me on theirs. People nearby still see me in the world |
 | Players | The button with the people opens the list: who is here, near which place and how far away, *Go there*, *Change*, and the two switches |
+| Crowds | The nearest 14 (6 on phones) move in every picture, the others in every second or third. Names that would cover another one stay away, the nearest first. Only one new figure is sewn in each picture |
 
 To try it on one machine, start the server (`cd multiplayer && cargo run`) and open the local site with `/?play=http://127.0.0.1:8795` in two browsers. `?play=` only works on `localhost` and `127.0.0.1`.
 
@@ -400,6 +402,15 @@ The button with the people has a second page, *Games*. Whoever starts one invite
 The server knows games and courses only by their numbers, in the order in which they are added. **New courses go at the end**, or players with an older page end up in another game. A new kind of game calls `rounds.add({ game, name, place, stop, grid, begin, step, end, results, title })`; the comment above `add` in `game/rounds.js` lists every field.
 
 During a round `race.on` is set: below 0 `race.t` holds the player still. Flying is off (`rounds.grounded`). Travelling away, Escape or a lost connection means leaving. If the server doesn’t know games yet (no `games` in its answer), the button for reactions and the games are not offered.
+
+## Counting visits
+
+`public/visits.js` counts visits without knowing who comes; the game (`index.html`) and the website (`app.html`) both load it. It sends the whole visit so far to `/visit` on the server of the game: when the page opens, when it can be used, every 30 s while it is visible, and when it is hidden or closed. An error is ignored.
+
+- **What is sent:** a random number that is new for every page load, today's date, the dates of the first and the previous visit in this browser and how many there were, the site somebody came from (only its name), `utm_source` and `utm_campaign`, language, screen size, touch or not, loading time, seconds visible, pictures a second, who they play as (`own` for any avatar), the most other players online, seconds at each stop (`journeys.stop`) and how often they did what (`VISITS.did("photo")`).
+- **What is not:** names, positions, avatars, cookies, or a number that lasts longer than one page load. `localStorage` holds `visits-game` and `visits-website` with two dates and a count each.
+- **Off** when the browser sends Global Privacy Control or Do Not Track, or with the switch in Pause and at the bottom of the website. Switching it off also deletes the dates. Automated browsers are not counted.
+- To test on your own machine, name a receiver: `/?visits=http://127.0.0.1:8796`. Without it a local copy sends nothing.
 
 ## Things that move on their own
 

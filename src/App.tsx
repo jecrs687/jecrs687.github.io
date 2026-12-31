@@ -137,8 +137,28 @@ const SocialIcon = ({ href, label, children }: { href: string; label: string; ch
     </a>
 );
 
+/** Switches the anonymous count of visits (public/visits.js) on and off. */
+const VisitCount = () => {
+    const [on, setOn] = useState(() => window.VISITS?.on ?? false);
+    if (!window.VISITS?.choice) return null;
+    return (
+        <label className="mt-1 flex items-center justify-center md:justify-start gap-2 text-sm text-gray-600 dark:text-gray-400">
+            <input
+                type="checkbox"
+                className="accent-sakura-600"
+                checked={on}
+                onChange={event => {
+                    if (window.VISITS) window.VISITS.on = event.target.checked;
+                    setOn(event.target.checked);
+                }}
+            />
+            Visits are counted without knowing who you are
+        </label>
+    );
+};
+
 const Footer = () => (
-    <footer className="py-6 border-t border-gray-200 dark:border-gray-800">
+    <footer className="pt-6 pb-24 lg:pb-6 lg:pl-20 border-t border-gray-200 dark:border-gray-800">
         <div className="container mx-auto px-4">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div className="text-center md:text-left">
@@ -153,6 +173,7 @@ const Footer = () => (
                         </a>{' '}
                         © {new Date().getFullYear()}
                     </p>
+                    <VisitCount />
                 </div>
                 <div className="flex space-x-4">
                     <SocialIcon href="https://github.com/jecrs687" label="GitHub">
@@ -209,14 +230,20 @@ const App = () => {
 
                 <div className="flex flex-col min-h-screen bg-gradient-to-br from-gray-50 via-pink-50/10 to-gray-100 dark:from-gray-900 dark:via-indigo-900/5 dark:to-gray-800 transition-colors duration-500">
                     {!isInstagramPage && (
-                        <div className="fixed top-0 left-0 right-0 z-50 w-[250px]">
+                        <div className="fixed top-0 left-0 right-0 z-50 w-[250px] pointer-events-none [&>*]:pointer-events-auto">
                             <Navbar />
                         </div>
                     )}
                     <main className={isInstagramPage ? 'flex-grow' : 'flex-grow pt-16 lg:pt-16 lg:pl-20'}>
                         <AnimatedRoutes />
                     </main>
-                    {!isInstagramPage && <Footer />}
+                    {isInstagramPage ? (
+                        <div className="flex justify-center px-4 py-4">
+                            <VisitCount />
+                        </div>
+                    ) : (
+                        <Footer />
+                    )}
                 </div>
             </SceneProvider>
         </ThemeProvider>

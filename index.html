@@ -161,6 +161,7 @@
   function worldFail(why) { if (LOAD.failed) return; LOAD.failed = true; var l = document.getElementById("loader"); if (!l) return; l.classList.add("bad"); document.getElementById("ldText").textContent = why; document.getElementById("ldAgain").hidden = false; }
   var OFFLINE = "The world could not load. Check your connection and try again.";
 </script>
+<script src="/visits.js"></script>
 <script src="/world/lib/three.min.js?v=149" onerror="worldFail(OFFLINE)"></script>
 <script src="/film/emma.js?v=8" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/engine/textures.js" onerror="worldFail(OFFLINE)"></script>
@@ -260,6 +261,7 @@
 <script src="/world/game/races.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/game/hide.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/game/disco.js" onerror="worldFail(OFFLINE)"></script>
+<script src="/world/game/visits.js" onerror="worldFail(OFFLINE)"></script>
 <script src="/world/game/start.js" onerror="worldFail(OFFLINE)"></script>
 </body>
 </html>

@@ -311,6 +311,12 @@ function openPause() {
     if (e.target === $("pause")) $("pause").close();
   };
   $("pause").addEventListener("close", () => SND.rest(false));
+  if (window.VISITS?.choice) {
+    const i = make("input", { type: "checkbox", checked: VISITS.on });
+    i.setAttribute("role", "switch");
+    i.onchange = () => (VISITS.on = i.checked);
+    box.append(make("label", { className: "wide" }, "Visits are counted without knowing who you are", i));
+  }
   $("homeTip").hidden = !/iPhone/.test(navigator.userAgent) || !!navigator.standalone;
   addEventListener("keydown", e => {
     if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;

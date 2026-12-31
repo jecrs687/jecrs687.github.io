@@ -18,7 +18,7 @@
         }).join('?');
         window.history.replaceState(null, null, decoded + l.hash);
       } else if (/\/app(\.html)?$/.test(l.pathname)) {
-        window.history.replaceState(null, null, '/home' + l.hash);
+        window.history.replaceState(null, null, '/home' + l.search + l.hash);
       }
     }(window.location))
   </script>
@@ -43,6 +43,7 @@
 
 <body class="antialiased font-sans">
   <div id="root"></div>
+  <script src="/visits.js"></script>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 
