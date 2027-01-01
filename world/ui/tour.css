@@ -1,0 +1,51 @@
+/* The tutorial and the top places: a small card, bottom left on a computer, under the name of the place on a phone. */
+#tour {
+  position: fixed; left: var(--l); bottom: var(--b); z-index: 3; display: grid; gap: 10px; width: 320px; padding: 14px 16px 16px;
+  border-radius: 16px; background: var(--paper);
+}
+#tour header { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+#tour h2 { flex: 1; margin: 0; font: 400 20px/1.15 var(--display); }
+#tour small { font-size: 14px; font-weight: 700; }
+#tour p { margin: 0; }
+#tour ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#tour li { padding: 4px 10px; border-radius: 8px; background: #e6f1ea; font-weight: 700; font-size: 14px; }
+#tour li.ok { background: #1d7a4c; color: #fff; }
+#tour i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#tour div { display: flex; flex-wrap: wrap; gap: 8px; }
+#tour .key { position: relative; grid-auto-flow: column; gap: 8px; padding: 8px 14px; background: #e6f1ea; box-shadow: none; }
+#tour .main { flex: 1; justify-content: center; background: var(--yuzu); }
+#tour kbd { padding: 2px 7px; border-radius: 6px; background: rgba(20,53,63,.12); font: inherit; font-size: 14px; }
+#tour .cross { flex: none; width: 44px; margin: -7px -8px -7px 0; padding: 0; background: none; }
+#tour .cross svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; }
+#tour .spots { display: grid; gap: 6px; }
+#tour .spots .key { grid-template-columns: 22px 1fr; justify-items: start; text-align: left; padding: 6px 12px; line-height: 1.2; }
+/* an empty ring, and a tick once the place is seen */
+#tour .spots .key::before {
+  content: ""; width: 20px; height: 20px; border: 2.5px solid #7f9a92; border-radius: 50%;
+  background: center / 13px no-repeat;
+}
+#tour .spots .ok::before {
+  border-color: #1d7a4c;
+  background-color: #1d7a4c;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 13l5 5L20 6'/%3E%3C/svg%3E");
+}
+.touring #help, .mirror #tour { visibility: hidden; }
+@media (pointer: coarse) { #tour kbd { display: none; } }
+@media (max-width: 700px) {
+  #tour { top: calc(var(--t) + 56px); bottom: auto; width: calc(100vw - var(--l) - var(--r) - 114px); gap: 8px; padding: 12px; font-size: 15px; }
+  #tour h2 { font-size: 17px; }
+  #tour.places { width: auto; right: var(--r); }
+  #tour.next .key:not(.cross) { flex: 1 0 100%; }
+  #tour .spots { grid-template-columns: 1fr 1fr; }
+  #tour .spots .key { padding: 6px 8px; }
+  body:not(.exploring) #tour { top: calc(var(--t) + 114px); }
+  #place:not(.folded) ~ #tour { visibility: hidden; }
+}
+@media (max-height: 500px) {
+  #tour { top: calc(var(--t) + 54px); bottom: auto; gap: 7px; padding: 10px 12px; font-size: 15px; }
+  #tour h2 { font-size: 17px; }
+  #tour.places { width: min(560px, calc(100vw - var(--l) - var(--r) - 110px)); }
+  #tour .spots { grid-template-columns: repeat(3, 1fr); }
+  #tour .spots .key { padding: 5px 8px; font-size: 14px; }
+  #place:not(.folded) ~ #tour { visibility: hidden; }
+}
