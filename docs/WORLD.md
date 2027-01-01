@@ -72,6 +72,10 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `malta/sights/northern-ground.js` | Measured heights of five northern bays, a point every 4 m |
 | `malta/traffic.js` | Lanes, moving cars and buses, rights of way and the kerbs where parking is allowed |
 | `malta/cars.js`, `malta/vehicle-rig.js` | Car, van and bus bodies; wheels, steering, springs and the ground under each axle |
+| `malta/transit/lines.js`, `malta/transit/buses.js`, `malta/transit/bus-body.js` | [Buses](#buses-and-ferries): the real lines and stops, the buses on them, their bodies inside and outside |
+| `malta/transit/ships.js`, `malta/transit/ferries.js` | [Ferries](#buses-and-ferries): the ships with their decks, the piers, the routes and the timetable |
+| `malta/transit/aboard.js`, `ui/transit.css` | Emma as a passenger: walking, sitting and looking round in a vehicle that moves |
+| `malta/streets/shore-roads.js` | Closes the gap between a promenade and the road beside it |
 | `malta/far-city.js` | The simple far city beyond the detailed streets: houses, roads, trees, sea and lamps in 1024 m squares |
 | `malta/people.js` | Who is where in Malta: visiting friends, residents, routes, conversations and night dancers |
 | `italy/vesuvio.js` | Pompei, Vesuvius and Monte Somma |
@@ -465,10 +469,11 @@ The six guest characters host existing lights. Keep the goal IDs stable so saves
 | Olivia | City plaza | Coin shower (`plaza`) |
 | Yesir (Susu) | Tokyo shopping street | Four postcards (`photos`) |
 
-“Meet the seven” is an optional social objective. The friends below offer directions and respond differently after their suggested light is home. Meeting them updates `SAVE.met`. The 24 lights and festa thresholds remain unchanged. Daniela and Dani have separate identities.
+“Meet the eight” is an optional social objective. The people below, Emma’s dad Alessandro first, offer directions and respond differently after their suggested light is home. Meeting them updates `SAVE.met`. The 24 lights and festa thresholds remain unchanged. Daniela and Dani have separate identities.
 
 | Friend | Where to meet them | Suggested activity |
 | --- | --- | --- |
+| Alessandro | Village square, beside Dani | Rosa’s coffee for the bus stop |
 | Glenn | City café | Yuzu for Dani |
 | Keith | Tokyo crossing | Selfies for Susu |
 | Daniela | Tokyo crossing | Kenji’s dance stage |
@@ -570,6 +575,18 @@ Don't ask for `groundH` in Malta while the scripts are still loading. The map is
 
 See the [ruins and reference photographs](POMPEI.md) for the Forum, Via dell’Abbondanza and amphitheatre. The Italy region compresses the [Pompeii excavations](https://pompeiisites.org/wp-content/uploads/A-Guide-to-the-Pompeii-Excavations-2.pdf) and [Vesuvius crater](https://www.parconazionaledelvesuvio.it/en/visit-the-park/the-paths/the-great-cono-of-vesuvius/) into a 4 km square with five stops.
 
+### Buses and ferries
+
+**Lines.** `transit.json.gz` holds 285 routes of 136 bus numbers and 2,043 stops from OpenStreetMap. It is loaded after the start. A bus follows the streets of its line (`follow` in `malta/traffic.js`), keeps to the lanes and rights of way of the traffic, pulls in to the kerb and stops where its line stops. Around Emma drive a few buses of the lines that really pass there; lines with an N only run at night. The one number that OpenStreetMap lacks a usable route for, 24, and a few variants with gaps are left out.
+
+**Riding.** At a stop "Take a bus" lists what leaves from there, and the chosen bus comes at once. Emma walks in through the open door or presses "Board". On board he walks, sits (Jump), rings for the next stop or uses "Skip ahead". `aboard` is the `DRIVE` of the passenger: all places are in the axes of the vehicle, so the same code serves a bus and a ship of 85 metres.
+
+**Ferries.** `LINES` in `malta/transit/ferries.js` lists eight: Sliema – Valletta, Valletta – Three Cities, Ċirkewwa – Mġarr (Gozo Channel), the Gozo Fast Ferry, three boats to Comino and the dgħajsa between Valletta and Senglea. A ship is where the clock says (`where`). Whoever calls a ferry, boards early or skips ahead moves the timetable of that line (`shift`). Aboard, the game sends the line and how far its round is (`sail`), and the games of players nearby take that timetable over (`follow`), so that friends can board the same ship. “Go there” in the list of players leads onto the ship of a friend (`join`). Crossings are shorter than in life except for the long ones. A new berth needs `at` and `way` on open water and `land` on the quay; keep every `way` a hull's width away from the shore (`malta.distance` is negative at sea).
+
+**Ships.** `malta/transit/ships.js` builds each kind once: floors, walls, seats and the gangway are plain lists that the drawing and the walking share. Their material is `worldMaterial()` with `AFLOAT`, which keeps them in sight beyond the detailed city.
+
+**Several players.** Passengers of a bus are not shown to the others, because everybody has buses of their own. On a ferry they stand on its deck, and are hidden when the ship is somewhere else in the two games: with a server that doesn’t know `sail`, or when both are aboard the same line and one of them skips ahead. The list of players says "On the bus" or "On a ferry".
+
 ### Rebuilding the Malta data
 
 The game ships with the generated files. They are made in three steps.
@@ -594,6 +611,10 @@ python3 -m venv /tmp/malta-tools
 Google's satellite pictures are not a source: its [terms](https://cloud.google.com/maps-platform/terms/maps-service-terms) forbid tracing or digitising them. No photo and no survey tile is shipped with the game, only the values taken from them.
 
 Keep the [data credits and licence links](../public/world/malta/credits.txt) with the files. Raise the version of each changed file in `MALTA_FILES` at the top of `index.html`. Check each arrival, including the pub doorway and Mosta square, as changed outlines can take up the space.
+
+**Bus lines.** `tools/build-malta-transit.py` writes `transit.json.gz` from two Overpass answers and a list of the numbers that run now; its first lines hold the queries.
+
+**Berths.** The survey of 2018 caught ferries at the quay and turned them into houses. Run `tools/clear-malta-berths.py` after the survey and before `split-malta.py`: it takes them out and gives the berths back to the sea.
 
 **Last: the first part.** After every change of `islands`, `streets`, `roofs`, `canopy` or `land`, run `python tools/split-malta.py` (needs Pillow). It cuts `start.bin.gz` and `compact/land.webp` out of them. Then raise the numbers behind `?v=` in `MALTA_FILES`. The game compares nothing here: with an old first part, houses near Paceville would change after some seconds.
 

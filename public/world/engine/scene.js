@@ -87,7 +87,9 @@ gl.shadowMap.autoUpdate = false;
         float range = vFogDepth;
         #ifdef LAMBERT
           range = length((vViewPosition * mat3(viewMatrix)).xz);   // level distance: a roof straight below a flyer stays clear
+          #ifndef AFLOAT   // ships stay in sight beyond the detailed city (malta/transit/ships.js)
           if (range > uAir.z * (.98 + .02 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))))) discard;
+          #endif
         #endif
         fogFactor = 1. - exp(-max(0., range - 25.) / uAir.x);
       }

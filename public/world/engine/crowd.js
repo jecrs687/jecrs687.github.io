@@ -886,6 +886,7 @@ let talker = null,
   talkT = 0;
 people.origin = V3(0, 0, 0);
 people.awake = [];
+people.riders = []; // in buses and on ships: malta/transit/ moves them
 people.frame = 0;
 function movePeople(dt, t) {
   const p = RIG.position,
@@ -901,7 +902,7 @@ function movePeople(dt, t) {
     best = 3.2;
   if (++people.frame % 3 === 0) giveWay(people.awake);
   people.awake.length = 0;
-  for (const w of inMalta ? maltaPeople.select() : people.order) {
+  for (const w of inMalta ? people.riders.concat(maltaPeople.select()) : people.order) {
     if (inMalta && w.friend && together.played(w.friend)) {
       w.seen = undefined;
       continue;
@@ -928,7 +929,7 @@ function movePeople(dt, t) {
     }
     if (people.awake.length >= MAXP + 12) break; // the close-up friends have a drawing of their own
     // Benches and chairs are only drawn close by. Whoever sits there comes and goes with them.
-    if (w.top && !w.ledge && !chunkAt(x, z)?.near) {
+    if (w.top && !w.ledge && !w.rides && !chunkAt(x, z)?.near) {
       w.seen = undefined;
       continue;
     }

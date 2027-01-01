@@ -206,7 +206,7 @@ const maltaCars = (() => {
   }
   // The body of a car without its wheels, level, with the road at y = 0.
   function body(m,car,far=false) {
-    if(car.bus) return busBody(m,far);
+    if(car.bus) return maltaBuses.body(m,maltaBuses.TYPES[car.type||"amigo"],far);
     const {kind,paint}=car, [length,belt,roof,rear,pillar]=shapes[kind];
     const van=kind===4, saloon=kind===1, end=length/2, axle=end-.63;
     const nose=van?-1.49:saloon?-1.123:-1.19;
@@ -313,71 +313,7 @@ const maltaCars = (() => {
       m.beam([crown+.19,roof,s*.486],[pillar-.18,roof,s*.486],.025,black);
   }
 
-  // ---------- the bus ----------
-  // A 10.8 m city bus of Malta Public Transport. The doors are on the left.
-  const BUS={bus:true,length:10.8,half:1.27,front:2.75,back:3.05,track:1.145,wheel:"bus",radius:.48,
-    lamps:[[5.415,.95,1.06,.03,.2,.11,false],[-5.42,.66,.98,.05,.13,.3,true]]};
-  function busBody(m,far) {
-    const green="#568c2d", white="#e9e8e2", dark="#1b2023";
-    const shell=(levels,color,tag)=>coachwork(m,levels,color,tag);
-    shell([[.3,-5.28,5.3,1.19,.3],[.37,-5.37,5.37,1.232,.34],[.62,-5.4,5.39,1.247,.36],[1.02,-5.38,5.385,1.247,.36]],green,9);
-    shell([[1.02,-5.38,5.385,1.247,.36],[1.13,-5.37,5.38,1.246,.36]],white,9);
-    shell([[1.13,-5.37,5.38,1.243,.36],[1.9,-5.29,5.35,1.235,.36],[2.62,-5.16,5.31,1.214,.36]],glass,10);
-    shell([[2.6,-5.17,5.32,1.218,.36],[2.79,-5.11,5.28,1.194,.36],[2.92,-4.96,5.16,1.1,.36],[2.99,-4.7,4.96,.86,.3]],white,9);
-    m.box(10.3,.08,2.16,black,0,.27,0);
-    // Cooling pod, roof hatches and the closed rear wall above the engine.
-    m.box(2.7,.2,1.72,"#d5d6d0",2.2,2.96,0,{glow:1,tx:.95,tz:.9});
-    m.box(.05,.66,2.02,"#20262a",5.392,1.14,0,{glow:1});
-    m.box(.05,.36,1.5,"#15191b",5.408,.56,0);
-    // The sides swell by 37 mm towards the middle of the bus.
-    const flank=(x,y=1)=>1.247+.037*(1-Math.min(1,Math.abs(x)/5.04))-.021*Math.max(0,y-1.13);
-    for(const s of [-1,1]) {
-      m.box(.05,.34,.15,"#8d1a1c",5.392,.78,s*1.06,{glow:1});
-      m.box(.05,.1,.15,"#d98a34",5.392,1.14,s*1.06,{glow:1});
-      m.box(.05,.2,.4,"#191c1e",-5.375,.565,s*.93);
-      for(const z of [.82,.99]) m.box(.02,.12,.13,"#eef3f2",-5.402,.605,s*z,{glow:1});
-      // Pillars between the windows and the rail above them.
-      const side=(x,y)=>[x,y,s*(flank(x,y)+.003)];
-      for(let i=0;i<8;i++) m.beam(side(-4.5+i*1.36,1.13),side(-4.5+i*1.36,2.62),i===0||i===7?.06:.032,dark);
-      m.beam(side(-4.9,2.58),side(5.1,2.58),.035,dark);
-      m.beam(side(-4.95,1.15),side(5.1,1.15),.018,dark);
-      for(const x of [-BUS.front,BUS.back]) {
-        // The wheel arch: a dark half circle with a rubber lip.
-        const n=far?8:18, z=s*(flank(x)+.005), top=(r,i)=>{ const a=Math.PI*(-.11+1.22*i/n);return [x+r*Math.cos(a),.5+r*Math.sin(a),z]; };
-        m.room(n+2,n*3);
-        const hub=m.v(x,.3,z,14,15,16);
-        for(let i=0;i<=n;i++) { m.v(...top(.585,i),14,15,16);if(i) s>0?m.t(hub,hub+i,hub+i+1):m.t(hub,hub+i+1,hub+i); }
-        if(!far) for(let i=1;i<=n;i++) m.beam(top(.59,i-1),top(.59,i),.017,"#23272a");
-      }
-      if(far) continue;
-      // Mirrors on their arms, side lamps and panel joints.
-      m.beam([-5.12,2.52,s*1.17],[-5.5,2.36,s*1.36],.022,dark);
-      m.box(.1,.46,.2,dark,-5.52,1.92,s*1.36);
-      m.box(.012,.38,.15,"#8fa3ad",-5.467,1.96,s*1.36,{glow:2});
-      for(const x of [-1.6,.2,2]) {
-        m.box(.09,.045,.02,"#d98a34",x,.72,s*flank(x),{glow:1});
-        m.beam([x-.3,.4,s*(flank(x)-.008)],[x-.3,1.02,s*flank(x)],.004,"#3f6a1c");
-      }
-    }
-    // Two double doors on the kerb side.
-    for(const u of [-4.06,.62]) {
-      m.box(1.28,2.2,.05,dark,u,.36,flank(u));
-      for(const b of [-1,1]) {
-        m.pane(.53,1.98,"#31424b",u+b*.305,.46,flank(u)+.029,{glow:2});
-        if(!far) m.beam([u+b*.09,.95,flank(u)+.045],[u+b*.09,1.75,flank(u)+.045],.01,"#c9a437");
-      }
-    }
-    if(far) return;
-    // Front: destination display, wipers, bumper joint and number plate.
-    m.box(.05,.3,1.62,"#0d0f10",-5.222,2.29,0);
-    lettering(m,"13 VALLETTA",.031,-5.249,2.45,-1,null,"#ffae3d",ALWAYS);
-    for(const s of [-1,1]) m.beam([-5.385,1.19,s*.12],[-5.315,1.86,s*.52],.012,black);
-    m.box(.02,.03,2.2,dark,-5.405,.5,0);
-    for(const s of [-1,1]) {
-      m.box(.03,.13,.56,"#eeeae0",s*5.415,.42,0,{glow:1});
-      lettering(m,"BUS 413",.0165,s*5.432,.485,s,null,"#181818");
-    }
-  }
+  // ---------- the wheels of a bus (its body is in malta/transit/bus-body.js) ----------
   function busWheel(m) {
     // Drop centre rim with ten nuts and eight hand holes.
     const n=LOW?18:30, profile=[[.3,-.15,black],[.45,-.15,tyre],[.48,-.11,tyre],[.48,.1,tyre],[.452,.135,"#212226"],
@@ -422,7 +358,7 @@ const maltaCars = (() => {
   // ---------- complete vehicles ----------
   // Measurements for malta/vehicle-rig.js.
   function chassis(car) {
-    if(car.bus) return BUS;
+    if(car.bus) return maltaBuses.chassis(maltaBuses.TYPES[car.type||"amigo"]);
     const [length,belt]=shapes[car.kind], end=length/2, van=car.kind===4;
     return {length,half:.83,front:end-.63,back:end-.63,track:.763,wheel:car.kind%2?"car6":"car5",radius:.308,
       lamps:[van?[2.13,1.1,.657,.05,.34,.05,false]:[end-.054,belt-.18,.46,.03,.05,.15,false],
@@ -617,5 +553,5 @@ const maltaCars = (() => {
     }
     g.restore();
   }
-  return {spec,draw,body,chassis,wheelPart,moped,shade,prepare};
+  return {spec,draw,body,chassis,lettering,wheelPart,moped,shade,prepare};
 })();

@@ -345,6 +345,14 @@ const { SFX, tone, hiss, music, ambience } = (() => {
       hiss(0.06, 0.35, 2100, 0.08);
     },
     beep: f => tone(f, 0.14, { v: 0.13, type: "square" }),
+    bell: () => {
+      tone(1046, 0.3, { v: 0.16 });
+      tone(784, 0.5, { v: 0.16, at: 0.16 });
+    },
+    doors: () => hiss(0.55, 0.3, 2600, 0, { to: 900, a: 0.04 }),
+    horn: () => {
+      for (const f of [98, 147, 196]) tone(f, 2.4, { v: 0.12, type: "sawtooth", wet: 1 });
+    },
     tick: left => {
       if (left === undefined) {
         tone(1250, 0.04, { v: 0.2 });
@@ -489,7 +497,11 @@ const { SFX, tone, hiss, music, ambience } = (() => {
             ? drone("wind", 0.35 + 0.5 * u, 700 + u * 900)
             : kind === "scooter"
               ? drone("scooter", w, 900 + u * 1300, 1.25 + u * 1.5)
-              : drone("kart", w, 700 + u * 1500, 0.8 + u * 1.25);
+              : kind === "bus"
+                ? drone("kart", 0.5 * w, 320 + u * 620, 0.42 + u * 0.55)
+                : kind === "ship"
+                  ? drone("kart", 0.42 * w, 210 + u * 240, 0.3 + u * 0.16)
+                  : drone("kart", w, 700 + u * 1500, 0.8 + u * 1.25);
     },
   };
   // sounds that last: a loop through a filter, started when first asked for and removed when nobody asks any more

@@ -429,6 +429,20 @@ const FRIENDS = {
     scale: 0.95,
     end: ["All five asleep in a heap. I counted the little noses twice."],
   },
+  // Emma's dad. Like the seven further down he points to a light of somebody else.
+  alessandro: {
+    name: "Alessandro",
+    at: [-118.2, 26.4, 0.9],
+    skin: "#efb496",
+    shirt: "#1c1b20",
+    pants: "#3196d8",
+    hair: "#25211f",
+    pitch: 0.84,
+    scale: 1.04,
+    tip: "coffee",
+    intro: "Ciao, Emma! It’s Dad. Rosa has a coffee ready for somebody at the bus stop. Will you take it there while it’s hot?",
+    end: ["Still hot when it got there? Bravo! Come on, the gelato is on me."],
+  },
   olivia: {
     name: "Olivia",
     at: [-5.2, 5.3, -2.1],
@@ -451,7 +465,7 @@ const FRIENDS = {
     scale: 0.95,
     end: ["I put the four prints together. The whole island fits in one frame."],
   },
-  // These seven give directions without taking over a light from its original host.
+  // These seven, and Alessandro above, give directions without taking over a light from its original host.
   glenn: {
     name: "Glenn",
     at: [-5, -5, 0.6],

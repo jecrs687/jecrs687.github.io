@@ -9,7 +9,7 @@ use crate::rounds::Rounds;
 use crate::server::BUSY;
 
 /// One person can be each of them; everybody else makes a figure of their own. The game knows the same names (public/world/game/together.js).
-pub const CAST: [&str; 10] = ["emma", "dani", "erich", "camilo", "dion", "ysr", "olivia", "glenn", "keith", "daniela"];
+pub const CAST: [&str; 11] = ["emma", "dani", "alessandro", "erich", "camilo", "dion", "ysr", "olivia", "glenn", "keith", "daniela"];
 
 /// So many people fit into the world.
 pub const MOST_PLAYERS: usize = 50;
@@ -47,6 +47,9 @@ pub struct Place {
     /// Milliseconds on the player's own clock. The others need it to show an even walk, whatever the network did to it.
     #[serde(default)]
     when: u32,
+    /// Aboard a ferry: which line, and how far its round is. 0 is none. The others then see the ship at the same place.
+    #[serde(default)]
+    sail: f64,
 }
 
 impl Place {
@@ -61,11 +64,12 @@ impl Place {
             && self.doing < 16
             && self.ride < 16
             && self.hidden < 2
+            && within(self.sail, 0.0, 100.0)
     }
 
     /// The same place and pose, only told again to show that the player is still there.
     fn repeats(&self, before: &Place) -> bool {
-        Place { when: before.when, ..*self } == *before
+        Place { when: before.when, sail: before.sail, ..*self } == *before
     }
 
     fn near(&self, other: &Place) -> bool {
@@ -352,8 +356,12 @@ impl Room {
             }
             heard.versions[other] = player.version;
             let comma = if places.is_empty() { "" } else { "," };
-            let Place { x, y, z, turn, mode, doing, ride, hidden, when } = place;
-            let _ = write!(places, r#"{comma}"{}":[{x:.2},{y:.2},{z:.2},{turn:.2},{mode},{doing},{ride},{hidden},{when}]"#, player.id);
+            let Place { x, y, z, turn, mode, doing, ride, hidden, when, sail } = place;
+            let _ = write!(places, r#"{comma}"{}":[{x:.2},{y:.2},{z:.2},{turn:.2},{mode},{doing},{ride},{hidden},{when}"#, player.id);
+            if sail > 0.0 {
+                let _ = write!(places, ",{sail:.5}");
+            }
+            places.push(']');
         }
         let mut said = String::new();
         for (other, player) in self.players.iter().enumerate() {
@@ -391,7 +399,7 @@ mod tests {
     use super::*;
 
     fn at(x: f64, z: f64) -> Place {
-        Place { x, y: 1.0, z, turn: 0.5, mode: 0, doing: 0, ride: 0, hidden: 0, when: 7 }
+        Place { x, y: 1.0, z, turn: 0.5, mode: 0, doing: 0, ride: 0, hidden: 0, when: 7, sail: 0.0 }
     }
 
     fn cast(name: &str) -> Figure {

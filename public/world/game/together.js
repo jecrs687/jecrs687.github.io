@@ -15,11 +15,12 @@ const together = (() => {
     CLOSE = LOW ? 6 : 14, // so many of the nearest move in every picture, the others in every second or third one
     CROWD = 26;
   const MODE = ["ground", "slide", "air", "glide", "fly", "pound", "rail", "zip", "swim"],
-    RIDE = ["", "skate", "scooter", "kart", "jet", "plane", "capybara"],
+    RIDE = ["", "skate", "scooter", "kart", "jet", "plane", "capybara", "bus", "ship"],
     DOING = [null, WAVE, DANCE, LAUGH, HEART, COME, CHEER];
   // The names the server knows, how they are written here and whose figure they have. Emma has his own.
   const CAST = [
-    ["emma", "Emma"], ["dani", "Dani", "dani"], ["erich", "Erich", "eric"], ["camilo", "Camilo", "camilo"],
+    ["emma", "Emma"], ["dani", "Dani", "dani"], ["alessandro", "Alessandro", "alessandro"],
+    ["erich", "Erich", "eric"], ["camilo", "Camilo", "camilo"],
     ["dion", "Dion", "dion"], ["ysr", "Ysr", "yesir"], ["olivia", "Olivia", "olivia"], ["glenn", "Glenn", "glenn"],
     ["keith", "Keith", "keith"], ["daniela", "Daniela", "daniela"],
   ].map(([id, name, friend]) => ({ id, name, friend: friend && FRIENDS[friend] }));
@@ -157,6 +158,7 @@ const together = (() => {
     for (const k in place) same = same && place[k] === sent[k];
     if (same) return;
     Object.assign(sent, place, { at: now });
+    if (v?.kind === "ship") place.sail = maltaFerries.sail;
     me.line.send(JSON.stringify({ ...place, when: Math.round(now) }));
   }
   // Everything that is not a place: a reaction, a game, points. An older server does not know them
@@ -181,12 +183,12 @@ const together = (() => {
     }
     for (const [id, place] of Object.entries(n.at || {})) {
       const o = others.get(+id);
-      if (o && Array.isArray(place) && place.length === 9 && place.every(Number.isFinite)) heard(o, place);
+      if (o && Array.isArray(place) && (place.length === 9 || place.length === 10) && place.every(Number.isFinite)) heard(o, place);
     }
     if (Array.isArray(n.rounds)) rounds.hear(n.rounds);
     for (const [id, what] of n.said || []) if (others.has(id)) reactions.hear(others.get(id), what);
   }
-  function heard(o, [x, y, z, turn, mode, doing, ride, hidden, when]) {
+  function heard(o, [x, y, z, turn, mode, doing, ride, hidden, when, sail]) {
     const now = performance.now(),
       last = o.places.at(-1);
     if (last && when < last.when) return; // two messages overtook each other
@@ -197,6 +199,9 @@ const together = (() => {
     o.places.push({ x, y, z, turn, mode: MODE[mode] || "ground", doing: DOING[doing] || null, ride: RIDE[ride] || "", when });
     if (o.places.length > 24) o.places.shift();
     o.hidden = hidden === 1;
+    // Their ship is at the same place here, so that we can sail together
+    o.sail = sail ? { at: sail, since: Date.now() / 1000, who: o.id } : null;
+    if (o.sail) maltaFerries.follow(o.sail);
   }
   function newcomer(id, who) {
     const own = Array.isArray(who),
@@ -402,7 +407,7 @@ const together = (() => {
   function nameTag(o) {
     const { away } = o;
     head.set(o.at.x, o.at.y + 1.55 + o.rideW * 0.5, o.at.z).project(cam);
-    const on = away < NAMED && head.z < 1 && Math.abs(head.x) < 1.05 && Math.abs(head.y) < 1.05 && !busy && !TALK.on && !fete.on && !rounds.secret(o.id),
+    const on = away < NAMED && !o.inside && head.z < 1 && Math.abs(head.x) < 1.05 && Math.abs(head.y) < 1.05 && !busy && !TALK.on && !fete.on && !rounds.secret(o.id),
       x = ((head.x + 1) / 2) * VW,
       y = ((1 - head.y) / 2) * VH,
       half = on ? (o.wide ||= o.label.offsetWidth / 2) + 1 : 0;
@@ -436,12 +441,19 @@ const together = (() => {
       if (there) {
         motion(o, dt);
         Object.assign(o, { doing: spot.doing, ride: spot.ride });
+        // Everybody has buses of their own, so a passenger is not seen. On a ferry people stand on deck
+        const deck = o.ride === "ship" ? maltaFerries.deck(o.at) : undefined;
+        o.inside = o.ride === "bus" || (o.ride === "ship" && deck === undefined);
+        if (deck !== undefined) {
+          o.at.y = deck;
+          o.speed = o.mv.vx = o.mv.vz = 0;
+        }
       }
       o.away = there ? Math.hypot(o.at.x - RIG.position.x, o.at.y - RIG.position.y, o.at.z - RIG.position.z) : 1e9;
     }
     const near = [...others.values()].sort((a, b) => a.away - b.away);
     near.forEach((o, rank) => {
-      let seen = o.away < SEEN;
+      let seen = o.away < SEEN && !o.inside;
       if (seen && !o.body) {
         if (sewn) seen = false; // one figure in each picture, or a whole crowd would stop the game for a moment
         else {
@@ -670,13 +682,14 @@ const together = (() => {
     if (mine) create.classList.add("mine");
     $("whoCards").replaceChildren(
       cast(CAST[0]), create,
-      make("h3", { textContent: "Or one of Emma’s friends" }),
+      make("h3", { textContent: "Or one of Emma’s family and friends" }),
       make("div", { className: "friends" }, ...CAST.slice(1).map(cast)),
     );
   }
   const whereIs = o => {
     if (rounds.playing(o.id)) return rounds.playing(o.id).def.doing;
     if (o.fresh) return "On the way";
+    if (!o.hidden && (o.ride === "bus" || o.ride === "ship")) return o.ride === "bus" ? "On the bus" : "On a ferry";
     if (o.hidden) return "Not on the map";
     const d = Math.hypot(o.at.x - RIG.position.x, o.at.z - RIG.position.z);
     return `${journeys.near(o.at.x, o.at.z)}, ${d < 1000 ? `${Math.max(1, Math.round(d))} m` : `${(d / 1000).toFixed(1)} km`}`;
@@ -736,7 +749,8 @@ const together = (() => {
     const { x, z } = o.places.at(-1);
     if (Math.hypot(x - RIG.position.x, z - RIG.position.z) < 25) return tell(`${o.name} is right here`);
     try {
-      await journeys.visit(o.name, x, z);
+      if (o.sail && o.ride === "ship") await maltaFerries.join(o);
+      else await journeys.visit(o.name, x, z);
     } catch {
       tell(`There is no place to land near ${o.name}`);
     }

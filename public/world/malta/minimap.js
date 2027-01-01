@@ -105,6 +105,11 @@ const localMap=(()=>{
       g.fillStyle="#ffc93c";g.strokeStyle=ink;g.lineWidth=4;
       g.beginPath();g.arc(dx,dz,8,0,TAU);g.fill();g.stroke();
     }
+    // Bus stops and, larger, the piers of the ferries
+    g.fillStyle="#1f6fb2";g.strokeStyle=paper;g.lineWidth=3;
+    const sign=(a,b,r)=>{ const dx=(a-x)*256/174,dz=(b-z)*256/174;if(Math.hypot(dx,dz)<112) { g.strokeRect(dx-r,dz-r,2*r,2*r);g.fillRect(dx-r,dz-r,2*r,2*r); } };
+    if(maltaLines.ready) for(const s of maltaLines.stopsNear(x,z,80)) sign(s.x,s.z,4);
+    for(const p of Object.values(maltaFerries.PIERS)) sign(p.land[0],p.land[1],7);
     // The other players; whoever is further away waits at the rim
     for(const o of together.list) {
       if(o.at.x<8000) continue;

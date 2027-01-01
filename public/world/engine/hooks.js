@@ -1,8 +1,8 @@
 // The meeting point of the world's scripts: hooks, on-screen buttons and small shared interfaces. Loaded before the places.
 // Every name here works from the start, even when the script that fills it in is missing.
 "use strict";
-// setup() once, step(dt, t) each frame, draw(dt, t) right before drawing, put(place) after travelling
-const ON = { setup: [], step: [], draw: [], put: [], show: [] }; // show: things of game/quests.js drawn many times (rings, beams)
+// setup() once, before(dt, t) each frame ahead of Emma's move, step(dt, t) after it, draw(dt, t) right before drawing, put(place) after travelling
+const ON = { setup: [], before: [], step: [], draw: [], put: [], show: [] }; // show: things of game/quests.js drawn many times (rings, beams)
 const MOOD = { night: 0 }; // 0 to 1: a dance in Paceville turns the day into the evening (game/disco.js)
 // What the player asks for: x right, y towards the camera, from -1 to 1
 const INP = { x: 0, y: 0, push: 0, go: false, run: false };

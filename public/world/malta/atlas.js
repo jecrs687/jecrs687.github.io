@@ -65,9 +65,12 @@ const malta = (() => {
     const share=coastGround.share(x,z);
     return share===1 ? coastGround.height(x,z) : share ? lerp(natural(x,z),coastGround.height(x,z),share) : natural(x,z);
   }
-  function natural(x,z) {
-    const d = distance(x,z), quay = spinola.bed(x,z,d) ?? portomaso.bed(x,z);
+  const natural=(x,z)=>shoreRoads.lift(x,z,bare(x,z),(x,z)=>bare(x,z,3.2));
+  // from: no place counts as closer to the sea than this. A low road keeps its level that way.
+  function bare(x,z,from=-99) {
+    const shore = distance(x,z), quay = spinola.bed(x,z,shore) ?? portomaso.bed(x,z);
     if (quay != null) return quay;
+    const d = Math.max(shore,spinola.dry(x,z) ? 30 : from);
     const deck=stJuliansSights.bridge(x,z);
     if (deck != null && d<4) return Math.max(deck,altitude(x,z)*smooth(0,9,d));
     const sand=sandy(x,z);

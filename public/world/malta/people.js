@@ -9,6 +9,7 @@ const maltaPeople=(()=>{
     ["dion","point","They put a football pitch on top of the mall. Fancy a game?"],
     ["eric","mercury","Stand here and look straight up. See where the tower twists?"],
     ["dani","georges","I’ve got sand in both shoes. Even the one I left in my bag."],
+    ["alessandro","portomaso","Ciao! Pistachio, with cream on top. I’d share it, but you know me."],
     ["olivia","spinola","I’m waiting for the water to go still. Then the letters will make sense."],
     ["yesir","triton","Stand by the bottom step, Emma. I can fit all three Tritons in the photo from here."],
     ["samuel","citygate","My backpack’s full of pastizzi. We’ve got enough for the whole walk."],
@@ -392,5 +393,5 @@ const maltaPeople=(()=>{
   function actionFor(w) {
     if(canTalk(w)) return w.action ||= {label:"Talk to "+w.person.name,run:()=>interact(w)};
   }
-  return {init,refresh,select,canTalk,actionFor,visitors,walkers,fixed};
+  return {init,refresh,select,passenger:seed=>local(seed,""),canTalk,actionFor,visitors,walkers,fixed};
 })();

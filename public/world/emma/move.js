@@ -1192,7 +1192,7 @@ function folks(dt, p) {
   // people step aside for somebody who runs at them, and nobody walks through anybody
   rideAside({ vx: MV.vx, vz: MV.vz, sp: speed, kind: "skate" }, dt);
   for (const w of people.awake) {
-    if (Math.abs(w.x - p.x) > 1 || Math.abs(w.z - p.z) > 1 || Math.abs((w.y ?? p.y) - p.y) > 1 || w.stale)
+    if (!(Math.abs(w.x - p.x) <= 1 && Math.abs(w.z - p.z) <= 1) || Math.abs((w.y ?? p.y) - p.y) > 1 || w.stale)
       continue;
     const dx = p.x - w.x,
       dz = p.z - w.z,
@@ -1515,7 +1515,7 @@ function around() {
         near = rank;
       }
     } // in a crowd, the one the guide names
-  if (p.x > 8000 && !flying && !race.on && speed < 4) hot = maltaPeople.actionFor(people.local) || hot;
+  if (p.x > 8000 && !flying && !race.on && speed < 4 && !hot?.first) hot = maltaPeople.actionFor(people.local) || hot;
   if (Math.hypot(p.x - ball.x, p.z - ball.z) < 1.05 && Math.abs(ball.y - p.y) < 0.8) hot = KICK;
   for (const b of PAD.all)
     if (

@@ -6,6 +6,7 @@ const GUEST_LOOK = {
   eric:   { style: [0, 3, 0], shoes: "#9c9da2", iris: "#6f97b8" },
   camilo: { style: [0, 0, 0], shoes: "#211f23", long: true },
   dani:   { style: [3, 0, 1], shoes: "#faf7ee", lips: "#ac535c", long: true },
+  alessandro: { bald: true, bare: true, shorts: true, style: [0, 0, 0], shoes: "#99938a", cuff: "#1c1b20", iris: "#5b3a26", width: 1.15 },
   olivia: { style: [3, 0, 0], shoes: "#19181b", lips: "#b2424e" },
   yesir:  { style: [3, 3, 0], shoes: "#fff9eb", lips: "#ac444c", long: true },
   glenn:  { style: [2, 0, 1], shoes: "#29222b", long: true, width: 1.18 },
@@ -34,6 +35,7 @@ function gestureGuest(w, speaking, dt) {
       case "dion": right = left = t < .9 ? 1 : 0; break;
       case "eric": right = t < 1.6 ? 1 : 0; break;
       case "dani": left = t < 1 ? .72 : 0; break;
+      case "alessandro": left = t < 1.5 ? .84 : 0; right = t > 1.7 && t < 2.9 ? .5 : 0; break; // A wave, then a toast with the gelato.
       case "olivia": right = left = t < 1.5 ? .55 : 0; break;
       case "glenn": right = t < 1.3 ? .68 : 0; break; // Keep the cup level.
       case "keith": right = t < 1.7 ? .67 : 0; break;
@@ -299,6 +301,24 @@ function guestHead(b, { id, hair }, { ring, beard, flower }) {
     GUEST_HAIR[swept ? "spikes" : "crop"](b, hair);
     return;
   }
+  if (id === "alessandro") {
+    // Dark waves combed back from a high forehead, grey at the temples. The stubble lies close to the skin.
+    const grey = "#7d7773", stubble = "#a58373";
+    b.blob(.2, .139, .163, hair, 0, 1.155, -.06, { rough: .04 });
+    b.blob(.191, .18, .113, hair, 0, 1.05, -.108, { rough: .04 });
+    for (let i = -2; i <= 2; i++) {
+      const x = i * .063, y = 1.243 - i * i * .011;
+      b.blob(.056, .043, .092, hair, x + .008, y, .024 - Math.abs(i) * .008, { rough: .06 });
+      b.beam([x - .018, y - .008, .1 - Math.abs(i) * .012], [x + .026, y + .034, .012], .019, hair);
+    }
+    for (const s of sides) {
+      b.box(.036, .1, .084, grey, s * .17, 1.058, .018);
+      b.blob(.036, .07, .07, hair, s * .174, 1.139, -.002, { rough: .05 });
+      b.beam([s * .008, .983, .176], [s * .05, .975, .169], .006, "#96776a");
+    }
+    stubbleOn(b, stubble);
+    return;
+  }
   if (id === "diana") {
     GUEST_HAIR.puffs(b, hair);
     flower(-.181, 1.181, .16, .073, white);
@@ -322,6 +342,77 @@ function guestHead(b, { id, hair }, { ring, beard, flower }) {
   }
   if (id === "dani") GUEST_WEAR.roundGlasses(b, ring, "#b48156");
   if (id === "dion") GUEST_WEAR.crown(b, "#423e41", silver);
+}
+// Stubble: the jaw of the head once more, a hair's breadth larger, from ear to ear and below the mouth.
+function stubbleOn(b, col) {
+  const [r, g, u] = rgbOf(col), first = b.n, turns = 14, rows = 4;
+  b.room((turns + 1) * (rows + 1), turns * rows * 6);
+  for (let i = 0; i <= turns; i++) {
+    const a = (i / turns - .5) * 3.6, top = lerp(.945, 1.005, smooth(.3, 1.3, Math.abs(a)));
+    for (let j = 0; j <= rows; j++) {
+      const y = lerp(.872, top, j / rows), k = 1.022 * Math.sqrt(1 - ((y - 1.055) / .199) ** 2);
+      b.v(Math.sin(a) * .19 * k, y, .012 + Math.cos(a) * .184 * k, r, g, u);
+    }
+  }
+  for (let i = 0; i < turns; i++)
+    for (let j = 0; j < rows; j++) {
+      const p = first + i * (rows + 1) + j, q = p + rows + 1;
+      b.t(p, q, p + 1);
+      b.t(q, q + 1, p + 1);
+    }
+}
+// A loose black shirt with a white print: zigzags, lattices and crosses, row above row all around the body. The print is made
+// of flat strips on the sixteen columns of the cloth: four at the front and the back, two at each side, one on every corner.
+function printedShirt(b, cloth, ink) {
+  const RINGS = [[.392, .17, .121], [.47, .168, .119], [.53, .164, .116], [.72, .161, .109], [.786, .152, .101]],
+    [r, g, u] = rgbOf(ink);
+  tube(b, false, cloth, 0, 0, RINGS);
+  const corner = (i, y) => {
+    const n = Math.max(1, RINGS.findIndex(q => q[0] >= y)), [low, high] = [RINGS[n - 1], RINGS[n]],
+      t = (y - low[0]) / (high[0] - low[0]), w = lerp(low[1], high[1], t), d = lerp(low[2], high[2], t),
+      cut = .36 * Math.min(w, d), a = w - cut, c = d - cut, k = ((i % 16) + 16) % 16;
+    if (k <= 4) return [lerp(-a, a, k / 4), d];
+    if (k <= 7) return [w, lerp(c, -c, (k - 5) / 2)];
+    if (k <= 12) return [lerp(a, -a, (k - 8) / 4), -d];
+    return [-w, lerp(-c, c, (k - 13) / 2)];
+  };
+  // from (f, y) to (g, v) on column i; f and g run from 0 to 1 across it
+  const line = (i, f, y, e, v, wide = .0042) => {
+    const point = (t, h) => {
+      const [x, z] = corner(i, h), [p, q] = corner(i + 1, h);
+      return V3(lerp(x, p, t), h, lerp(z, q, t));
+    };
+    const one = point(f, y), two = point(e, v), out = point(1, y).sub(point(0, y)).cross(V3(0, 1, 0)).normalize(),
+      side = two.clone().sub(one).cross(out).normalize().multiplyScalar(wide), first = b.n;
+    out.multiplyScalar(.0025);
+    b.room(4, 6);
+    for (const [m, s] of [[one, 1], [two, 1], [two, -1], [one, -1]])
+      b.v(m.x + out.x + side.x * s, m.y + out.y + side.y * s, m.z + out.z + side.z * s, r, g, u);
+    b.t(first, first + 1, first + 2);
+    b.t(first, first + 2, first + 3);
+  };
+  for (let i = 0; i < 16; i++) {
+    for (const y of [.404, .548, .686]) {
+      line(i, 0, y, .5, y + .022);
+      line(i, .5, y + .022, 1, y);
+    }
+    for (const [low, high, shift] of [[.438, .534, 0], [.582, .672, 1], [.72, .78, 0]]) {
+      const half = (low + high) / 2;
+      if ((i + shift) % 2) { // a lattice with a cross of its own
+        for (const [f, e] of [[.08, .5], [.5, .92]])
+          for (const y of [low, high]) line(i, f, f < .2 ? half : y, e, f < .2 ? y : half);
+        line(i, .5, half - .014, .5, half + .014);
+      } else { // a cross between two posts
+        line(i, .5, low, .5, high, .0055);
+        line(i, .2, half, .8, half, .0055);
+        for (const f of [.07, .93]) line(i, f, low, f, high);
+      }
+    }
+  }
+  for (const s of HAIR_SIDES) {
+    b.beam([s * .094, .838, .07], [s * .018, .765, .117], .017, cloth); // the collar
+    b.beam([s * .1, .842, .077], [s * .026, .76, .125], .004, ink);
+  }
 }
 // Shirts, chains and what hangs in front of them.
 function guestTorso(b, { id, shirt, skin }, { necklace, ring, flower }) {
@@ -386,6 +477,8 @@ function guestTorso(b, { id, shirt, skin }, { necklace, ring, flower }) {
     b.box(.345, .177, .231, shirt, 0, .4, 0, { tx: .93 });
     GUEST_WEAR.scarf(b);
     for (const y of [.458, .57, .682]) b.box(.025, .025, .016, "#734736", .026, y, .117);
+  } else if (id === "alessandro") {
+    printedShirt(b, shirt, white);
   } else if (id === "olivia") {
     b.box(.16, .083, .198, skin, -.077, .744, 0);
     b.beam([-.154, .739, .104], [.065, .81, .103], .016, shirt);
@@ -427,6 +520,22 @@ function guestLimbs(b, { id, shirt, skin }, attach, { leg, shin, arm, wrist }) {
       if (id === "samuel") attach(leg, () => b.box(.139, .048, .153, "#565966", s * .076, .254, 0), s);
       else attach(leg, () => b.box(.131, .084, .149, skin, s * .076, .246, 0), s);
     }
+  }
+  if (id === "alessandro") {
+    for (const s of sides) {
+      attach(leg, () => b.box(.139, .05, .155, "#2b87c8", s * .076, .245, 0), s);
+      attach(arm, () => {
+        const ring = (i, y) => [s * .195 + Math.sin(i * TAU / 8) * .053, y, Math.cos(i * TAU / 8) * .069];
+        for (const y of [.655, .7])
+          for (let i = 0; i < 8; i++) b.beam(ring(i, y + (i % 2) * .024), ring(i + 1, y + ((i + 1) % 2) * .024), .005, white);
+      }, -s);
+    }
+    // A cone of pistachio gelato with whipped cream
+    attach(wrist, () => {
+      b.cyl(.01, .043, .121, 10, "#c98d4c", -.214, .42, .083);
+      b.blob(.054, .034, .054, "#b3b35c", -.214, .552, .083, { rough: .012 });
+      [[.043, .581], [.032, .607], [.018, .63]].forEach(([r, y]) => b.blob(r, .023, r, "#fff6e2", -.214, y, .083, { rough: .008 }));
+    }, 1);
   }
   if (id === "glenn") attach(wrist, () => {
     b.cyl(.04, .053, .108, 10, "#ac492c", -.218, .417, .081);

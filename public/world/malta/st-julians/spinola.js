@@ -208,6 +208,12 @@ const spinola = (() => {
       return -3.6;
     return null;
   }
+  // The coast road on the south side keeps its level right up to that wall, however near the map puts the shore.
+  function dry(x, z) {
+    x -= X;
+    z -= Z;
+    return z > 76 && z < 172 && x > -16 && x < 162 && away(south, x, z) < 12 && !inPoly(southSea, x, z) && !inPoly(love, x, z);
+  }
   function level(x, z, h) {
     x -= X;
     z -= Z;
@@ -2122,5 +2128,5 @@ const spinola = (() => {
   }
   // Paving lies above the terrain here, so arrivals look for it.
   const here = (x, z) => x > X - 45 && x < X + 210 && z > Z - 14 && z < Z + 165;
-  return { here, bed, level, prepare, lots, draw, build, parts: { quad, area, slab, letters } };
+  return { here, bed, dry, level, prepare, lots, draw, build, parts: { quad, area, slab, letters } };
 })();

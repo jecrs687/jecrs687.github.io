@@ -67,14 +67,14 @@ const vehicleRig=(()=>{
   }
 
   // ---------- one vehicle ----------
-  // shape: {near,far,length,half,front,back,track,wheel,radius,lamps,bus}
-  // front and back are the distances of the axles from the middle.
+  // shape: {near,mid,far,length,half,front,back,track,wheel,radius,lamps,bus}
+  // front and back are the distances of the axles from the middle. Only buses have a `mid`; their `near` shows when v.open.
   const shapes=new Map();
   function shape(name,car) {
     let got=shapes.get(name);
     if(got) return got;
     const build=far=>{ const m=new Builder();maltaCars.body(m,car,far);return m.geometry(); };
-    shapes.set(name,got={...maltaCars.chassis(car),near:build(LOW),far:build(true)});
+    shapes.set(name,got={...maltaCars.chassis(car),...(car.bus?maltaBuses.geometries(maltaBuses.TYPES[car.type]):{near:build(LOW),far:build(true)})});
     return got;
   }
   function create(shape) {
@@ -154,7 +154,7 @@ const vehicleRig=(()=>{
       const d=Math.hypot(v.x-p.x,v.z-p.z), s=v.shape;
       v.mesh.visible=!v.hidden && d<RF*1.05;
       if(!v.mesh.visible) continue;
-      v.mesh.geometry=d<near?s.near:s.far;
+      v.mesh.geometry=v.open || d<near && !s.mid?s.near:d<near?s.mid:s.far;
       v.mesh.castShadow=d<30;
       base.setFromEuler(euler.set(-Math.atan(v.lean),v.yaw,-Math.atan(v.up),"YXZ"));
       const wheels=wheelBatch(s.wheel);

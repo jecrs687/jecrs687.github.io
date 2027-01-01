@@ -30,8 +30,8 @@ On the WebSocket:
 | --- | --- |
 | First, from the player: `{"who":"dani"}` or `{"look":[4,0,12]}` | Who they want to be. A look has 1 to 24 numbers below 64; the server doesn’t know what they mean. With the `token` of an earlier answer they come back as the same person after a broken connection, or change their figure |
 | The answer | `{"ok":true,"id":7,"token":"…","games":1}`, or `{"ok":false}` with `"taken":true`, `"full":true` or `"slowDown":true`, and the end. `games` says that this server knows the messages about reactions and games; without it the game doesn’t offer them |
-| Then, from the player: `{"x","y","z","turn","mode","doing","ride","hidden","when"}` | Where they are. `turn` is in radians, `when` is their own clock in ms. Places that make no sense are ignored |
-| Then, to the player: `{"here":[[7,"dani"],[8,[4,0,12]]],"at":{"8":[x,y,z,turn,mode,doing,ride,hidden,when]}}` | At most ten times a second. `here` lists everybody and comes only when that changed. `at` holds the places that are new, of people further than 400 m away about once a second |
+| Then, from the player: `{"x","y","z","turn","mode","doing","ride","hidden","when","sail"}` | Where they are. `turn` is in radians, `when` is their own clock in ms. `sail` is only sent aboard a ferry: the number of the line, and behind the point how far its round is. Places that make no sense are ignored |
+| Then, to the player: `{"here":[[7,"dani"],[8,[4,0,12]]],"at":{"8":[x,y,z,turn,mode,doing,ride,hidden,when]}}` | At most ten times a second. Aboard a ferry `sail` is the tenth number. `here` lists everybody and comes only when that changed. `at` holds the places that are new, of people further than 400 m away about once a second |
 | From the player: `{"say":3}` | A reaction, 1 to 5. The others get `"said":[[7,3]]` once |
 | `{"play":[game,course]}` | Joins the round of this game and course, or starts one with an invitation to everybody. 1 is a race, 2 hide and seek, 3 a dance; the server doesn’t know what the courses look like |
 | `{"go":true}`, `{"quit":true}` | Start now (only from the first person in the round), leave |

@@ -67,7 +67,7 @@ const LAUGH = {
   CHEER = { label: "Stop", yaw: 0, pose: (P, t, a) => addJoy(P, t, a) };
 const WAVE = { label: "Wave", yaw: 0, pose: (P, t, a) => addWave(P, t, a, "R") };
 let spotNow = null;
-const open = () => busy || dance.on || TALK.on || $("map").open || $("goals").open || $("pause").open || $("who").open;
+const open = () => busy || dance.on || TALK.on || $("map").open || $("goals").open || $("pause").open || $("who").open || $("lines").open;
 addEventListener("keydown", e => {
   if (!ready || open() || e.ctrlKey || e.metaKey || e.altKey) return;
   const onBtn = e.target.closest("button, a");
@@ -138,6 +138,7 @@ function runOn() {
   BUZZ(8);
 }
 function runKey() {
+  if (DRIVE.now?.act && ready && !open()) return DRIVE.now.act();
   if (DRIVE.now || !ready || halted()) return;
   if (MV.mode === "air" || MV.mode === "glide" || (MV.run && (INP.go || (MV.mode === "fly" && MV.idle < 0.4)))) {
     MV.run = 1;
@@ -363,9 +364,9 @@ PAD.build = () => {
     }
     $("do").hidden = !!DRIVE.now || (touch && (!$("pad-low").hidden || (!spotNow && (!action || action === WAVE))));
     $("ride").classList.toggle("wait", !!DRIVE.now || !!MV.rail || MV.mode === "fly");
-    const J = MV.mode === "fly" ? "Up" : "Jump";
+    const J = DRIVE.now?.jumpWord ? DRIVE.now.jumpWord() : MV.mode === "fly" ? "Up" : "Jump";
     if (word.textContent !== J) word.textContent = J;
-    const how = DRIVE.now ? "drive" : MV.mode === "fly" ? "fly" : MV.run ? "run" : "walk";
+    const how = DRIVE.now && !DRIVE.now.passenger ? "drive" : MV.mode === "fly" ? "fly" : MV.run ? "run" : "walk";
     if (how !== show.how) {
       show.how = how;
       nub.innerHTML = icon(ICON[how]);

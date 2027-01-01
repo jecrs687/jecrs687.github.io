@@ -1,0 +1,23 @@
+/* Buses and ferries: the sheet with the lines of a stop, and the strip that names the next stop on the way. */
+#lines { width: min(430px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 18px; border: 0; border-radius: 20px; background: var(--paper); color: inherit; overflow: auto; overscroll-behavior: contain; }
+#lines::backdrop { background: rgba(10,30,37,.5); }
+#lines h2 { margin: 0; font: 400 26px/1.1 var(--display); }
+#lines .key { background: #e6f1ea; }
+#lines p { margin: 0 0 8px; }
+#lines ul { margin: 0; padding: 0; list-style: none; }
+#lines li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 6px 4px; border: 0; border-top: 2px solid #e6f1ea; background: none; text-align: left; }
+#lines li button:hover { background: #e6f1ea; }
+#lines span, #trip span { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
+#lines strong { font-size: 17px; }
+#lines small, #trip small { font-size: 14px; }
+.line { flex: none; min-width: 54px; padding: 5px 8px; border-radius: 9px; background: #15191c; color: #ffb53c; text-align: center; font: 700 18px/1.2 var(--body); font-variant-numeric: tabular-nums; }
+#trip { position: fixed; left: 50%; top: calc(var(--t) + 64px); transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); padding: 8px 8px 8px 10px; border-radius: 16px; background: var(--paper); box-shadow: 0 4px 0 var(--edge); }
+#trip[hidden] { display: none; }
+#trip strong, #trip small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#trip .key { flex: none; background: #e6f1ea; box-shadow: none; }
+.aboard :is(#place, #tour, #help, #guide, #reactBtn, #ride) { visibility: hidden; }
+.mirror #trip { visibility: hidden; }
+@media (pointer: coarse) { #pad-act { --x: -92; --y: -4; --key: 70px; } #pad-view { --x: 2; --y: 92; } }
+@media (max-width: 700px) { #trip { top: calc(var(--t) + 56px); width: calc(100vw - 32px); font-size: 15px; } }
+@media (max-width: 700px) and (min-height: 501px) { .aboard #miniMap { top: calc(var(--t) + 130px); } }
+@media (max-height: 500px) { #trip { top: var(--t); } }

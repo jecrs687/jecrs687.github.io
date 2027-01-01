@@ -95,6 +95,7 @@ ON.put.push(place => {
 });
 const EYE = { h: 0, want: 0, el: 0, az: 0, dx: 0, dy: 0, dz: 0, d: 0, open: 0, fountain: 0 }; // this frame's view: see frameView
 function camera(dt, snap) {
+  if (DRIVE.now?.camera) return DRIVE.now.camera(dt, snap); // aboard a bus or a ship
   const p = RIG.position,
     k = snap ? 1 : ease(9, dt);
   followTarget(dt, snap, k);
@@ -260,6 +261,12 @@ function openHole(dt, p) {
   const was = holed;
   holed = hiders;
   hiders = was;
+}
+// Without the opening
+function closeHole() {
+  uHole.value.w = 0;
+  for (const m of holed) if (m.material === MAT_HOLE) m.material = MAT;
+  holed.clear();
 }
 // The meshes that may hide Emma: the chunks along the line to him, and in Malta the street things and cars in between
 const AROUND = [0, 0, 2.5, 0, -2.5, 0, 0, 2.5, 0, -2.5];

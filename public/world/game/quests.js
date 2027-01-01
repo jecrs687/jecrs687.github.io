@@ -2093,10 +2093,10 @@ const QUESTS = (() => {
     if (done.length) part("Completed", "dots", "done").append(...done.map(finishedGoal));
     const visitors = Object.values(FRIENDS).filter(f => f.tip && f.w),
       met = `${visitors.filter(f => SAVE.met.includes(f.id)).length}/${visitors.length}`;
-    part("Meet the seven", "cards", "visits", null, met + " met").append(...visitors.map(visitorCard));
+    part("Meet the eight", "cards", "visits", null, met + " met").append(...visitors.map(visitorCard));
     goalsFilter(groups, [
       ["", "All missions"],
-      ["visits", `Meet the seven (${met})`],
+      ["visits", `Meet the eight (${met})`],
       open.length && ["available", `Available (${open.length})`],
       ...areas.map(area => groups.some(g => g.area === area.id) && [area.id, area.name]),
       locked.length && ["locked", `Locked (${locked.length})`],

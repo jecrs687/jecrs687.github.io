@@ -2,6 +2,7 @@
 // the left, obey one-way streets, give way at junctions and stop for people.
 // The lanes are rebuilt with every local tile. A car keeps the piece of road
 // ahead of it, so it drives on undisturbed while the network changes.
+// Buses follow the streets of their line (transit/lines.js) and stop where it stops.
 "use strict";
 // Which kerbs of a road take parked vehicles, and how much of it they use.
 // Parking never narrows a street below the width that its traffic needs.
@@ -17,8 +18,8 @@ function maltaKerbs(f,i) {
   return both?[row,{...row,side:-side}]:[row];
 }
 const maltaTraffic=(()=>{
-  const cars=[], BUS=12, CELL=16, REACH=205, TOP=LOW?9:24;
-  let out=new Map(), lanes=[], total=0, filled=false, timer=0;
+  const cars=[], CELL=16, REACH=205, TOP=LOW?9:24;
+  let out=new Map(), lanes=[], laneCells=null, total=0, filled=false, timer=0;
   const everyCar=[cars,maltaRoads.cars];   // the traffic here, and the few cars with their own routes at Msida and Lija
   const right=(x,z)=>[-z,x];   // to the right of the direction of travel
   const cell=(x,z)=>Math.floor(x/CELL)*100003+Math.floor(z/CELL);
@@ -109,8 +110,7 @@ const maltaTraffic=(()=>{
         for(const [dir,side] of ways) {
           const [A,B]=dir>0?[p,q]:[q,p], len=Math.hypot(B.x-A.x,B.z-A.z), dx=(B.x-A.x)/len, dz=(B.z-A.z)/len;
           const [rx,rz]=right(dx,dz), o=dir*side;
-          lanes.push({from:A,to:B,len,dx,dz,road:s.f,major:!!(s.f.flags&32),x:A.x+rx*o,z:A.z+rz*o,o:side,dir,
-            bus:!!(s.f.flags&32) && (ways.length<2 || ways[1][1]-ways[0][1]>2.3),   // room to pass a bus
+          lanes.push({from:A,to:B,len,dx,dz,road:s.f,i:s.i,major:!!(s.f.flags&32),x:A.x+rx*o,z:A.z+rz*o,o:side,dir,
             pace:s.f.flags&32?9.2:s.f.val>5.4?7.4:6});
         }
       }
@@ -143,12 +143,13 @@ const maltaTraffic=(()=>{
       changed=lanes.length<before;
     }
     rings();
-    total=0;
+    laneCells=null;total=0;
     const named=new Map();
     for(const l of lanes) { total+=l.len; named.set(l.from.key+">"+l.to.key+l.o.toFixed(1),l); }
     // Hand the cars over to the new network. The road ahead is already known.
     for(const c of cars) {
       const l=c.lane;
+      if(c.route) continue;
       if(l) c.lane=named.get(l.from.key+">"+l.to.key+l.o.toFixed(1)) || null;
       if(!c.lane) c.end=true;
     }
@@ -245,9 +246,9 @@ const maltaTraffic=(()=>{
     q.push({x,z,v,d:l?l.d+d:0});
   }
   // Room for the mirrors where a road bends round the corner of a house.
-  function wide(x,z) {
+  function wide(x,z,half=1.12) {
     const o={x,z};
-    for(let i=0;i<2;i++) pushOut(o,groundH(o.x,o.z)+.1,1.12);
+    for(let i=0;i<2;i++) pushOut(o,groundH(o.x,o.z)+.1,half);
     return Math.hypot(o.x-x,o.z-z)<.75?[o.x,o.z]:[x,z];
   }
   // The curve from lane l into lane n. Both lane lines meet in its corner.
@@ -271,9 +272,10 @@ const maltaTraffic=(()=>{
     return l.turns.get(n);
   }
   function extend(c) {
+    if(c.route) return follow(c);
     while(c.lane && c.path[c.path.length-1].d-c.at<52) {
       const l=c.lane;
-      let choice=(out.get(l.to)||[]).filter(n=>turnOf(l,n)>-.86 && (!c.shape.bus || n.bus && turnOf(l,n)>.25));
+      let choice=(out.get(l.to)||[]).filter(n=>turnOf(l,n)>-.86);
       const clear=choice.filter(n=>reach(l,n));
       if(clear.length) choice=clear;
       if(!choice.length) { c.lane=null; c.end=true; return; }
@@ -294,6 +296,69 @@ const maltaTraffic=(()=>{
       if(junction) c.gates.push({key:l.to.key,in:Math.max(c.at,enter-merge(l,p)),out:c.path[c.path.length-1].d+shared(n,q),
         from:l.from.key,to:n.to.key,rank:l.ring?2:l.major?1:0,ring:n.ring,enters:n.ring && !l.ring});
       c.lane=n;
+    }
+  }
+  // ---------- the road ahead of a bus ----------
+  // The lane at a point of a line, for somebody who drives in direction (dx, dz): the closest that leads the same way.
+  function laneAt(x,z,dx,dz,road) {
+    if(!laneCells) {
+      laneCells=new Map();
+      for(const l of lanes) for(const k of new Set(Array.from({length:Math.ceil(l.len/8)+1},(_,i,n=Math.ceil(l.len/8))=>cell(l.x+l.dx*l.len*i/n,l.z+l.dz*l.len*i/n)))) {
+        if(!laneCells.has(k)) laneCells.set(k,[]);
+        laneCells.get(k).push(l);
+      }
+    }
+    let best=null,least=7;
+    for(const i of [-1,0,1]) for(const j of [-1,0,1]) for(const l of laneCells.get(cell(x+i*CELL,z+j*CELL))||[]) {
+      const dot=l.dx*dx+l.dz*dz;
+      if(dot<.72) continue;
+      const u=(x-l.x)*l.dx+(z-l.z)*l.dz, v=Math.abs((x-l.x)*l.dz-(z-l.z)*l.dx), past=Math.max(0,-u,u-l.len);
+      const score=v+past*2+(1-dot)*6+(l.road===road?0:.8);
+      if(v<5.5 && past<2.5 && score<least) { best=l;least=score; }
+    }
+    return best;
+  }
+  // How far to the left of its lane a bus moves to reach the kerb. Not where cars are parked.
+  function toKerb(l) {
+    if(l.kerb===undefined) {
+      const side=l.dir>0?-1:1, edges=maltaCarriageways.through(l.road,l.i), parked=maltaKerbs(l.road,l.i).some(k=>k.side===side);
+      l.kerb=parked || l.ring?0:clamp(((side<0?edges[0]:edges[1])-l.o)*side-1.55,0,2.2);
+    }
+    return l.kerb;
+  }
+  // Draws the path along the streets of the line: on its lane, round the corners, to the kerb at the stops
+  const A={},B={},C={};
+  function follow(c) {
+    const r=c.route, {line}=r;
+    while(c.path[c.path.length-1].d-c.at<64) {
+      if(r.s>=line.length-.5) { c.end=true;return; }
+      r.s=Math.min(line.length,r.s+.8);
+      let x=0,z=0;
+      for(const o of [-4,-2,0,2,4]) { maltaLines.at(line,r.s+o,A);x+=A.x/5;z+=A.z/5; }
+      maltaLines.at(line,r.s-2.5,A);maltaLines.at(line,r.s+2.5,B);maltaLines.at(line,r.s+6.5,C);
+      let dx=B.x-A.x,dz=B.z-A.z;const n=Math.hypot(dx,dz)||1;dx/=n;dz/=n;
+      const l=laneAt(x,z,dx,dz,r.lane?.road), [rx,rz]=right(dx,dz);
+      if(l) {
+        const u=(x-l.x)*l.dx+(z-l.z)*l.dz;
+        r.to=(l.x+l.dx*u-x)*rx+(l.z+l.dz*u-z)*rz;
+        r.pace=l.major?11:l.pace;
+        const call=line.calls[r.next];
+        r.to-=Math.min(toKerb(l),call && r.s>call.at-15?9:.45);
+      }
+      r.off+=clamp(r.to-r.off,-.13,.13);
+      const bend=Math.acos(clamp((dx*(C.x-B.x)+dz*(C.z-B.z))/(Math.hypot(C.x-B.x,C.z-B.z)||1),-1,1));
+      push(c,...wide(x+rx*r.off,z+rz*r.off,1.32),clamp(Math.sqrt(2.2*4.5/Math.max(.03,bend)),2.6,r.pace));
+      const d=c.path[c.path.length-1].d;
+      // A new lane behind a junction: the gate lies round the corner between the two
+      if(l && r.lane && l!==r.lane) {
+        const node=r.lane.to;
+        if(node.roads>2 && Math.hypot(node.x-l.from.x,node.z-l.from.z)<6 && Math.hypot(node.x-x,node.z-z)<14)
+          c.gates.push({key:node.key,in:Math.max(c.at,d-4.5-merge(r.lane,4.5)),out:d+5+shared(l,5),from:r.lane.from.key,to:l.to.key,
+            rank:r.lane.ring?2:r.lane.major?1:0,ring:l.ring,enters:l.ring && !r.lane.ring});
+      }
+      if(l) r.lane=l;
+      const call=line.calls[r.next];
+      if(call && r.s>=call.at) { c.calls.push({...call,i:r.next,d});r.next++; }
     }
   }
   // Two streets that meet at a narrow angle share their last metres, and a car
@@ -352,7 +417,6 @@ const maltaTraffic=(()=>{
 
   // ---------- models ----------
   function model(n) {
-    if(n===BUS) return vehicleRig.shape("bus",{bus:true});
     const paint=["#eeeae2","#a5acb4","#19262e","#882423","#184590","#657385","#efece4","#3e444c","#eae9df","#5c8a86","#bdbfc6","#324a52"][n%12];
     const kind=[0,1,3,0,2,1,4,3,0,5,2,0][n%12], car={...maltaCars.spec(40+n*7),kind,paint,moving:true};
     return vehicleRig.shape("car"+n,car);
@@ -367,12 +431,11 @@ const maltaTraffic=(()=>{
     const p=RIG.position;
     for(let tries=0;tries<24;tries++) {
       const l=lanes[Math.floor(Math.random()*lanes.length)];
-      const bus=!cars.some(c=>c.shape.bus) && l.bus && Math.random()<.5;
-      if(l.len<(bus?14:5) || Math.random()*60>l.len) continue;
+      if(l.len<5 || Math.random()*60>l.len) continue;
       const t=l.len*(.2+.6*Math.random()),x=l.x+l.dx*t,z=l.z+l.dz*t,d=Math.hypot(x-p.x,z-p.z);
       if(d<(first?15:36) || d>Math.min(REACH-20,RF*1.15+20) || cars.some(c=>Math.hypot(c.x-x,c.z-z)<11+1.5*c.v)) continue;
       if(!first && d<RF*.9 && inView(x,groundH(x,z),z)) continue;
-      const shape=model(bus?BUS:Math.floor(Math.random()*12));
+      const shape=model(Math.floor(Math.random()*12));
       const c=Object.assign(vehicleRig.create(shape),{lane:l,path:[],gates:[],i:0,at:0,v:l.pace*.6,x,z,y:groundH(x,z),idle:0,end:false});
       const back=Math.min(t,shape.length*.5);
       push(c,x-l.dx*back,z-l.dz*back,l.pace);push(c,x,z,l.pace);
@@ -386,7 +449,24 @@ const maltaTraffic=(()=>{
     }
     return false;
   }
-  function remove(c) { vehicleRig.remove(c);cars.splice(cars.indexOf(c),1); }
+  // A bus on its line, s metres from the start. Gives null where another car stands
+  function enterBus(line,s,shape,free=false) {
+    maltaLines.unroll(line);
+    s=Math.min(s,line.length-shape.length);
+    maltaLines.at(line,s,A);
+    const {x,z}=A, half=shape.length/2;
+    if(!free && cars.some(c=>Math.hypot(c.x-x,c.z-z)<half+c.length/2+4)) return null;
+    const c=Object.assign(vehicleRig.create(shape),{lane:null,path:[],gates:[],calls:[],i:0,at:half+.5,v:free?0:5,x,z,y:groundH(x,z),idle:0,end:false});
+    c.route={line,s:s-half-1.5,off:0,to:0,pace:7,lane:null,next:Math.max(0,line.calls.findIndex(q=>q.at>s+half-1.2))};
+    // begin on the lane, not in the middle of the road
+    maltaLines.at(line,c.route.s-2,A);maltaLines.at(line,c.route.s+2,B);
+    const dx=(B.x-A.x)/4,dz=(B.z-A.z)/4, l=laneAt(A.x,A.z,dx,dz), [rx,rz]=right(dx,dz);
+    if(l) c.route.off=(l.x-A.x)*rx+(l.z-A.z)*rz;
+    push(c,A.x+rx*c.route.off,A.z+rz*c.route.off,5);
+    extend(c);pose(c,0);cars.push(c);
+    return c;
+  }
+  function remove(c) { c.gone?.();vehicleRig.remove(c);cars.splice(cars.indexOf(c),1); }
   function clear() { while(cars.length) remove(cars[0]);filled=false; }
 
   // ---------- driving ----------
@@ -417,9 +497,13 @@ const maltaTraffic=(()=>{
     return !cars.some(o=>o!==c && o.v<1 && Math.hypot(o.x-x,o.z-z)<c.length*.6+1.2);
   }
   // Somebody on foot in front of the car, at most a step from the point (x, z).
+  // Whoever walks along the edge of the road does not hold a bus up for long, and somebody in the middle turns round.
   function walkerAt(c,x,z) {
+    const near=c.stuck>3?.95:1.45;
     for(const w of people.awake) {
-      if(!w.still && Math.abs(w.x-x)<1.45 && Math.abs(w.z-z)<1.45 && Math.abs(w.y-c.y)<1.9) return true;
+      if(w.still || Math.abs(w.x-x)>=near || Math.abs(w.z-z)>=near || Math.abs(w.y-c.y)>=1.9) continue;
+      if(c.stuck>6 && w.pts) { w.dir*=-1;c.stuck=3; }
+      return true;
     }
     return false;
   }
@@ -448,17 +532,20 @@ const maltaTraffic=(()=>{
     const reach=Math.min(24,c.v*c.v/4.4+6);
     for(let d=.5;d<reach;d+=1.1) {
       const q=along(c,front+d-.4),x=q.x,z=q.z;
-      let hit=Math.abs(p.y-c.y)<1.9 && Math.hypot(p.x-x,p.z-z)<1.45 && !flying || walkerAt(c,x,z);
+      let hit=Math.abs(p.y-c.y)<1.9 && Math.hypot(p.x-x,p.z-z)<1.45 && !flying && !c.carries || walkerAt(c,x,z);
       if(hit) c.polite=.6;
       if(!hit) for(const o of cars) {
         if(o===c || Math.abs(o.x-x)>7 || Math.abs(o.z-z)>7) continue;
         const u=(x-o.x)*o.dx+(z-o.z)*o.dz,v=(x-o.x)*o.dz-(z-o.z)*o.dx;
-        if(Math.hypot(Math.max(0,Math.abs(u)-o.length*.5),Math.max(0,Math.abs(v)-o.shape.half))<room) { hit=true;break; }
+        // In a narrow street a bus and whoever comes towards it pass mirror by mirror
+        const tight=(c.route || o.route) && c.dx*o.dx+c.dz*o.dz<-.7?(c.route && o.route?1:.5)+(c.squeeze>0?1.3:0):0;
+        if(Math.hypot(Math.max(0,Math.abs(u)-o.length*.5),Math.max(0,Math.abs(v)-o.shape.half))<room-tight) { hit=true;break; }
       }
       if(!hit) continue;
       want=Math.min(want,brake(d-1.5,3.4));
       break;
     }
+    if(c.route) want=Math.min(want,maltaTransit.stopFor(c,dt,brake));
     if(c.end) want=Math.min(want,brake(c.path[c.path.length-1].d-front-.5));
     c.polite=Math.max(0,(c.polite||0)-dt);
     c.braking=want<c.v-.05 || c.v<.05;
@@ -466,6 +553,8 @@ const maltaTraffic=(()=>{
     if(c.v<.04 && want<.3) c.v=0;
     c.at+=c.v*dt;
     c.idle=c.v<.15 && !c.polite?c.idle+dt:0;
+    c.stuck=c.v<.5 && !(c.dwell>0)?(c.stuck||0)+dt:Math.max(0,(c.stuck||0)-dt);
+    c.squeeze=c.idle>2?6:(c.squeeze||0)-dt;
     while(c.i<c.path.length-2 && c.path[c.i+1].d<c.at-c.length) c.i++;
     if(c.i>60) { c.path.splice(0,c.i-2);c.i=2; }
     extend(c);
@@ -481,6 +570,7 @@ const maltaTraffic=(()=>{
       timer=.5;look();
       const goal=Math.round(TOP*PICTURE.traffic*Math.min(1,total/3200));
       for(const c of [...cars]) {
+        if(c.keep || c.carries) continue;
         const d=Math.hypot(c.x-p.x,c.z-p.z),hidden=d>RF*.95 || !inView(c.x,c.y,c.z);
         if(d>Math.max(REACH,RF*1.2) || hidden && d>24 && (c.end || c.idle>9 || cars.length>goal) || c.idle>40 && d>14) remove(c);
       }
@@ -488,7 +578,7 @@ const maltaTraffic=(()=>{
       else if(cars.length<goal) enter(false);
     }
   }
-  ON.step.push(step);
+  ON.before.push(step);
   ON.put.push(clear);
   // Keep a circle, the player or a scooter, outside the bodywork. Gives back the car it touched, or null.
   function shove(q,wide,y=null) {
@@ -506,5 +596,5 @@ const maltaTraffic=(()=>{
     return hit;
   }
   // The lanes are only read by the traffic check.
-  return {survey,clear,shove,drivable,carFree,cars,get lanes() { return lanes; }};
+  return {enterBus,remove,inView:(x,y,z)=>{ look();return inView(x,y,z); },survey,clear,shove,drivable,carFree,cars,get lanes() { return lanes; }};
 })();

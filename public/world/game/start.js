@@ -8,6 +8,7 @@ function step(t, dt) {
   ticks++;
   U.uTime.value = calm ? t * 0.3 : t;
   const p = RIG.position;
+  for (const f of ON.before) f(dt, t); // what carries Emma moves ahead of him
   if (!busy) {
     move(dt);
     stream(p.x, p.z, LOW ? 3 : 4, (Math.sin(rotY) * speed) / 3, (Math.cos(rotY) * speed) / 3);

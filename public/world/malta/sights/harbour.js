@@ -1946,13 +1946,26 @@ const harbourSights=(()=>{
         }
         // Four rows of flags along the slope. What is drawn and what carries
         // everybody have the same corners: level strips would hide their feet.
-        const width=bay2?wide:low?2.23:cx>40860&&cz<20400?2.14:1.91, step=width/4;
+        const width=bay2?wide:low?2.23:cx>40860&&cz<20400?2.14:1.91, step=width/4, rim=.211+width;
         const paved=(a,b)=>height(a,b)+.086;
         for(let row=0;row<4;row++) {
           const a=.211+row*step,[p,q,s,t]=[[-w/2,a],[w/2,a],[-w/2,a+step],[w/2,a+step]].map(c=>paved(...c));
           const [u,v]=turn(0,a+step/2,ry);
           // Only a footway: a mapped staircase may end on it.
           W3D.ramp(cx+u,cz+v,w+.05,step,ry,(p+q+s+t)/4,(q+t-p-s)/2/w,(s+t-p-q)/2/step).footway=true;
+        }
+        // The ground falls to the sea in steps of two metres, and some of them reach out from under the flags.
+        // A patch of road covers such a dip, from the kerb to where the ground is whole again.
+        const land=(a,b)=>{ const [qx,qz]=turn(a,b,ry);return groundH(cx+qx,cz+qz); }, fill=[];
+        let whole=0;
+        if(fixed===null) for(let b=rim;b<rim+4;b+=.25) if([-.5,-.25,0,.25,.5].some(t=>
+          land(t*w,b)<Math.min(height(t*w,rim),Math.max(land(t*w,b+1),land(t*w,b+2),land(t*w,b+3)))-.16)) whole=b+.9;
+        if(whole) for(let n=Math.ceil((whole-rim)/.8),d=(whole-rim)/n,k=0;k<n;k++) {
+          const a=rim+k*d, q=[[-w/2,k],[w/2,k],[-w/2,k+1],[w/2,k+1]].map(([u,e])=>
+            e===n?land(u,whole)-.01:Math.max(land(u,rim+e*d)+.012,lerp(height(u,rim)+.02,land(u,whole),e/n)));
+          fill.push({a,d,q});
+          const [u,v]=turn(0,a+d/2,ry);
+          W3D.ramp(cx+u,cz+v,w+.05,d,ry,(q[0]+q[1]+q[2]+q[3])/4,(q[1]+q[3]-q[0]-q[2])/2/w,(q[2]+q[3]-q[0]-q[1])/2/d).footway=true;
         }
         W3D.block(cx,cz,w,.29,ry,y+Math.min(l,r)-.38,y+Math.max(l,r)+1.07);
         put(cx,cz,ry,(m,near)=>{
@@ -1986,6 +1999,12 @@ const harbourSights=(()=>{
             }
           }
           if(lamp) twinLamp(m,near,-w*.5,l+cap+.281,0);
+          for(const {a,d,q} of fill) {
+            const k=m.n;
+            m.room(4,6);
+            [[-w/2-.01,a-.01],[w/2+.01,a-.01],[-w/2-.01,a+d],[w/2+.01,a+d]].forEach(([u,c],i)=>m.v(u,q[i]-y,c,...rgbOf("#726e67"),24));
+            m.t(k,k+2,k+1);m.t(k+1,k+2,k+3);
+          }
           if(!near && !bay2) return;
           // A strip of rose and cream flags. Fit each outer edge to its
           // local ground elevation so the path follows the changing grade.
