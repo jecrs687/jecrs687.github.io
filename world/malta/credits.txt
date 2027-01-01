@@ -15,9 +15,13 @@ https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 The derived geodatabase is available under the Open Database License 1.0.
 https://opendatacommons.org/licenses/odbl/1-0/
 Download the derived data alongside this file as islands.bin.gz, streets.bin.gz, ground.bin.gz,
-roofs.bin.gz, canopy.bin.gz, routes.json and coasts.json.
-The build recipes are tools/build-malta.py, tools/build-malta-streets.py and
-tools/malta-survey in the source repository.
+roofs.bin.gz, canopy.bin.gz, transit.json.gz, routes.json and coasts.json.
+The build recipes are tools/build-malta.py, tools/build-malta-streets.py, tools/build-malta-transit.py
+and tools/malta-survey in the source repository.
+
+Bus lines, bus stops and ferry routes (transit.json.gz) © OpenStreetMap contributors, ODbL 1.0
+The numbers that run now were checked against the timetables at https://malta.busatlas.uk/
+This is a game: times, ferry berths and the number of buses and ships are not those of a real day.
 
 The terrain is simplified. Heights, rooflines, doors, window detailing, some
 neighbouring façades and street furniture are estimates for the game.
