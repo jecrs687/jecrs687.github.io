@@ -44,7 +44,7 @@ window.VISITS = (() => {
     lang: short(navigator.language, 20),
     screen: [screen.width, screen.height],
     touch: matchMedia("(pointer: coarse)").matches,
-    loaded: null, active: 0, fps: null, as: null, together: 0, places: {}, did: {},
+    loaded: null, stage: "page", active: 0, fps: null, as: null, together: 0, places: {}, did: {},
   };
   function begin() {
     let old = {};
@@ -57,12 +57,31 @@ window.VISITS = (() => {
     visit.count = (Number.isInteger(old.count) && old.count > 0 ? old.count : 0) + 1;
     keep(KEY + page, JSON.stringify({ since: visit.since, last: visit.day, count: visit.count }));
   }
+  // Milliseconds since the page opened in which somebody could see it
+  let hidden = 0,
+    since = document.hidden ? 0 : null; // when it went out of sight
+  document.addEventListener("visibilitychange", () => {
+    const t = performance.now();
+    if (document.hidden) since ??= t;
+    else if (since !== null) {
+      hidden += t - since;
+      since = null;
+    }
+  });
+  const inSight = () => (since ?? performance.now()) - hidden;
+  // The last step that the opening of the game has reached (worldLoad in index.html)
+  const stage = () => {
+    const at = window.LOAD?.at;
+    if (visit.loaded !== null) return "ready";
+    return !at || at < 0.05 ? "page" : at < 0.55 ? "files" : at < 0.66 ? "coast" : at < 0.68 ? "people" : "town";
+  };
   const add = (list, id, n) => {
     const w = word(id);
     if (w && (list[w] || Object.keys(list).length < MOST)) list[w] = (list[w] || 0) + n;
   };
   function send(last) {
     if (!allowed()) return;
+    visit.stage = stage();
     const body = JSON.stringify({ ...visit, active: Math.round(visit.active) });
     try {
       if (last && navigator.sendBeacon?.(SERVER + "/visit", body)) return;
@@ -105,7 +124,7 @@ window.VISITS = (() => {
       if (visit.loaded !== null) return;
       if (o.where) where = o.where;
       watch = o.watch || null;
-      visit.loaded = Math.round(performance.now());
+      visit.loaded = Math.round(inSight());
       send();
     },
     // Whether there is anything to switch: not when the browser has already said no

@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <link rel="modulepreload" crossorigin href="/assets/island-entry-D7E412z1.js">
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Emma's world · Emanuel Cascone</title>
@@ -30,39 +32,46 @@
   </script>
   <script>
     // Emma, the models and the loader's picture start downloading before anything else. Browsers that can't unzip take the film's bigger files.
-    var LOAD = { at: 0, text: "", failed: false, last: Date.now(), beats: [] }, ZIP = typeof DecompressionStream === "function";
+    var LOAD = { at: 0, text: "", failed: false, last: Date.now(), beats: [], got: 0, want: 0 }, ZIP = typeof DecompressionStream === "function";
     function worldLoad(u, text) { if (LOAD.failed) return; LOAD.at = Math.max(LOAD.at, u); LOAD.text = text || LOAD.text; LOAD.last = Date.now(); var l = document.getElementById("loader"); if (!l) return; l.style.setProperty("--u", LOAD.at); var t = document.getElementById("ldText"); if (t && t.textContent !== LOAD.text) t.textContent = LOAD.text; }
     (function beat(was) { requestAnimationFrame(function (now) { if (was) LOAD.beats.push(now - was); if (LOAD.beats.length < 60 && LOAD.at < .55) beat(now); }); })(0);   // how often this screen asks for a picture
-    var PACKED = location.search[1] === "/" ? null : fetch(ZIP ? "/world/world.pack?v=2" : "/film/props.bin").then(async function (r) {
-      if (!r.ok) throw new Error(r.url + " " + r.status); var total = +r.headers.get("content-length") || (ZIP ? 623000 : 3231336), rd = r.body.getReader(), parts = [], got = 0;
-      for (;;) { var q = await rd.read(); if (q.done) return new Blob(parts); parts.push(q.value); got += q.value.length; worldLoad(.04 + .5 * Math.min(1, got / total), "Packing the lanterns"); }
-    }); if (PACKED) PACKED.catch(function () {});
+    // Reads an answer bit by bit. The lanterns follow everything that is on its way, not one file.
+    async function receiveFile(r, text) {
+      if (!r.ok) throw new Error(r.url + " " + r.status);
+      var rd = r.body.getReader(), parts = [];
+      LOAD.want += +r.headers.get("content-length") || 0;
+      for (;;) { var q = await rd.read(); if (q.done) return new Blob(parts); parts.push(q.value); LOAD.got += q.value.length; worldLoad(.04 + .5 * Math.min(1, LOAD.got / Math.max(LOAD.want, 2600000)), text); }
+    }
+    var PACKED = location.search[1] === "/" ? null : fetch(ZIP ? "/world/world.pack?v=2" : "/film/props.bin").then(function (r) { return receiveFile(r, "Packing the lanterns"); }); if (PACKED) PACKED.catch(function () {});
     // The map of Malta comes along in the same moment, unless the link opens the home island or Italy
-    // (the rule of journeys.initial). malta/atlas.js reads it.
+    // (the rule of journeys.initial). malta/atlas.js reads it. Near Paceville the first part of the map is enough to
+    // begin (tools/split-malta.py); the files of all Malta follow once people play.
+    var PHONE = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 600 || (navigator.deviceMemory || 8) <= 4;   // LOW in film/emma.js
     var MALTA_FILES = {
+      start: "start.bin.gz?v=1",
       islands: "islands.bin.gz?v=4",
       ground: "ground.bin.gz?v=1",
       streets: "streets.bin.gz?v=8",
       roofs: "roofs.bin.gz?v=1",
       canopy: "canopy.bin.gz?v=2",
-      land: "land.webp?v=1",
+      land: PHONE ? "compact/land.webp?v=1" : "land.webp?v=1",
       districts: "districts.json.gz?v=3",
       valletta: "valletta-ground.bin.gz?v=1",
       portomaso: "portomaso-ground.bin.gz?v=1",
     }, MALTA_EARLY = {};
     function maltaFile(name) {
-      return fetch("/world/malta/" + MALTA_FILES[name]).then(function (r) {
-        if (!r.ok) throw new Error(r.url + " " + r.status);
-        return r.arrayBuffer();
-      });
+      return fetch("/world/malta/" + MALTA_FILES[name]).then(function (r) { return receiveFile(r, LOAD.text); }).then(function (b) { return b.arrayBuffer(); });
     }
     (function (stop) {
       var elsewhere = /^(hills|city|tokyo|fly|pompei|via|anfiteatro|vesuvio|somma)$/.test(stop);
-      if (location.search[1] === "/" || elsewhere && stop !== (history.state || {}).worldStop) return;
-      for (var name in MALTA_FILES) (MALTA_EARLY[name] = maltaFile(name)).catch(function () {});
+      var again = stop === (history.state || {}).worldStop;
+      if (location.search[1] === "/" || elsewhere && !again) return;
+      var near = !stop || again || /^(mercury|portomaso|paceville|spinola|balluta|georges|steps|baystreet|piazza|havana|footloose|beggars|swieqi)$/.test(stop);
+      if (near) document.documentElement.classList.add("nearby");   // the loader shows Paceville
+      for (var name in MALTA_FILES) if (near ? !/islands|streets|roofs|canopy/.test(name) : name !== "start") (MALTA_EARLY[name] = maltaFile(name)).catch(function () {});
     })(location.hash.slice(1));
   </script>
-  <link rel="preload" as="image" href="/world/run.webp?v=1" />
+  <link rel="preload" as="image" href="/world/run.webp?v=1" fetchpriority="high" />
   <link rel="preload" as="font" type="font/woff2" href="/world/lib/dela.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/world/lib/zen-700.woff2" crossorigin />
   <link rel="stylesheet" href="/world/lib/fonts.css?v=1" />
@@ -76,16 +85,20 @@
     /* the loader: Emma and the capybara run under a string of lanterns that light up one by one, from night to sunrise */
     #loader { --u: 0; position: fixed; inset: 0; z-index: 9; display: grid; grid-template-rows: 1fr auto 1fr; justify-items: center; align-items: center; padding: max(16px, env(safe-area-inset-top)) 24px max(16px, env(safe-area-inset-bottom)); overflow: hidden; text-align: center; background: linear-gradient(#0f1538, #3a3a78 70%, #6a4a86); color: #fffdf4; transition: opacity .6s; }
     #loader::before { content: ""; position: absolute; inset: 0; background: linear-gradient(#4f6fb0, #ffc08a 78%); opacity: calc(var(--u) * var(--u)); transition: opacity .5s; } #loader > * { position: relative; }
-    #loader.out { opacity: 0; pointer-events: none; } #loader strong { font: 400 clamp(34px, min(10vw, 15vh), 84px)/1 var(--display); align-self: end; margin-bottom: min(3vh, 24px); }
+    /* behind it the street where the game begins, clearer the nearer it comes */
+    #ldView { display: none; } .nearby #loader #ldView { display: block; position: absolute; inset: 0; background: url(/world/first.webp?v=1) 50% 60% / cover; opacity: calc(.34 + .5 * var(--u)); transition: opacity .5s; animation: ldview 16s ease-out both; } @keyframes ldview { from { transform: scale(1.12); } }
+    #loader #ldView::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 120% 46% at 50% 50%, rgba(15,21,58,.78), rgba(15,21,58,.28) 75%); }
+    #ldHead { align-self: end; margin-bottom: min(3vh, 24px); } #loader #ldWhat { margin: 10px 0 0; font-size: 17px; }
+    #loader.out { opacity: 0; pointer-events: none; } #loader strong { font: 400 clamp(34px, min(10vw, 15vh), 84px)/1 var(--display); display: block; }
     #ldRun { width: min(560px, 86vw); height: min(34vh, 210px); border-bottom: 6px solid rgba(255,253,244,.9); border-radius: 3px; }
     #ldBulbs { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; } #ldBulbs::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: rgba(255,253,244,.5); }
     #ldBulbs i { width: 15px; height: 21px; margin-top: 2px; border-radius: 45%; background: #ffd35c; box-shadow: 0 0 18px 5px rgba(255,200,90,.7); opacity: clamp(.16, calc((var(--u) * 11 - var(--i)) * 3 + .16), 1); transition: opacity .3s; }
     #ldEmma { position: absolute; bottom: -4px; left: calc(var(--u) * (100% - 150px)); width: 200px; height: 100px; margin-left: -44px; background: url(/world/run.webp?v=1) 0 0 / 1600px 100px; animation: ldrun .56s steps(8) infinite; transition: left .5s; } @keyframes ldrun { to { background-position-x: -1600px; } }
     #ldSay { align-self: start; margin-top: min(3vh, 22px); } #loader p { margin: 0 0 8px; font-weight: 700; } #ldTip { font-size: 17px; } #ldText { font-size: 14px; opacity: .85; } #loader a { color: inherit; font-size: 14px; } #ldAgain { margin: 2px 0 12px; color: var(--ink); }
-    #loader.bad #ldEmma { animation: none; } #loader.bad::before { opacity: 0; } #loader.bad #ldText { font-size: 18px; opacity: 1; } #loader.bad #ldTip { display: none; }
-    @media (prefers-reduced-motion: reduce) { #ldEmma { animation: none; } }
+    #ldEmma.hop { animation: ldrun .56s steps(8) infinite, ldhop .62s cubic-bezier(.3,.1,.6,1); } @keyframes ldhop { 45% { translate: 0 -78px; rotate: -5deg; } } #loader.bad #ldEmma { animation: none; } #loader.bad::before { opacity: 0; } #loader.bad #ldText { font-size: 18px; opacity: 1; } #loader.bad #ldTip { display: none; }
+    @media (prefers-reduced-motion: reduce) { #ldEmma, #ldEmma.hop, .nearby #loader #ldView { animation: none; } }
   </style>
-  <script type="module" crossorigin src="/assets/world-gCC42RPY.js"></script>
+  <script type="module" crossorigin src="/assets/world-B6oudXvZ.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-YP0FEG5d.js">
   <link rel="modulepreload" crossorigin href="/assets/preload-helper-BhLMWRjL.js">
 </head>
@@ -151,15 +164,20 @@
 </dialog>
 <div id="oops" role="alert" hidden><p></p><button class="key" onclick="location.reload()">Reload</button><a class="key" href="/app.html">Open the website</a></div>
 
-<div id="loader"><strong>Emma's world</strong><div id="ldRun" aria-hidden="true"><div id="ldBulbs"></div><div id="ldEmma"></div></div><div id="ldSay"><p id="ldTip"></p><p id="ldText" role="status">Packing the lanterns</p><button class="key" id="ldAgain" hidden onclick="location.reload()">Try again</button><p><a href="/app.html">Open the website instead</a></p></div></div>
+<div id="loader"><div id="ldView" aria-hidden="true"></div><div id="ldHead"><strong>Emma's world</strong><p id="ldWhat">Walk, drive and fly through Malta in 3D</p></div><div id="ldRun" aria-hidden="true"><div id="ldBulbs"></div><div id="ldEmma"></div></div><div id="ldSay"><p id="ldTip"></p><p id="ldText" role="status">Packing the lanterns</p><button class="key" id="ldAgain" hidden onclick="location.reload()">Try again</button><p><a href="/app.html">Open the website instead</a></p></div></div>
 <noscript><p style="position:fixed;z-index:10;left:24px;bottom:24px">This world needs JavaScript. <a href="/app.html">Open the website</a></p></noscript>
 <script>
   (function () {
-    var b = document.getElementById("ldBulbs"), touch = matchMedia("(pointer: coarse)").matches, tips = touch ? ["Left thumb walks, right thumb looks", "Tap Run and off you go", "Jump, then jump again in the air", "Hold your phone sideways for a wider view"] : ["WASD or arrows to walk, drag to look around", "Hold Shift to run", "Space to jump, twice for a double jump", "Press P to pause and change settings"], t = document.getElementById("ldTip"), n = 0;
+    var b = document.getElementById("ldBulbs"), touch = matchMedia("(pointer: coarse)").matches, tips = touch ? ["Tap to jump", "Left thumb walks, right thumb looks", "Tap Run and off you go", "Jump, then jump again in the air", "Hold your phone sideways for a wider view"] : ["Click or press Space to jump", "WASD or arrows to walk, drag to look around", "Hold Shift to run", "Space to jump, twice for a double jump", "Press P to pause and change settings"], t = document.getElementById("ldTip"), n = 0;
     for (var i = 0; i < 11; i++) { var e = document.createElement("i"); e.style.setProperty("--i", i); b.append(e); }
     (function tip() { if (!document.getElementById("loader")) return; t.textContent = tips[n++ % tips.length]; setTimeout(tip, 3200); })();
     (function slow() { if (!document.getElementById("loader") || LOAD.failed) return; if (Date.now() - LOAD.last > 12000) document.getElementById("ldText").textContent = "Still on the way. The connection is slow."; setTimeout(slow, 2000); })();
     worldLoad(LOAD.at, LOAD.text);
+    // Something to do meanwhile: a tap makes the two of them jump
+    var two = document.getElementById("ldEmma");
+    function hop(e) { if (!document.getElementById("loader")) return removeEventListener("keydown", hop); if (e.type === "keydown" && e.code !== "Space" || e.target.closest("a, button")) return; two.classList.add("hop"); }
+    two.addEventListener("animationend", function () { two.classList.remove("hop"); });
+    document.getElementById("loader").addEventListener("pointerdown", hop); addEventListener("keydown", hop);
   })();
   function worldReady() { var l = document.getElementById("loader"); if (!l) return; l.classList.add("out"); setTimeout(function () { l.remove(); }, 700); }
   // the first reason is the true one; what breaks after it stays quiet
