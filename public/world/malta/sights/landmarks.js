@@ -2,6 +2,11 @@
 // the rest of Malta. Match by position, since offsets change on a map rebuild.
 "use strict";
 const maltaDetails=[vallettaSights,centralSights,northernSights,harbourSights,stJuliansSights,portomaso,vallettaWalls,maltaGardens,maltaStairs,vallettaChurches,stPublius,floriana,{build:mostaSolids}];
+// Far from Paceville, where the game begins: their places are built while people already play (openRest in malta/atlas.js).
+const maltaLater=new Set([vallettaSights,centralSights,northernSights,harbourSights,vallettaWalls,vallettaChurches,stPublius,floriana,maltaDetails.at(-1)]);
+// The square kilometres of the map that they look at, as first and last column, first and last row.
+maltaLater.reads=(x,z)=>[[14,16,6,8],[20,22,3,5],[25,26,8,12],[24,27,13,14],[25,28,15,19],[38,43,21,23]]
+  .some(([a,b,c,d])=>x/1024>=a && x/1024<=b && z/1024>=c && z/1024<=d);
 function maltaRoof(f,base,standard) {
   if(f.mer || f.spi || f.port) return f.top;
   for(const site of maltaDetails) {

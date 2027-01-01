@@ -59,9 +59,25 @@ function squareAssets(): Plugin {
   };
 }
 
+// The page finds the game's script only after two small ones. This names it at the top, so its download starts with the rest.
+function islandEarly(): Plugin {
+  return {
+    name: 'island-early',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_, { path: page, bundle }) {
+        const entry = Object.keys(bundle ?? {}).find(file => /island-entry-[\w-]+\.js$/.test(file));
+        if (page !== '/index.html' || !entry) return;
+        return [{ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + entry }, injectTo: 'head-prepend' }];
+      },
+    },
+  };
+}
+
 export default defineConfig({
   base: '/',
-  plugins: [react(), islandEntry(), squareAssets()],
+  plugins: [react(), islandEntry(), islandEarly(), squareAssets()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

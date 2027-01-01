@@ -101,6 +101,7 @@ All numbers are little-endian. The `.gz` files are gzip. Places are game metres,
 
 | File | Content |
 | --- | --- |
+| `start.bin.gz` | The first part of the map, made by `tools/split-malta.py` from the four files below it: islands, streets, roofs, canopy, each with its length in front as `uint32`. |
 | `islands.bin.gz` (version 4) | `uint16` rows and columns, then that many empty bytes, where the ground used to be. `uint16` number of coast tiles, then those tiles: distance to the shore in metres as 257 × 257 `int8`, one every 4 m, or nothing where all is land. Then the tiles with records: buildings (kinds 0 to 11, value: height in decimetres, 0 = see `roofs`), roads (100, value: width in decimetres) and trees (101). Houses that the survey added have tiles of their own behind the old ones. Tiles with a negative column hold the land use (102 to 105). |
 | `roofs.bin.gz` | `uint32` size of the unpacked `islands`, sixteen colours of three bytes, then for every measured building: 3 bytes for the distance from the last building to this one in `islands`, `uint8` metres (0 = the map knows better), `uint8` look: colour number in the lower four bits, plus 16 for some and 48 for many solar panels. |
 | `ground.bin.gz` | `uint16` rows and columns, then for every point the step from its western neighbour as `int8`, in half metres. Points are 16 m apart from x 9216, z -1024. Each row starts at 0. |

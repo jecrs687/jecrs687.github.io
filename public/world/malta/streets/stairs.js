@@ -116,110 +116,112 @@ const maltaStairs=(()=>{
       return Math.hypot(x-a-t*u,z-b-t*v)<r;
     });
   }
-  function build() {
-    ways.forEach((w,id)=>{
-      const pts=[]; for(let i=2;i<w.length;i+=2) pts.push([w[i],w[i+1]]);
-      // These short flights run inside the bastions, which are solid here.
-      if(pts.some(([x,z],i)=>i && [0,.25,.5,.75,1].some(t=>vallettaWalls.within(lerp(pts[i-1][0],x,t),lerp(pts[i-1][1],z,t))))) return;
-      // The map joins steps to the middle of the street, and the street lies
-      // between its houses here. They stop at its edge, wherever that is.
-      const roads=malta.features(pts[0][0],pts[0][1],8).concat(malta.features(...pts.at(-1),8)).filter(f=>f.type===100 && f.val>=3);
-      for(const [e,n] of [[0,1],[pts.length-1,pts.length-2]]) {
-        const [x,z]=pts[e], dx=pts[n][0]-x, dz=pts[n][1]-z, len=Math.hypot(dx,dz);
-        const cut=Math.max(0,...roads.flatMap(f=>f.pts.slice(1).map(([a,b],i)=>{
-          const [c,d]=f.pts[i],u=a-c,v=b-d,l=Math.hypot(u,v)||1,along=((x-c)*u+(z-d)*v)/l,edge=f.val/2+.9;
-          const slant=(dx*v-dz*u)/(len*l), off=((x-c)*v-(z-d)*u)/l*Math.sign(slant);
-          if(along<-1 || along>l+1 || Math.abs(off)>edge || Math.abs(slant)<.6) return 0;
-          return (edge-off)/Math.abs(slant);
-        })));
-        if(cut && len>cut+1) pts[e]=[x+dx/len*cut,z+dz/len*cut];
-      }
-      const mid=pts[pts.length>>1], first=pts[0], last=pts.at(-1);
-      // Landmarks with their own modelled stairs keep them.
-      if(maltaGardens.stairs(...mid) || [first,mid,last].some(([x,z])=>taken(x,z,groundH(x,z)))) return;
-      let lo=1e3, hi=-1e3;
-      for(let i=1;i<pts.length;i++) for(let k=0;k<=8;k++) { const y=groundH(lerp(pts[i-1][0],pts[i][0],k/8),lerp(pts[i-1][1],pts[i][1],k/8)); lo=Math.min(lo,y); hi=Math.max(hi,y); }
-      const total=hi-lo; if(total<.3) return;
-      const climbs=Math.abs(groundH(...last)-groundH(...first))>total*.8, R=w[1] && climbs ? clamp(total/w[1],.11,.185) : RISE, h0=groundH(...first), treads=[];
-      const walls=malta.features(mid[0],mid[1],65).filter(f=>f.type<100), city=inCity(...mid);
-      for(let i=1;i<pts.length;i++) {
-        const [a,b]=pts[i-1], [c,d]=pts[i], len=Math.hypot(c-a,d-b); if(len<.2) continue;
-        const ux=(c-a)/len, uz=(d-b)/len, side=[0,0];
-        const streets=malta.features((a+c)/2,(b+d)/2,len/2+5).filter(f=>f.type===100 && !f.walk && f.val>=3);
-        // One width for the whole straight, so that its edges stay true. A street
-        // that runs beside the flight ends it like a wall.
-        for(const e of [0,1]) {
-          const k=e?1:-1, free=[];
-          for(let s=.5;s<len;s+=2.5) free.push(wall(walls,a+ux*s,b+uz*s,-uz*k,ux*k));
-          for(let s=.5;s<len;s+=.5) {
-            let kerb=0;
-            while(kerb<REACH && !onStreet(streets,a+ux*s-uz*k*kerb,b+uz*s+ux*k*kerb,ux,uz,-.5)) kerb+=.2;
-            if(kerb<REACH && kerb) free.push(kerb-.2);
-          }
-          const near=Math.min(...free,9), half=w[0]?w[0]/2:city?REACH:1.35;
-          side[e]=Math.max(.55,near<9?Math.min(near+.03,half):Math.min(half,1.9));
-        }
-        const height=s=>Math.max(...[-side[0]*.9,0,side[1]*.9].map(o=>groundH(a+ux*s-uz*o,b+uz*s+ux*o)));
-        // A flight ends at the kerb and starts again beyond the street that it crosses.
-        const inStreet=s=>onStreet(streets,a+ux*s,b+uz*s,ux,uz,0) || [-side[0],side[1]].some(o=>
-          onStreet(streets,a+ux*s-uz*o,b+uz*s+ux*o,ux,uz,.5));
-        let from=0, level=Math.round((height(0)-h0)/R), run=0, first=treads.length, cut=false;
-        // Two or three steps left alone between a street and the end of the flight are no stairs.
-        const end=(s,street)=>{ if(s-run<2.5 && (street ? cut || i===1 : cut && i===pts.length-1)) treads.length=first; };
-        const close=to=>{
-          if(to-from>.02) treads.push({x:a+ux*(from+to)/2,z:b+uz*(from+to)/2,len:to-from,ry:Math.atan2(-uz,ux),
-            l:side[0],r:side[1],top:h0+(level+.5)*R+.035,ux,uz,cut:cut && from===run});
-          from=to;
-        };
-        for(let s=.1;s<len;s+=.1) {
-          if(inStreet(s)) {
-            if(from<s-.15) close(s-.1);
-            end(s,true);
-            from=run=s; first=treads.length; cut=true;
-            level=Math.round((height(s)-h0)/R);
-            continue;
-          }
-          const q=Math.round((height(s)-h0)/R);
-          if(q!==level && s-from>.24) { close(s); level=q; }
-        }
-        if(!inStreet(len)) close(len);
-        end(len,false);
-      }
-      for(const t of treads) {
-        const x=t.x-t.uz*(t.r-t.l)/2,z=t.z+t.ux*(t.r-t.l)/2,w=t.len+.04,d=t.l+t.r;
-        W3D.plat(x,z,w,d,t.ry,t.top);
-        // Where the slope falls away beside the flight, the steps have a side: nobody walks in under them.
-        const low=Math.min(...[-1,1].map(s=>groundH(x-s*t.uz*(d/2+.2),z+s*t.ux*(d/2+.2))));
-        if(t.top-low>.42) W3D.block(x,z,w,d,t.ry,low-1,t.top-.1,false);
-      }
-      for(let i=0;i<treads.length;i+=14) {
-        const run=treads.slice(i,i+14), o=run[run.length>>1], shade=stone[Math.floor(hash2(id,3)*4)];
-        const draw=(m,near)=>run.forEach((t,k)=>{
-          const n=i+k, x=t.x-o.x, z=t.z-o.z, wide=t.l+t.r, off=(t.r-t.l)/2, cx=x-t.uz*off, cz=z+t.ux*off;
-          m.box(t.len+.02,.7,wide,near?stone[Math.floor(hash2(n,id)*4)]:shade,cx,t.top-.7,cz,{ry:t.ry,trim:3,shade:.62});
-          if(!near) return;
-          // The lower edge is polished by feet and stands out a little.
-          const next=treads[n+1], prev=treads[n-1], down=prev && prev.top<t.top-.02 ? -1 : next && next.top<t.top-.02 ? 1 : 0;
-          if(down) { const e=down*(t.len/2-.03); m.box(.1,.045,wide-.02,worn,cx+t.ux*e,t.top-.035,cz+t.uz*e,{ry:t.ry,trim:3}); }
-          if(wide<2.2 || !city) return;
-          // Householders keep plants on the steps, against the walls.
-          const r=hash2(n*7+1,id+11); if(r>.17) return;
-          const e=r<.085?-t.l+.34:t.r-.34, s=.75+hash2(n,id+5)*.6, px=x-t.uz*e, pz=z+t.ux*e;
-          m.cyl(.13*s,.19*s,.3*s,9,["#b5653f","#a95a38","#c07850","#8f8a80"][n%4],px,t.top,pz); m.cyl(.205*s,.205*s,.05*s,9,"#b96a45",px,t.top+.29*s,pz);
-          m.blob(.27*s,(.3+.25*hash2(id,n))*s,.27*s,["#5c7a3c","#6b8a45","#4d6b35"][n%3],px,t.top+.62*s,pz);
-        });
-        W3D.put(o.x,o.z,m=>draw(m,true),m=>draw(m,false),{y:0,ry:0});
-      }
-      // An iron handrail follows the wall of the longer flights.
-      if(total<1.2) return;
-      const e=hash2(id,9)<.5?-1:1;
-      for(let i=0;i+1<treads.length;i+=Math.max(1,Math.round(1.6/(treads[i].len||1)))) {
-        const p=treads[i], j=Math.min(treads.length-1,i+Math.max(1,Math.round(1.6/(p.len||1)))), q=treads[j];
-        if(p.ry!==q.ry || city && p.l+p.r<3 || treads.slice(i+1,j+1).some(t=>t.cut)) continue;
-        const at=t=>{ const o=e<0?-t.l+.3:t.r-.3; return [t.x-t.uz*o,t.top,t.z+t.ux*o]; }, A=at(p), B=at(q); if(Math.hypot(B[0]-A[0],B[2]-A[2])>7) continue;
-        W3D.put(A[0],A[2],m=>{ m.cyl(.018,.018,.9,6,"#2e302f",0,A[1],0); m.beam([0,A[1]+.9,0],[B[0]-A[0],B[1]+.9,B[2]-A[2]],.022,"#2e302f"); },null,{y:0,ry:0});
-      }
-    });
+  // Builds the flights one by one, all of them or those whose first point passes the test.
+  function* flights(test) {
+    for(const [id,w] of ways.entries()) if(!test || test(w[2],w[3])) { flight(w,id); yield; }
   }
-  return {build,near,draw:()=>false};
+  function flight(w,id) {
+    const pts=[]; for(let i=2;i<w.length;i+=2) pts.push([w[i],w[i+1]]);
+    // These short flights run inside the bastions, which are solid here.
+    if(pts.some(([x,z],i)=>i && [0,.25,.5,.75,1].some(t=>vallettaWalls.within(lerp(pts[i-1][0],x,t),lerp(pts[i-1][1],z,t))))) return;
+    // The map joins steps to the middle of the street, and the street lies
+    // between its houses here. They stop at its edge, wherever that is.
+    const roads=malta.features(pts[0][0],pts[0][1],8).concat(malta.features(...pts.at(-1),8)).filter(f=>f.type===100 && f.val>=3);
+    for(const [e,n] of [[0,1],[pts.length-1,pts.length-2]]) {
+      const [x,z]=pts[e], dx=pts[n][0]-x, dz=pts[n][1]-z, len=Math.hypot(dx,dz);
+      const cut=Math.max(0,...roads.flatMap(f=>f.pts.slice(1).map(([a,b],i)=>{
+        const [c,d]=f.pts[i],u=a-c,v=b-d,l=Math.hypot(u,v)||1,along=((x-c)*u+(z-d)*v)/l,edge=f.val/2+.9;
+        const slant=(dx*v-dz*u)/(len*l), off=((x-c)*v-(z-d)*u)/l*Math.sign(slant);
+        if(along<-1 || along>l+1 || Math.abs(off)>edge || Math.abs(slant)<.6) return 0;
+        return (edge-off)/Math.abs(slant);
+      })));
+      if(cut && len>cut+1) pts[e]=[x+dx/len*cut,z+dz/len*cut];
+    }
+    const mid=pts[pts.length>>1], first=pts[0], last=pts.at(-1);
+    // Landmarks with their own modelled stairs keep them.
+    if(maltaGardens.stairs(...mid) || [first,mid,last].some(([x,z])=>taken(x,z,groundH(x,z)))) return;
+    let lo=1e3, hi=-1e3;
+    for(let i=1;i<pts.length;i++) for(let k=0;k<=8;k++) { const y=groundH(lerp(pts[i-1][0],pts[i][0],k/8),lerp(pts[i-1][1],pts[i][1],k/8)); lo=Math.min(lo,y); hi=Math.max(hi,y); }
+    const total=hi-lo; if(total<.3) return;
+    const climbs=Math.abs(groundH(...last)-groundH(...first))>total*.8, R=w[1] && climbs ? clamp(total/w[1],.11,.185) : RISE, h0=groundH(...first), treads=[];
+    const walls=malta.features(mid[0],mid[1],65).filter(f=>f.type<100), city=inCity(...mid);
+    for(let i=1;i<pts.length;i++) {
+      const [a,b]=pts[i-1], [c,d]=pts[i], len=Math.hypot(c-a,d-b); if(len<.2) continue;
+      const ux=(c-a)/len, uz=(d-b)/len, side=[0,0];
+      const streets=malta.features((a+c)/2,(b+d)/2,len/2+5).filter(f=>f.type===100 && !f.walk && f.val>=3);
+      // One width for the whole straight, so that its edges stay true. A street
+      // that runs beside the flight ends it like a wall.
+      for(const e of [0,1]) {
+        const k=e?1:-1, free=[];
+        for(let s=.5;s<len;s+=2.5) free.push(wall(walls,a+ux*s,b+uz*s,-uz*k,ux*k));
+        for(let s=.5;s<len;s+=.5) {
+          let kerb=0;
+          while(kerb<REACH && !onStreet(streets,a+ux*s-uz*k*kerb,b+uz*s+ux*k*kerb,ux,uz,-.5)) kerb+=.2;
+          if(kerb<REACH && kerb) free.push(kerb-.2);
+        }
+        const near=Math.min(...free,9), half=w[0]?w[0]/2:city?REACH:1.35;
+        side[e]=Math.max(.55,near<9?Math.min(near+.03,half):Math.min(half,1.9));
+      }
+      const height=s=>Math.max(...[-side[0]*.9,0,side[1]*.9].map(o=>groundH(a+ux*s-uz*o,b+uz*s+ux*o)));
+      // A flight ends at the kerb and starts again beyond the street that it crosses.
+      const inStreet=s=>onStreet(streets,a+ux*s,b+uz*s,ux,uz,0) || [-side[0],side[1]].some(o=>
+        onStreet(streets,a+ux*s-uz*o,b+uz*s+ux*o,ux,uz,.5));
+      let from=0, level=Math.round((height(0)-h0)/R), run=0, first=treads.length, cut=false;
+      // Two or three steps left alone between a street and the end of the flight are no stairs.
+      const end=(s,street)=>{ if(s-run<2.5 && (street ? cut || i===1 : cut && i===pts.length-1)) treads.length=first; };
+      const close=to=>{
+        if(to-from>.02) treads.push({x:a+ux*(from+to)/2,z:b+uz*(from+to)/2,len:to-from,ry:Math.atan2(-uz,ux),
+          l:side[0],r:side[1],top:h0+(level+.5)*R+.035,ux,uz,cut:cut && from===run});
+        from=to;
+      };
+      for(let s=.1;s<len;s+=.1) {
+        if(inStreet(s)) {
+          if(from<s-.15) close(s-.1);
+          end(s,true);
+          from=run=s; first=treads.length; cut=true;
+          level=Math.round((height(s)-h0)/R);
+          continue;
+        }
+        const q=Math.round((height(s)-h0)/R);
+        if(q!==level && s-from>.24) { close(s); level=q; }
+      }
+      if(!inStreet(len)) close(len);
+      end(len,false);
+    }
+    for(const t of treads) {
+      const x=t.x-t.uz*(t.r-t.l)/2,z=t.z+t.ux*(t.r-t.l)/2,w=t.len+.04,d=t.l+t.r;
+      W3D.plat(x,z,w,d,t.ry,t.top);
+      // Where the slope falls away beside the flight, the steps have a side: nobody walks in under them.
+      const low=Math.min(...[-1,1].map(s=>groundH(x-s*t.uz*(d/2+.2),z+s*t.ux*(d/2+.2))));
+      if(t.top-low>.42) W3D.block(x,z,w,d,t.ry,low-1,t.top-.1,false);
+    }
+    for(let i=0;i<treads.length;i+=14) {
+      const run=treads.slice(i,i+14), o=run[run.length>>1], shade=stone[Math.floor(hash2(id,3)*4)];
+      const draw=(m,near)=>run.forEach((t,k)=>{
+        const n=i+k, x=t.x-o.x, z=t.z-o.z, wide=t.l+t.r, off=(t.r-t.l)/2, cx=x-t.uz*off, cz=z+t.ux*off;
+        m.box(t.len+.02,.7,wide,near?stone[Math.floor(hash2(n,id)*4)]:shade,cx,t.top-.7,cz,{ry:t.ry,trim:3,shade:.62});
+        if(!near) return;
+        // The lower edge is polished by feet and stands out a little.
+        const next=treads[n+1], prev=treads[n-1], down=prev && prev.top<t.top-.02 ? -1 : next && next.top<t.top-.02 ? 1 : 0;
+        if(down) { const e=down*(t.len/2-.03); m.box(.1,.045,wide-.02,worn,cx+t.ux*e,t.top-.035,cz+t.uz*e,{ry:t.ry,trim:3}); }
+        if(wide<2.2 || !city) return;
+        // Householders keep plants on the steps, against the walls.
+        const r=hash2(n*7+1,id+11); if(r>.17) return;
+        const e=r<.085?-t.l+.34:t.r-.34, s=.75+hash2(n,id+5)*.6, px=x-t.uz*e, pz=z+t.ux*e;
+        m.cyl(.13*s,.19*s,.3*s,9,["#b5653f","#a95a38","#c07850","#8f8a80"][n%4],px,t.top,pz); m.cyl(.205*s,.205*s,.05*s,9,"#b96a45",px,t.top+.29*s,pz);
+        m.blob(.27*s,(.3+.25*hash2(id,n))*s,.27*s,["#5c7a3c","#6b8a45","#4d6b35"][n%3],px,t.top+.62*s,pz);
+      });
+      W3D.put(o.x,o.z,m=>draw(m,true),m=>draw(m,false),{y:0,ry:0});
+    }
+    // An iron handrail follows the wall of the longer flights.
+    if(total<1.2) return;
+    const e=hash2(id,9)<.5?-1:1;
+    for(let i=0;i+1<treads.length;i+=Math.max(1,Math.round(1.6/(treads[i].len||1)))) {
+      const p=treads[i], j=Math.min(treads.length-1,i+Math.max(1,Math.round(1.6/(p.len||1)))), q=treads[j];
+      if(p.ry!==q.ry || city && p.l+p.r<3 || treads.slice(i+1,j+1).some(t=>t.cut)) continue;
+      const at=t=>{ const o=e<0?-t.l+.3:t.r-.3; return [t.x-t.uz*o,t.top,t.z+t.ux*o]; }, A=at(p), B=at(q); if(Math.hypot(B[0]-A[0],B[2]-A[2])>7) continue;
+      W3D.put(A[0],A[2],m=>{ m.cyl(.018,.018,.9,6,"#2e302f",0,A[1],0); m.beam([0,A[1]+.9,0],[B[0]-A[0],B[1]+.9,B[2]-A[2]],.022,"#2e302f"); },null,{y:0,ry:0});
+    }
+  }
+  return {flights,near,draw:()=>false};
 })();

@@ -28,7 +28,7 @@ const malta = (() => {
   const pub = [40795.21, 19649.86], angle = Math.PI - .115;
   const bounds = { x0: 12000, z0: 1000, w: 38000, d: 35000 };
   const tiles = new Map(), streetTiles = new Map(), coasts = new Map();
-  let buffer, dem, columns, ready = false;
+  let buffer, dem, columns;
   // What the survey from the air saw of a building, by its byte offset in islands.bin.gz: metres | colour << 8 | solar << 12.
   const surveyed=new Map();
   let roofColours=[];
@@ -1215,9 +1215,28 @@ const malta = (() => {
       if(h>.6) c.wild.grass.push([u,h,v,.24+r()*.44,"#7d7337",j%3?"#c9b266":"#7f8f4c"]);
     }
   }
-  let pending;
+  // The map opens in two parts. The square kilometres round Paceville come first (start.bin.gz), so that the game can begin.
+  // The other islands follow while people already play. tools/split-malta.py has the same numbers.
+  const HOME={i0:37,i1:41,j0:17,j1:21}, FIRST={x0:39300,x1:41600,z0:18800,z1:21100};   // tiles; where the first part is enough
+  const inStart=(x,z)=>x>FIRST.x0 && x<FIRST.x1 && z>FIRST.z0 && z<FIRST.z1;
+  let partial=false, hurry=false, first=null, all=null, begun=null;
+  // Staircases are only built round the place where somebody begins. Another place waits for the rest.
+  const atStart=(x,z)=>Math.hypot(x-begun[0],z-begun[1])<700;
+  const late=(i,j)=>partial && !(i>=HOME.i0 && i<=HOME.i1 && j>=HOME.j0 && j<=HOME.j1);
+  const whole=()=>Boolean(all) && !partial;
+  // What a place needs: the first part, or everything.
+  function open(x,z) {
+    if(!inStart(x,z) || !MALTA_EARLY.start && !first || begun && Math.hypot(x-begun[0],z-begun[1])>250) return load();
+    begun||=[x,z];
+    return first ||= openData(true).catch(error=>{ first=null; throw error; });
+  }
+  // Everything, as fast as possible. gather() takes its time instead, while somebody plays.
   function load() {
-    return pending ||= openData().catch(error=>{ pending=null; throw error; });
+    hurry=true;
+    return gather();
+  }
+  function gather() {
+    return all ||= (first ? first.then(openRest) : openData(false)).catch(error=>{ all=null; throw error; });
   }
   // The page has asked for the files already, before the scripts. A download that failed there gets a second try.
   function readBytes(name) {
@@ -1226,10 +1245,22 @@ const malta = (() => {
     return early ? early.catch(()=>maltaFile(name)) : maltaFile(name);
   }
   async function readLayer(name) {
-    const bytes=await readBytes(name);
-    const data=new Uint8Array(bytes)[0]===31 ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : bytes;
-    return new DataView(data);
+    return new DataView(await unzipped(await readBytes(name)));
   }
+  async function unzipped(bytes) {
+    return new Uint8Array(bytes)[0]===31 ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : bytes;
+  }
+  // The four layers in start.bin.gz, each with its length in front.
+  async function readStart() {
+    const data=await unzipped(await readBytes("start")), sizes=new DataView(data), layers=[];
+    for(let p=0;p<data.byteLength;) {
+      const size=sizes.getUint32(p,true);
+      layers.push(new DataView(data.slice(p+4,p+4+size)));
+      p+=4+size;
+    }
+    return layers;
+  }
+  const readAll=()=>Promise.all([readLayer("islands"),...["streets","roofs","canopy"].map(name=>readLayer(name).catch(()=>null))]);
   let districtRequest;
   function loadDistricts() {
     return districtRequest ||= readLayer("districts")
@@ -1264,49 +1295,52 @@ const malta = (() => {
     g.drawImage(LAND.image,0,0,w,d);
     LAND.pixels=g.getImageData(0,0,w,d).data;
   }
-  async function openData() {
-    if (ready) return;
-    const [base,ground,details,roofs,canopy,valletta,marina]=await Promise.all([
-      readLayer("islands"),
-      readLayer("ground"),
-      readLayer("streets").catch(()=>null),
-      readLayer("roofs").catch(()=>null),
-      readLayer("canopy").catch(()=>null),
-      readLayer("valletta").catch(()=>null),
-      readLayer("portomaso").catch(()=>null),
-      loadDistricts()
-    ]);
-    // Optional layers leave the core atlas playable on a partial update.
-    maltaCanopy.load(canopy);
-    vallettaGround.load(valletta);
-    portomasoGround.load(marina);
-    readRoofs(roofs,base.byteLength);
+  // Puts the layers in place. Called a second time it adds what the first part left out; tiles in use stay open.
+  function useLayers(base,details,roofs,canopy) {
+    // Trees and roof colours are optional: without them the map stays playable, with those that it already has.
+    if(canopy) maltaCanopy.load(canopy);
+    if(roofs) readRoofs(roofs,base.byteLength);
     if(details) for(let p=0;p+8<=details.byteLength;) {
-      const a=details.getInt16(p,true), b=details.getInt16(p+2,true), size=details.getUint32(p+4,true);
+      const a=details.getInt16(p,true), b=details.getInt16(p+2,true), size=details.getUint32(p+4,true), known=streetTiles.get(key(a,b));
       p+=8;
       if(p+size>details.byteLength) break;
-      streetTiles.set(key(a,b),{x:a*1024,z:b*1024,start:p,end:p+size,data:details});
+      if(known) known.data=details;
+      else if(!late(a,b)) streetTiles.set(key(a,b),{x:a*1024,z:b*1024,start:p,end:p+size,data:details});
       p+=size;
     }
     buffer=base;
-    const data=base.buffer;
-    readGround(ground);
+    const data=base.buffer, fresh=new Map();
     // The first bytes held the ground before it got a file of its own. They stay empty, so that no building changes its number.
     let p=4+buffer.getUint16(0,true)*buffer.getUint16(2,true);
     const n=buffer.getUint16(p,true); p+=2;
     for (let i=0;p<data.byteLength;i++) {
-      const a=buffer.getInt16(p,true), b=buffer.getInt16(p+2,true), size=buffer.getUint32(p+4,true);
+      const a=buffer.getInt16(p,true), b=buffer.getInt16(p+2,true), size=buffer.getUint32(p+4,true), k=key(a,b);
       p+=8;
       if (i<n) {
         const shore=new Int8Array(data,p,size);
         portomaso.shore(shore,a*1024,b*1024);
-        coasts.set(key(a,b),shore);
+        coasts.set(k,shore);
       }
       // Negative column keys store the surface overlay for the same tile.
-      else if (tiles.has(key(a,b))) tiles.get(key(a,b)).more=[p,p+size];
-      else tiles.set(key(a,b),{x:Math.abs(a)*1024,z:b*1024,start:p,end:p+size});
+      else if (fresh.has(k)) fresh.get(k).more=[p,p+size];
+      else if (!late(Math.abs(a),b)) fresh.set(k,{x:Math.abs(a)*1024,z:b*1024,start:p,end:p+size});
       p+=size;
     }
+    for(const [k,tile] of fresh) if(!tiles.has(k)) tiles.set(k,tile);
+  }
+  async function openData(start) {
+    const [layers,ground,valletta,marina]=await Promise.all([
+      start ? readStart() : readAll(),
+      readLayer("ground"),
+      readLayer("valletta").catch(()=>null),
+      readLayer("portomaso").catch(()=>null),
+      loadDistricts()
+    ]);
+    partial=start;
+    vallettaGround.load(valletta);
+    portomasoGround.load(marina);
+    useLayers(...layers);
+    readGround(ground);
     await readLand().catch(()=>{});
     maltaCars.prepare();
     maltaSites.prepareProps();
@@ -1316,15 +1350,42 @@ const malta = (() => {
     maltaRoads.build();
     keepTiles=true;
     paceville.terraces();
-    for(const site of maltaDetails) site.build?.(row);
+    for(const site of maltaDetails) if(!start || !maltaLater.has(site)) {
+      site.build?.(row);
+      if(site.flights) for(const _ of site.flights(start ? atStart : null));
+    }
     keepTiles=false; closeTiles();
     schreiberStreet(...pub,angle);
     piazza.lettering(); // last, into the space left on the sign sheet
     ATLAS.tex.needsUpdate=true;
     farKeys.fill(0); // heights asked for while the streets were still being read
-    ready=true;
   }
-  return {features:nearby,bounds,roofColour,solar,landColour,land:LAND,leave,nearby,levels,square,squares:()=>[...coasts.keys()],coastline:(i,j)=>coasts.get(key(i,j)),kinds,project,load,loadDistricts,landing,distance,height,update,plant,stage,groundAt,inside,roadside,onStreet,lampRoad,lampSpots,fieldPlots,sands,
+  // The rest of the islands, a few milliseconds in each picture.
+  async function openRest() {
+    const layers=await readAll();
+    let until=0;
+    const breathe=async()=>{
+      if(performance.now()<until) return;
+      await frameDone();
+      until=performance.now()+(hurry?30:3);
+    };
+    await breathe();
+    partial=false;
+    useLayers(...layers);
+    keepTiles=true;
+    try {
+      // Unfolding the tiles takes most of the time: done before, the landmarks find them open.
+      for(const t of [...tiles.values()]) if(maltaLater.reads(t.x,t.z)) for(const _ of opened(t)) await breathe();
+      for(const site of maltaDetails) {
+        if(maltaLater.has(site)) { until=0; await breathe(); site.build?.(row); }
+        if(site.flights) for(const _ of site.flights((x,z)=>!atStart(x,z))) await breathe();
+      }
+    } finally { keepTiles=false; }
+    ATLAS.tex.needsUpdate=true;
+    farKeys.fill(0);
+    farCity.refresh();
+  }
+  return {features:nearby,bounds,roofColour,solar,landColour,land:LAND,leave,nearby,levels,square,squares:()=>[...coasts.keys()],coastline:(i,j)=>coasts.get(key(i,j)),kinds,project,open,load,gather,late,whole,loadDistricts,landing,distance,height,update,plant,stage,groundAt,inside,roadside,onStreet,lampRoad,lampSpots,fieldPlots,sands,
     get solids() { return solids; }, get roofs() { return roofs; }, get paved() { return paved; }, get blocks() { return now.meshes; },
     pub:[...pub,angle],beggars:[pub[0]+.30,pub[1]-2.65,angle-Math.PI]};
 })();

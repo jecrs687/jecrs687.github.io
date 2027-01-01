@@ -315,7 +315,7 @@ const journeys = (() => {
   async function resolve(p) {
     let at=[p.x,p.z,p.yaw];
     if (p.x>8000) {
-      await malta.load();
+      await malta.open(p.x,p.z);
       const arrivals = {
         beggars:malta.beggars,
         ursula:[p.x,p.z,-.9076], valletta:[p.x,p.z,2.233], swieqi:[p.x+10.3,p.z-14.4,2.269]

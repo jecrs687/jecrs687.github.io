@@ -115,6 +115,19 @@ Trees and shrubs use cached variants selected by species, seed, position and dis
 
 Malta has its own trees. `malta/streets/tree-forms.js` draws one sheet with pictures of leaves, fronds, bark, blossom and grass, and grows holm oak, ficus, carob, olive, oleander, Aleppo pine, cypress, date palm and Washingtonia palm from seeds: a bent, tapering trunk, limbs that end in lumps of leaves, and small leaf cards on every lump. Each form exists in three grades. `malta/streets/canopy.js` lists the trees around Emma and writes them into two meshes that share their arrays: one for trees that can throw a shadow near him and one for those beyond 40 m, which the shadow pass skips. The list is made anew with the streets, the meshes whenever he has walked 7 m, so a tree gets its twigs when he comes close. Use `maltaCanopy.tree` while the surroundings are being built and `maltaCanopy.plant` for a tree that belongs to a landmark; never build a tree inside `W3D.put`. The same meshes hold the sprays of hedges and blades of grass on lawns within 16 m (not on phones). Every lump of leaves is also a ball that the camera keeps out of. When less motion is chosen the trees stand still.
 
+### What loads first
+
+People on a phone leave when nothing happens for some seconds, so the game opens with as little as possible and fetches the rest while they play.
+
+1. The head of `index.html` starts the downloads. Near Paceville, where the game begins, it takes `start.bin.gz`: houses, streets, roof colours and trees of 25 square kilometres. Phones take the smaller `compact/land.webp`. A link to another part of Malta takes the files of the whole map instead. `vite.config.ts` names the game's own script at the top of the page, so that it comes with the first files.
+2. `malta.open(x, z)` opens the first part if it is enough for the place, otherwise everything. Landmarks far from Paceville (`maltaLater` in `malta/sights/landmarks.js`) and staircases more than 700 m away are left out.
+3. Of the skyline, only the squares within 160 m are drawn before the picture opens.
+4. 1.5 s later `malta.gather()` fetches the whole map and builds what was left out, a few milliseconds in each picture. Whoever needs it earlier (a journey, the map, a race) calls `malta.load()`, which does the same with bigger steps. `malta.whole()` tells whether everything is there, `malta.late(i, j)` whether a square kilometre is still missing.
+
+The finished map is the same either way. If the second part fails to load, the first stays playable and the next journey tries again.
+
+The loader shows a picture of the street where the game begins (`first.webp`, taken in the game), only when it does begin there. A tap makes Emma and the capybara jump. The lanterns follow the bytes of all files that are on their way.
+
 ### Landscape textures
 
 The files in `public/world/landscape/` are WebP conversions of [Poly Haven CC0 assets](https://polyhaven.com/license). The game serves them locally. The terrain and construction atlases each combine four 1K source images in this order, viewed from the top left.
@@ -426,7 +439,7 @@ During a round `race.on` is set: below 0 `race.t` holds the player still. Flying
 
 `public/visits.js` counts visits without knowing who comes; the game (`index.html`) and the website (`app.html`) both load it. It sends the whole visit so far to `/visit` on the server of the game: when the page opens, when it can be used, every 30 s while it is visible, and when it is hidden or closed. An error is ignored.
 
-- **What is sent:** a random number that is new for every page load, today's date, the dates of the first and the previous visit in this browser and how many there were, the site somebody came from (only its name), `utm_source` and `utm_campaign`, language, screen size, touch or not, loading time, seconds visible, pictures a second, who they play as (`own` for any avatar), the most other players online, seconds at each stop (`journeys.stop`) and how often they did what (`VISITS.did("photo")`).
+- **What is sent:** a random number that is new for every page load, today's date, the dates of the first and the previous visit in this browser and how many there were, the site somebody came from (only its name), `utm_source` and `utm_campaign`, language, screen size, touch or not, visible time until the game was ready, the step that its opening had reached (`stage`: page, files, coast, people, town or ready), seconds visible, pictures a second, who they play as (`own` for any avatar), the most other players online, seconds at each stop (`journeys.stop`) and how often they did what (`VISITS.did("photo")`).
 - **What is not:** names, positions, avatars, cookies, or a number that lasts longer than one page load. `localStorage` holds `visits-game` and `visits-website` with two dates and a count each.
 - **Off** when the browser sends Global Privacy Control or Do Not Track, or with the switch in Pause and at the bottom of the website. Switching it off also deletes the dates. Automated browsers are not counted.
 - To test on your own machine, name a receiver: `/?visits=http://127.0.0.1:8796`. Without it a local copy sends nothing.
@@ -581,6 +594,8 @@ python3 -m venv /tmp/malta-tools
 Google's satellite pictures are not a source: its [terms](https://cloud.google.com/maps-platform/terms/maps-service-terms) forbid tracing or digitising them. No photo and no survey tile is shipped with the game, only the values taken from them.
 
 Keep the [data credits and licence links](../public/world/malta/credits.txt) with the files. Raise the version of each changed file in `MALTA_FILES` at the top of `index.html`. Check each arrival, including the pub doorway and Mosta square, as changed outlines can take up the space.
+
+**Last: the first part.** After every change of `islands`, `streets`, `roofs`, `canopy` or `land`, run `python tools/split-malta.py` (needs Pillow). It cuts `start.bin.gz` and `compact/land.webp` out of them. Then raise the numbers behind `?v=` in `MALTA_FILES`. The game compares nothing here: with an old first part, houses near Paceville would change after some seconds.
 
 ## Adding a place
 

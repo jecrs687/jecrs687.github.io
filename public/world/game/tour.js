@@ -97,6 +97,7 @@ const tour = (() => {
     const next = upNext();
     return [
       head(score(), "", cross()),
+      ...(note ? [make("p", { textContent: note })] : []),
       make("div", {}, ...(next ? [key("Next: " + next.name, () => go(next), "main", "N")] : []), key("All places", () => show("places"))),
     ];
   }
@@ -153,8 +154,13 @@ const tour = (() => {
   async function go(s) {
     if (busy) return;
     end("done");
+    if (!malta.whole()) {
+      note = `Loading ${s.name}…`; // right after the start the map of this place may still be on its way
+      show(page);
+    }
     try {
       if (!(await journeys.go(s.id))) return;
+      note = "";
       reach(s);
       show("next");
     } catch (e) {

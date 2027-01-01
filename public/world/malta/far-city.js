@@ -785,6 +785,11 @@ const farCity = (() => {
       fragmentShader:s.fragmentShader.replace("void main() {","void main() {\n    float vD=distance(vW,cameraPosition);\n    if(length(vW.xz-cameraPosition.xz)<uAir.z*.97) discard;").replace("varying float vD;","")}));
     water.position.y=sea.position.y; water.frustumCulled=false; water.renderOrder=-7;
   }
+  // The rest of the map has arrived. Squares beside it were drawn without what reaches over their edge.
+  function refresh() {
+    lastX=1e9; streets.clear();
+    for(const t of known) if(t.edge) t.detail=-1;
+  }
   function show(on) { if(!stamp || !!stamp.parent===on) return; for(const m of [stamp,water]) on?scene.add(m):scene.remove(m); }
   // Picks the square that is most missed. Returns how many are not there at all.
   function plan(x,z) {
@@ -792,6 +797,7 @@ const farCity = (() => {
     for(const t of known) {
       const d=away(t,x,z);
       t.away=d;
+      if(malta.late(t.i,t.j)) continue;   // not there yet
       if(d>PICTURE.city) { if(d>PICTURE.city+SIDE && t.meshes.length) forget(t); continue; }
       const want=wish(t,d);
       if(want===t.detail) continue;
@@ -802,12 +808,13 @@ const farCity = (() => {
     plan.best=best;
     return left;
   }
+  let missing=0;   // squares in sight that are not drawn at all
   function work(x,z,budget) {
     const until=performance.now()+budget;
     do {
       if(!job) {
         plan(x,z);
-        if(!plan.best) return 0;
+        if(!plan.best) return missing=0;
         const t=plan.best;
         job={t,want:t.want,run:make(t,t.want)};
       }
@@ -815,23 +822,25 @@ const farCity = (() => {
       if(r.done) {
         const {t,want}=job;
         forget(t); t.meshes=r.value; t.detail=want; job=null;
+        t.edge=[-1,0,1].some(a=>[-1,0,1].some(b=>malta.late(t.i+a,t.j+b)));
         for(const m of t.meshes) scene.add(m);
       }
     } while(performance.now()<until);
-    return plan(x,z);
+    return missing=plan(x,z);
   }
-  // On arrival: all that can be seen from here before the picture opens.
-  async function arrive(x,z) {
+  // On arrival: all that can be seen from here before the picture opens. At the very beginning only what stands close by,
+  // so that nobody waits for it; the rest comes up out of the haze in the first seconds.
+  async function arrive(x,z,quick=false) {
     if(x<8000) return;
     if(!known.length) begin();
-    for(let i=0;i<120 && work(x,z,24);i++) await frameDone();
+    for(let i=0;i<120 && work(x,z,24) && !(quick && plan.best?.away>160);i++) await frameDone();
   }
   function step() {
     const {x,z}=RIG.position, on=x>8000 && known.length>0;
     show(on);
     U.uAir.value.set(x>8000?PICTURE.clear*WEATHER.clear():0,PICTURE.city,Math.max(RF*.8,RF-26));
     if(!on) return clear();
-    if(job || Math.hypot(x-lastX,z-lastZ)>30 || plan.best) { lastX=x;lastZ=z; work(x,z,LOW?1.6:2.6); }
+    if(job || Math.hypot(x-lastX,z-lastZ)>30 || plan.best) { lastX=x;lastZ=z; work(x,z,(LOW?1.6:2.6)*(missing?2.5:1)); }
     water.position.x=x; water.position.z=z; water.updateMatrix(); water.updateMatrixWorld();
   }
   function draw() {
@@ -844,5 +853,5 @@ const farCity = (() => {
     for(const t of known) if(t.meshes.length) for(const m of t.meshes) if(m.grove) m.visible=t.away<U.uAir.value.z; else if(m.lamp) m.visible=night;
   }
   ON.step.push(step); ON.draw.push(draw);
-  return {arrive,squares,stats:()=>({made:known.filter(t=>t.meshes.length).length,busy:!!job})};
+  return {arrive,refresh,squares,stats:()=>({made:known.filter(t=>t.meshes.length).length,busy:!!job})};
 })();

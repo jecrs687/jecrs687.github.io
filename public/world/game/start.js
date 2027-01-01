@@ -423,7 +423,7 @@ rehearse.seen = new Set();
   setLevel(level);
   const start = await journeys.initial(startAt());
   put0(start);
-  await settle(start.at[0], start.at[1], u => worldLoad(0.68 + 0.3 * u, "Planting trees and painting houses"));
+  await settle(start.at[0], start.at[1], u => worldLoad(0.68 + 0.3 * u, "Planting trees and painting houses"), true);
   for (const o of scene.children) if (o.isInstancedMesh) crowds.push(o);
   RIG.traverse(o => {
     const live = o.updateMatrixWorld;
@@ -442,6 +442,8 @@ rehearse.seen = new Set();
   await frameDone();
   worldReady();
   arrive(start);
+  // The rest of Malta comes while people play. What needs it earlier asks for it again.
+  if (start.at[0] > 8000) setTimeout(() => malta.gather().catch(() => {}), 1500);
   together.begin().then(() => {
     if (start.at[0] < 700 && RIG.position.x < 700) opening();
     tour.begin();

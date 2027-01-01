@@ -160,7 +160,7 @@ $("map").onclick = e => {
   if (e.target === $("map")) $("map").close();
 };
 const frameDone = () => new Promise(r => requestAnimationFrame(r));
-async function settle(x, z, tick) {
+async function settle(x, z, tick, quick) {
   let first = 0;
   for (let i = 0; i < 900; i++) {
     const left = stream(x, z, 26);
@@ -169,7 +169,7 @@ async function settle(x, z, tick) {
     if (!left && i > 1) break;
     await frameDone();
   }
-  await farCity.arrive(x, z);
+  await farCity.arrive(x, z, quick);
 }
 async function travel(P) {
   $("map").close();
