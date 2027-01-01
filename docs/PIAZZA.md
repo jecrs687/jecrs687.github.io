@@ -9,7 +9,7 @@
 | Setts | The mapped pedestrian area on [OpenStreetMap](https://www.openstreetmap.org/#map=19/35.92364/14.48955). Pattern and dividing courses from the 2017 photograph listed below. |
 | Seaview Apartments, over the old Burger King | A 2014 and a 2017 photograph for the façade. [Trident Estates](https://whoswho.mt/en/discussions-under-way-over-future-of-unsafe-paceville-building) and [TVMnews](https://tvmnews.mt/en/news/bca-closes-paceville-road-as-seaview-apartments-faces-collapse/) for its state: restaurant gone, flats evacuated in August 2026, part of Wilġa shut to traffic in October, [concrete blocks](https://newsbook.com.mt/en/bca-moves-to-stabilise-evacuated-paceville-block-after-owners-ignore-warnings/) in front. |
 | Grey corner building | The same two photographs. Tenants from OpenStreetMap and current listings. |
-| Mercury House | Its mapped outline and photographs of 2023. The open paving in front follows a September 2024 aerial photograph. |
+| Mercury House | The outline in [Mercury Tower](MERCURY.md) and photographs of 2023 and 2025. The open paving in front follows a September 2024 aerial photograph. |
 | Two hoarded sites on St George's Road | [Reports of the collapse of 4 December 2026](https://newsbook.com.mt/en/bca-suspends-works-at-other-sites-linked-to-paceville-collapse/) at the former Funland, opposite Mercury and next to the Estilo site. |
 
 Estimates: the exact plots of the two building sites, the arrangement of the blocks, fence and props, the course of the crack, the bare fascia, the present shopfront colours, and the planters before Mercury House. No report confirms that Wilġa has reopened to cars, so the game keeps it closed. People can walk past the barrier on both sides.
@@ -60,7 +60,8 @@ file's coordinates are metres from (40600,19500).
 
 | Part | Source |
 | --- | --- |
-| Lower and Upper Piazza, shopping building, hotel outline, footpaths, roads | [OpenStreetMap](https://www.openstreetmap.org/relation/21255541), read on 30 December 2026 |
+| Lower and Upper Piazza, shopping building, hotel outline | The floor plan and aerial photo described in [Mercury Tower](MERCURY.md) |
+| Footpaths, roads | [OpenStreetMap](https://www.openstreetmap.org/relation/21255541), read on 30 December 2026 |
 | Steps, broad stair, terrace entrance, stone seats, banded bollards, potted olives, bronze figure | Photograph of April 2024 |
 | Curved white panels, glass guards, hotel floors | Photographs of April 2024 and January 2025 |
 | Exchange front | Photographs of May 2023 |

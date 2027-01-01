@@ -444,6 +444,7 @@ rehearse.seen = new Set();
   arrive(start);
   together.begin().then(() => {
     if (start.at[0] < 700 && RIG.position.x < 700) opening();
+    tour.begin();
   });
   act(WAVE);
   setTimeout(() => {

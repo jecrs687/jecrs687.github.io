@@ -16,7 +16,7 @@ Arcade railings and café seating with canvas parasols flank the open route in [
 
 ## Mercury Tower (`mercury`)
 
-The north-facing Mercury House frontage adds pilasters, arched openings and a pediment in front of the old wing. The bay spacing and relief are estimates. The tower follows the [published twelve-degree rotation above the ninth floor](https://propertymalta.org/wp-content/uploads/2019/10/MPA_2019_Digiedition_lowspreads.pdf#page=16). The ribs separate over the recessed transfer floors. The spacing of the split and the proportions of the end balconies are estimates. [Visual reference](https://timesofmalta.com/article/watch-first-phase-malta-tallest-building-mercury-towers-opens.1066521).
+The tower, Mercury House, the squares and the hotel are described in [Mercury Tower](MERCURY.md).
 
 ## Portomaso Business Tower (`portomaso`)
 

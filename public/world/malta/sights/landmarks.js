@@ -10,7 +10,7 @@ function maltaRoof(f,base,standard) {
   }
   if(f.monument) return groundH(f.monument.x,f.monument.z)+f.monument.h;
   if(f.site==="point") return 27.2;
-  if(f.site==="mercury") return 148;
+  if(f.site==="mercury") return mercuryTower.top;
   if(f.site==="podium") return 33.6;
   if (isMosta(f)) return base+55;
   if (isStJohns(f)) return 68;
@@ -22,6 +22,7 @@ const mostaSteps=[0,1,2,3,4,5].map(j=>({w:36.7-j*.26, d:13.46-j*.48, z:29.73-j*.
 // foot of the domes and towers. `top` is the highest part of the building.
 function maltaDeck(f,top) {
   if(isMosta(f)) return mostaPlace.y()+13.4;
+  if(f.site==="mercury") return mercuryTower.foot;   // people walk through under it: its solids do the rest
   return top-(f.parapet||0);
 }
 // The terraces of the forts are bare rock, dust and dry weeds, each a little different. Drawn as rough ground (tag 29).

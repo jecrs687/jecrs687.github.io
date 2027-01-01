@@ -9,7 +9,7 @@ const maltaGuide = (() => {
   }
   add("Sliema & St Julian’s",[
     ["point","The Point Shopping Mall",42586,21406,42568.4,21389.2,-.17,"Walk under the limestone arcade or fly up to the rooftop football pitch."],
-    ["mercury","Mercury Tower",40615,19596,40591.45,19644.75,-.625,"Look above Mercury House for the twisting white ribs."],
+    ["mercury","Mercury Tower",40627,19604,40599.2,19657.3,-.625,"Look above Mercury House for the twisting white ribs."],
     ["portomaso","Portomaso Business Tower",40907,19779,40868,19757,-.55,"Look up at the glass tower from the forecourt of the hotel. The marina lies down the steps behind you."],
     ["paceville","Paceville",40577.8,19527.4,40610,19564,-.078,"Dance crowds gather on St George’s Road at night. Turn around for Santa Rita Steps."],
     ["spinola","Spinola Bay",40706.6,20090,40716,20008,-.023,"Fishing boats lie below the café arches. The upside-down LOVE letters stand to your left."],

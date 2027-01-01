@@ -1,19 +1,22 @@
 // Mercury's two squares, the shops and the hotel around them, and the towers
 // at the roundabout, as they stood in 2026. Plan coordinates are metres from
-// (40600,19500) and come from OpenStreetMap. Heights come from photographs.
+// (40600,19500). Heights come from photographs. docs/MERCURY.md has the sources.
 "use strict";
 const mercury=(()=>{
   const X=40600,Z=19500, both=[-1,1];
   const white="#e8e4da",shade="#cfcac0",slab="#c9c2b4",deep="#121a1f",steel="#8d9499",clear="#a9bfc6";
   const LOW_Y=26.75, HIGH_Y=30.5;   // the two squares
-  const square=[[34.8,136.1],[27.8,139.5],[23.5,144],[20.1,144.9],[17,146.6],[19.7,157.3],[13.6,174.3],[29,182.5],[45.2,172.2],[44.9,169.9]];
-  const upper=[[29,182.5],[13.6,174.3],[-1,171.7],[-6.8,182.3],[-8.9,186.2],[-3.7,196.5],[1.3,201.6],[5.5,205.2],[39.2,209.4]];
-  const mall=[[-8.9,186.2],[-17.6,168.7],[-5.5,156],[5.1,144.7],[14.9,134.4],[20.1,144.9],[17,146.6],[19.7,157.3],[13.6,174.3],[-1,171.7],[-6.8,182.3]];
-  const shops=[[5.5,205.2],[39.2,209.4],[29,182.5],[49.4,169.6],[69.1,237.9],[9.1,233.3],[2.7,231.7]];
-  const hotel=[[5.5,205.2],[-3.7,196.5],[-8.9,186.2],[-17.6,168.7],[-24.4,162.3],[-37.8,175.8],[-28.6,206.8],[-24.9,212.9],[-22.5,217],[-14.9,223.6],[-7.2,228.4],[2.7,231.7]];
-  const suites=[[-1.9,204.4],[-17.5,178.8],[-32.1,187.6],[-16.5,213.2]];
+  // From the ground-floor plan in the towers' design manual, laid over the 2018 aerial photo.
+  const square=[[33,142],[31.3,148],[32.5,153.5],[35,161],[38.2,167],[41.5,171.6],[27,168.6],[20.5,172.6],[20,171.2],[13,171.6],[8,172.8],[0,176],[-8,179],[-10,179.2],[-13,178],[-14.5,178],
+    [-17.5,175.5],[-28,166.5],[-31,158],[-30.5,152],[-17,145.3],[-8,137],[-4,133],[1.5,131],[5.2,140.6],[12,135.7],[20.6,146.6],[26.8,144],[27.9,142.2]];
+  // The edge of the upper square, over the glass front of the mall, from the hotel to the broad stair.
+  const brow=[[-14.5,178],[-13,178],[-10,179.2],[-8,179],[-4,177.6],[0,176],[4,174.3],[8,172.8],[13,171.6],[17,171.1],[20,171.2],[20.5,172.6]];
+  const upper=[...brow,[30.2,180.2],[36,195.6],[23,204.4],[9,203.2],[4.6,203],[-10.3,192.6],[-12.6,188.5]];
+  const shops=[[30.2,180.2],[46.1,169],[70,233],[66.5,232.5],[4.2,226.8],[9,203.2],[23,204.4],[36,195.6]];
+  const hotel=[[-17.5,175.5],[-14.5,178],[-12.6,188.5],[-10.3,192.6],[4.6,203],[5,206],[.6,225],[-2,226],[-13,222.6],[-20.5,216.8],[-29,206],[-36,173],[-28,166.5]];
+  const suites=[[2.7,211.9],[-12.9,186.3],[-27.5,195.1],[-11.9,220.7]];
   const vita=[[67.2,192],[77.9,192],[85.4,218.3],[77,218]];
-  const plots=[["low",square,LOW_Y,8],["mall",mall,HIGH_Y,8],["high",upper,HIGH_Y,8],["shops",shops,57.2,8],["hotel",hotel,47.2,4],["suites",suites,99.6,4],["vita",vita,56.4,4]];
+  const plots=[["low",square,LOW_Y,8],["high",upper,HIGH_Y,8],["shops",shops,57.2,8],["hotel",hotel,47.2,4],["suites",suites,99.6,4],["vita",vita,56.4,4]];
 
   // The map layer in the game still held the houses cleared for Mercury.
   const at=(f,x,z)=>Math.abs(f.x0-X-x)<.06 && Math.abs(f.z0-Z-z)<.06;
@@ -36,9 +39,9 @@ const mercury=(()=>{
   // ---------- outlines with rounded corners ----------
   // Every loop runs so that its outside is on the left of a walker looking
   // down on the map with z to the south: walls made from it face outwards.
+  const corners=p=>p.reduce((a,[x,z],i)=>{const [c,d]=p[(i+1)%p.length];return a+x*d-z*c;},0)>0?p.slice().reverse():p;
   function loop(points,radius,off=0,steps=4) {
-    let p=points;
-    if(p.reduce((a,[x,z],i)=>{const [c,d]=p[(i+1)%p.length];return a+x*d-z*c;},0)>0) p=p.slice().reverse();
+    const p=corners(points);
     const n=p.length,edge=i=>{
       const [a,b]=p[i],[c,d]=p[(i+1)%n],l=Math.hypot(c-a,d-b),u=(c-a)/l,v=(d-b)/l;
       return [a-v*off,b+u*off,u,v,l];
@@ -165,13 +168,13 @@ const mercury=(()=>{
     balcony(m,shops,5.8,57.1,0,.9,near);
     const roof=loop(shops,5,-1.4,s);
     flat(m,roof,57.24,"#d2cec4",12);
-    services(m,38,221,57.3,.1,near);services(m,43,191,57.3,-.32,near);
+    services(m,38,217,57.3,.1,near);services(m,46,190,57.3,-.32,near);
     // The white frame which carries on over the roof terrace.
     const frame=loop(shops,5.8,-1.2,s),inner=loop(shops,5.8,-1.75,s);
     ring(m,frame,frame,60.1,60.5,white);ring(m,frame,inner,60.5,60.5,white);ring(m,inner,frame,60.1,60.1,shade);
     for(const c of chords(inner,near?9:18)) m.box(.24,3,.24,white,c.a[0],57.2,c.a[1],{ry:c.ry});
-    wall(m,[49.4,169.6],[29,182.5],.5,35.1,.22,m=>letters(m,"BARLOWES",1.3,"#f4f1e8",0,0,0,NIGHT));
-    for(const [a,b,t,y,word,h] of [[[5.5,205.2],[39.2,209.4],.2,33.9,"BOSS",.8],[[39.2,209.4],[29,182.5],.5,33.9,"CALVIN KLEIN",.6],[[69.1,237.9],[49.4,169.6],.3,27.9,"MERCURY",.8]])
+    wall(m,[46.1,169],[30.2,180.2],.5,35.1,.22,m=>letters(m,"BARLOWES",1.3,"#f4f1e8",0,0,0,NIGHT));
+    for(const [a,b,t,y,word,h] of [[[9,203.2],[23,204.4],.5,33.9,"BOSS",.8],[[36,195.6],[30.2,180.2],.5,33.9,"CALVIN KLEIN",.6],[[70,233],[46.1,169],.3,27.9,"MERCURY",.8]])
       wall(m,...(facing(a,b)?[a,b]:[b,a]),t,y,.32,m=>letters(m,word,h,"#f1eee6",0,0,0,NIGHT));
   }
   // Does the wall from a to b face away from the shops' own middle?
@@ -191,11 +194,12 @@ const mercury=(()=>{
       if(near) { ring(m,f,f,y+.1,y+1.1,clear,2);for(const c of chords(loop(hotel,4,-.45,s),4.8)) m.box(.12,3.4,1.1,"#4b5356",c.a[0],y,c.a[1],{ry:c.ry}); }
     }
     ring(m,back,edge,45.8,45.8,shade);ring(m,edge,edge,45.8,47.2,white);if(near) { joints(m,edge,45.8,1.4);joints(m,edge,34.2,1.1); }ring(m,edge,back,47.2,47.2,slab,24);
-    const steps=s+1;
-    ring(m,edge,edge,35.3,45.8,white,0,i=>i%steps!==s && [0,3,4,5,8].includes(Math.floor(i/steps)));
+    // White posts close the frame at the corners in view of the squares and the streets.
+    const steps=s+1,posts=new Set(corners(hotel).flatMap(([x,z],i)=>[-14.5,-10.3,4.6,.6,-20.5,-36].includes(x)?[i]:[]));
+    ring(m,edge,edge,35.3,45.8,white,0,i=>i%steps!==s && posts.has(Math.floor(i/steps)));
     flat(m,back,47.22,"#bdb6a8",12);
     if(near) for(let i=0;i<26;i++) { const c=chords(loop(hotel,3.4,-2.2,3),5.4)[i];if(c) m.blob(.8,.55,.8,i%2?"#56713a":"#6c8547",c.x,47.7,c.z,{glow:6}); }
-    wall(m,[-28.6,206.8],[-14.9,223.6],.5,28.2,.4,m=>{
+    wall(m,[-29,206],[-20.5,216.8],.5,28.2,.6,m=>{
       m.box(9,.3,3.4,white,0,1.6,1.7,{trim:3});letters(m,"ME",1.2,"#f5f2ea",0,2.7,3.3,NIGHT);for(const e of both) m.box(.07,.85,.07,"#c9c5bc",e*.5,1.88,3.3);
     });
   }
@@ -215,23 +219,33 @@ const mercury=(()=>{
     ring(m,g,g,103.1,103.5,white);ring(m,g,h,103.5,103.5,white);ring(m,h,g,103.1,103.1,shade);
     for(const c of chords(h,near?6:12)) m.box(.18,3.8,.18,white,c.a[0],99.4,c.a[1],{ry:c.ry});
   }
+  // The glass front of the mall under the brow of the upper square, with its tall blue screen.
   function drawMall(m,near) {
-    const s=3,line=loop(mall,1.2,-.9,s),edge=loop(mall,1.4,.25,s);
-    glazing(m,line,25.4,4.4,near?2.4:4.8,near,{lit:.55,frame:"#101315",colours:["#3a474c","#455257","#323e42","#50595a"]});
-    ring(m,line,edge,29.8,29.8,"#55585a");ring(m,edge,edge,29.8,HIGH_Y,"#b4b1a9",24);
-    flat(m,edge,HIGH_Y,slab,24);
-    if(!near) return;
-    // The way in below the terrace, with its tall blue screen.
-    const a=[19.7,157.3],b=[16.2,167];
-    wall(m,b,a,.5,LOW_Y,-.75,(m,l)=>{
-      m.pane(l-1.4,2.75,"#d8b57f",0,.05,.02,{glow:NIGHT,trim:5});
-      for(let i=-2;i<=2;i++) m.box(.09,2.85,.14,"#101315",i*1.7,0,.06);
-      m.box(l-1,.12,.3,"#101315",0,2.8,.06);
-      m.box(1.5,2.9,.22,"#0e1013",2.9,0,.5);m.pane(1.3,2.65,"#2f73e6",2.9,.13,.63,{glow:ALWAYS});
-      letters(m,"MERCURY",.42,"#f4f1e8",-.6,3.22,1.05,NIGHT);
+    for(let i=1;i+1<brow.length;i++) {
+      // Seen from the lower square these walls run from east to west.
+      const b=brow[i-1],a=brow[i],l=Math.hypot(a[0]-b[0],a[1]-b[1]),n=Math.max(1,Math.round(l/1.5));
+      wall(m,b,a,.5,LOW_Y,0,m=>{
+        const side=facesLow(b,a)?1:-1;
+        m.box(l+.1,.75,.3,"#d9d5cb",0,HIGH_Y-LOW_Y-.75,side*-.15,{trim:3});
+        m.box(l+.1,.08,1.1,"#4b4d4d",0,HIGH_Y-LOW_Y-.8,side*-.7);
+        for(let j=0;j<n;j++) {
+          const u=(j+.5)*l/n-l/2,lit=(i*3+j)%4===1;
+          m.pane(l/n-.08,2.9,lit?"#c9a873":["#3a474c","#455257","#323e42"][(i+j)%3],u,0,side*-1,{ry:side<0?Math.PI:0,glow:lit?NIGHT:2});
+          if(near) m.box(.08,2.9,.14,"#101315",u-l/n/2,0,side*-.96);
+        }
+      });
+    }
+    wall(m,[13,171.6],[8,172.8],.35,LOW_Y,0,m=>{
+      const side=facesLow([13,171.6],[8,172.8])?1:-1;
+      m.box(1.5,2.9,.22,"#0e1013",0,0,side*-.72);m.pane(1.3,2.65,"#2f73e6",0,.13,side*-.58,{ry:side<0?Math.PI:0,glow:ALWAYS});
     });
-    m.box(3,3,2.7,"#edebe5",9.6,HIGH_Y,163.6,{ry:.34,trim:3});m.pane(1.1,2.1,"#59666b",10.9,HIGH_Y+.05,164.1,{ry:1.91,glow:2});
+    // A white lift house, and the sunken three-sided pool in the paving.
+    m.box(3,3,2.7,"#edebe5",13.6,HIGH_Y,176.3,{ry:.34,trim:3});m.pane(1.1,2.1,"#59666b",14.9,HIGH_Y+.05,176.8,{ry:1.91,glow:2});
+    flat(m,[[1.3,180.2],[13.3,175.4],[8.8,191]],HIGH_Y+.035,"#efebe2",24);
+    flat(m,[[2.2,180.5],[12.6,176.5],[8.6,189.2]],HIGH_Y+.05,"#3f8fb5",4);
   }
+  // Does the wall from a to b look at the lower square?
+  const facesLow=(a,b)=>inPoly(square,(a[0]+b[0])/2-(b[1]-a[1])/Math.hypot(b[0]-a[0],b[1]-a[1])*.4,(a[1]+b[1])/2+(b[0]-a[0])/Math.hypot(b[0]-a[0],b[1]-a[1])*.4);
   function inlay(m,poly,y,dx,dz,step,w,col,shift=0) {
     // Straight joints across a flat shape, cut to its outline.
     const l=Math.hypot(dx,dz),u=dx/l,v=dz/l,q=poly.map(([x,z])=>[x*u+z*v,-x*v+z*u]),lo=Math.min(...q.map(p=>p[1])),hi=Math.max(...q.map(p=>p[1]));
@@ -248,9 +262,29 @@ const mercury=(()=>{
     }
   }
   const pavingTone="#c9c1b3";
-  function drawSquare(m,near,poly,y) {
-    ring(m,loop(poly,.01,0,1),loop(poly,.01,0,1),y-2.6,y,"#b9b2a4",24);
+  // Broad pale bands run from the legs of the tower in hooks across the square.
+  const bands=[[[21.9,152.6],[26,157.5],[33,161],[36.4,166]],[[15,157.9],[19,163],[22,164],[28,161.4],[36,166]],[[8,163],[13,169],[15.5,169.3],[28,164.8],[38,169.6]],
+    [[1.1,168],[5,172.3],[8.5,172.4],[13,171]],[[-5.8,173],[-3,176],[0,175.6]],[[11.6,136.4],[8.5,134.5]],[[4,141.6],[-1,136.5],[-3,134]],[[-3,146.6],[-8,141],[-9.5,139]],[[-10,151.7],[-16,146]],[[-16.9,156.7],[-23,150.5],[-26,150.5]],[[-24.5,162.4],[-28.5,160],[-30,157]]];
+  function band(m,line,y,w,col) {
+    // Rounded through its corners: each piece of the line is cut into short chords.
+    const p=[line[0]];
+    for(let i=1;i+1<line.length;i++) for(let j=0;j<=4;j++) {
+      const t=j/4,r=1-t,a=line[i-1],b=line[i],c=line[i+1],q=k=>r*r*lerp(a[k],b[k],.55)+2*r*t*b[k]+t*t*lerp(b[k],c[k],.45);
+      p.push([q(0),q(1)]);
+    }
+    p.push(line.at(-1));
+    const k=m.n,rgb=rgbOf(col);
+    m.room(2*p.length,6*p.length);
+    p.forEach(([x,z],i)=>{
+      const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/l*w,v=(b[1]-a[1])/l*w;
+      m.v(x+v,y,z-u,...rgb,24);m.v(x-v,y,z+u,...rgb,24);
+      if(i) { const f=k+2*i;m.t(f-2,f-1,f);m.t(f-1,f+1,f); }
+    });
+  }
+  function drawSquare(m,near,poly,y,deep=2.6) {
+    ring(m,loop(poly,.01,0,1),loop(poly,.01,0,1),y-deep,y,"#b9b2a4",24);
     flat(m,poly,y,pavingTone,24);
+    if(poly===square) for(const line of bands) { band(m,line,y+.016,.74,"#8f8a80");band(m,line,y+.02,.66,"#e6e1d6"); }
     if(!near) return;
     inlay(m,poly,y+.008,.2825,.9593,.62,.008,"#a39c8f");
     inlay(m,poly,y+.009,.9593,-.2825,1.24,.008,"#a39c8f",.3);
@@ -263,7 +297,10 @@ const mercury=(()=>{
     for(const y of [27.2,49.4]) { ring(m,line,out,y,y,shade);ring(m,out,out,y,y+1,"#e3e1da");ring(m,out,line,y+1,y+1,"#e3e1da"); }
     const list=chords(out,near?7.2:14.4);
     list.forEach((c,i)=>m.box(i%3?.34:1.3,22.4,.5,i%3?"#d9d7cf":"#dccdae",c.a[0],27.6,c.a[1],{ry:c.ry,trim:3}));
-    flat(m,line,f.top-f.parapet,"#c9c3b6",12);services(m,-24,129,49.9,.9,near);
+    flat(m,line,f.top-f.parapet,"#c9c3b6",12);services(m,-28,128,49.9,.6,near);
+    // A pale terrace with a row of clipped trees towards the tower.
+    flat(m,[[-38,146.5],[-15,139.3],[-8.6,130],[-9.6,126],[-17.5,134.5],[-38.6,142]],49.84,"#dfd8c9",24);
+    for(let i=0;i<7;i++) { const t=i/6,x=lerp(-36,-11,t),z=lerp(144.3,131.5,t*t*.45+t*.55);m.cyl(.5,.42,.6,near?10:6,"#d6d0c4",x,49.84,z);m.blob(.85,.85,.85,i%2?"#56713a":"#647b47",x,51.1,z,{glow:6}); }
   }
   // The sixteen-floor Pendergardens tower: dark glass, white uprights.
   function drawPender(m,near,f,floors,base,round) {
@@ -322,7 +359,7 @@ const mercury=(()=>{
     if(!f.mer) return false;
     const before=[m.x+m.ox,m.y,m.z+m.oz,m.ry];
     m.at(X,0,Z,0);
-    ({low:()=>drawSquare(m,near,square,LOW_Y),high:()=>drawSquare(m,near,upper,HIGH_Y),mall:()=>drawMall(m,near),shops:()=>drawShops(m,near),
+    ({low:()=>drawSquare(m,near,square,LOW_Y),high:()=>{ drawSquare(m,near,upper,HIGH_Y,.7);drawMall(m,near); },shops:()=>drawShops(m,near),
       hotel:()=>drawHotel(m,near),suites:()=>drawSuites(m,near),vita:()=>drawVita(m,near),exchange:()=>drawExchange(m,near,f),
       deck:()=>drawDeck(m,near,f),pender:()=>drawPender(m,near,f,16,28.4),block16:()=>drawPender(m,near,f,11,28.2,true)})[f.mer]();
     m.at(...before);
@@ -330,24 +367,31 @@ const mercury=(()=>{
   }
 
   // ---------- steps, furniture and trees ----------
-  const step=(a,b,out0,out1,top)=>{
-    // A tread along the edge a-b, lying out0 to out1 metres outside it.
-    const l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/l,v=(b[1]-a[1])/l,o=(out0+out1)/2,ry=Math.atan2(-v,u);
-    const x=X+(a[0]+b[0])/2-v*o,z=Z+(a[1]+b[1])/2+u*o,d=out1-out0;
-    W3D.plat(x,z,l,d+.04,ry,top);
-    return {x,z,l,d,ry,top};
-  };
-  function flight(treads) {
-    const o=treads[treads.length>>1];
-    const lay=()=>m=>treads.forEach((t,i)=>{
-      const x=t.x-o.x,z=t.z-o.z;
-// Warm light from the sunny paving reaches the risers, so their
-      // stone is a cooler grey than the treads.
-      m.box(t.l,.77,t.d+.02,i%2?"#bcc3c9":"#b5bdc4",x,t.top-.8,z,{ry:t.ry,shade:1});
-      m.box(t.l,.03,t.d+.04,i%2?"#ddd6c9":"#d6cfc1",x,t.top-.03,z,{ry:t.ry,shade:.9});
+  // Steps of any shape: each row is the line of an edge, from the top one down, and `tops` the height of every tread between two rows.
+  function terraces(rows,tops) {
+    const O=rows[rows.length>>1][0];
+    const draw=m=>tops.forEach((top,i)=>{
+      const A=rows[i],B=rows[i+1],n=A.length,tone=rgbOf(i%2?"#ddd6c9":"#d6cfc1"),rise=rgbOf(i%2?"#bcc3c9":"#b5bdc4"),down=(tops[i+1]??top-.4)-.25;
+      const k=m.n;
+      m.room(6*n,24*n);
+      for(const [L,y,c] of [[A,top,tone],[B,top,tone],[B,top,rise],[B,down,rise]]) for(const [x,z] of L) m.v(x-O[0],y,z-O[1],...c,24);
+      for(let j=1;j<n;j++) {
+        // Which way the row runs decides which side is up.
+        const a=A[j-1],b=A[j],c=B[j-1],way=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0;
+        const face=(p,q,r)=>way?m.t(p,q,r):m.t(p,r,q);
+        for(const f of [k,k+2*n]) { face(f+j-1,f+j,f+n+j-1);face(f+j,f+n+j,f+n+j-1); }
+      }
     });
-    W3D.put(o.x,o.z,lay(),lay(),{y:0});
+    W3D.put(X+O[0],Z+O[1],draw,draw,{y:0});
+    tops.forEach((top,i)=>{
+      for(let j=1;j<rows[i].length;j++) {
+        const [a,b,c,d]=[rows[i][j-1],rows[i][j],rows[i+1][j-1],rows[i+1][j]],p=[(a[0]+c[0])/2,(a[1]+c[1])/2],q=[(b[0]+d[0])/2,(b[1]+d[1])/2];
+        const l=Math.hypot(q[0]-p[0],q[1]-p[1]),deep=(Math.hypot(a[0]-c[0],a[1]-c[1])+Math.hypot(b[0]-d[0],b[1]-d[1]))/2;
+        W3D.plat(X+(p[0]+q[0])/2,Z+(p[1]+q[1])/2,l+.1,deep+.06,Math.atan2(p[1]-q[1],q[0]-p[0]),top);
+      }
+    });
   }
+  const between=(A,B,n)=>Array.from({length:n+1},(_,k)=>A.map((p,i)=>[lerp(p[0],B[i][0],k/n),lerp(p[1],B[i][1],k/n)]));
   // An olive in one of the tall grey egg-shaped pots.
   function olive(x,z,s,seed) {
     W3D.put(X+x,Z+z,(m,near=true)=>{
@@ -361,7 +405,7 @@ const mercury=(()=>{
   // One of Zack Ritchie's bronzes: a cheerful figure with a fan of arms.
   function bronze(x,z,ry) {
     W3D.put(X+x,Z+z,m=>{
-      const c="#33271f",d="#403127";
+      const c="#46201c",d="#552822";
       m.box(1.7,.12,1.5,"#6d6962",0,0,0,{trim:3});
       for(const e of both) { m.blob(.24,.14,.36,c,e*.3,.24,.1,{rough:0});m.beam([e*.26,.24,0],[e*.17,1.02,0],.085,d); }
       m.blob(.36,.46,.3,c,0,1.36,0,{rough:0});m.blob(.4,.36,.34,d,0,2.02,.03,{rough:0});m.blob(.1,.08,.1,c,0,2,.38,{rough:0});
@@ -369,7 +413,7 @@ const mercury=(()=>{
         const a=-.35+i*.52,r=.78+.12*(i%2),to=[e*(.24+r*Math.cos(a)),1.5+r*Math.sin(a)+i*.16,.05];
         m.beam([e*.2,1.5+i*.07,0],to,.06,d);m.blob(.2,.2,.18,i%2?c:d,...to,{rough:0});
       }
-    },m=>{ m.blob(.7,1,.4,"#33271f",0,1.4,0,{rough:0}); },{ry,y:LOW_Y});
+    },undefined,{ry,y:LOW_Y});
     W3D.round(X+x,Z+z,.75,2.4,LOW_Y);
   }
   function guard(a,b,y) {
@@ -381,29 +425,86 @@ const mercury=(()=>{
     },m=>m.box(l,1.1,.05,clear,0,0,0,{glow:2}),{ry,y});
     W3D.block(x,z,l,.16,ry,y-.2,y+1.2,false);
   }
+  // The white wall beside the broad stair, with its glass balustrade.
+  function railing(a,b) {
+    const l=Math.hypot(b[0]-a[0],b[1]-a[1]),ry=Math.atan2(a[1]-b[1],b[0]-a[0]),x=X+(a[0]+b[0])/2,z=Z+(a[1]+b[1])/2;
+    const draw=m=>{
+      const face=(y0,y1,o,col,tag)=>{
+        // Both sides of a strip which goes down with the stair.
+        for(const e of both) {
+          const k=m.n,rgb=rgbOf(col);m.room(4,6);
+          for(const [u,h,w] of [[-l/2,0,y0],[l/2,-3.75,y0],[l/2,-3.75,y1],[-l/2,0,y1]]) m.v(u,Math.max(LOW_Y-.1,HIGH_Y+h+w),e*o,...rgb,tag);
+          if(e>0) { m.t(k,k+1,k+2);m.t(k,k+2,k+3); } else { m.t(k,k+2,k+1);m.t(k,k+3,k+2); }
+        }
+      };
+      face(-4.5,.22,.16,"#e6e3da",24);face(.22,1.15,.02,clear,2);
+      m.beam([-l/2,HIGH_Y+.2,0],[l/2,LOW_Y+.2,0],.16,"#efece4");m.beam([-l/2,HIGH_Y+1.17,0],[l/2,LOW_Y+1.17,0],.03,"#d9dcdb");
+    };
+    W3D.put(x,z,draw,draw,{ry,y:0});
+    for(let i=0;i<5;i++) { const t=(i+.5)/5;W3D.block(X+lerp(a[0],b[0],t),Z+lerp(a[1],b[1],t),l/5,.34,ry,LOW_Y-.5,lerp(HIGH_Y,LOW_Y,t)+1.5,false); }
+  }
+  // Behind the tower: a long planter, and the low lift house with a planted roof.
+  function planting() {
+    const a=[-24.5,150.9],b=[-15.6,146.7],l=Math.hypot(b[0]-a[0],b[1]-a[1]),ry=Math.atan2(a[1]-b[1],b[0]-a[0]),x=X+(a[0]+b[0])/2,z=Z+(a[1]+b[1])/2;
+    W3D.put(x,z,(m,near=true)=>{
+      m.box(l,.5,1.5,"#dedad0",0,0,0,{trim:3});
+      for(let i=0;i<(near?16:6);i++) m.blob(.5,.4,.45,["#5c7340","#73884d","#4e6538"][i%3],(hash2(i,3)-.5)*(l-.9),.62,(hash2(i,5)-.5)*.6,{glow:6});
+    },undefined,{ry,y:LOW_Y});
+    W3D.block(x,z,l,1.5,ry,LOW_Y-.5,LOW_Y+.8,false);
+    W3D.put(X-35.3,Z+160.5,(m,near=true)=>{
+      m.box(3,3,6,"#e6e3da",0,-.3,0,{trim:3});m.box(3.3,.3,6.3,white,0,2.7,0,{trim:3});
+      for(const e of both) m.pane(4.6,2.3,"#3c4b52",e*1.52,.1,0,{ry:e*Math.PI/2,glow:2});
+      for(let i=0;i<(near?14:5);i++) m.blob(.55,.35,.55,i%2?"#5c7340":"#73884d",(hash2(i,2)-.5)*2.2,3.1,(hash2(i,7)-.5)*5,{glow:6});
+    },undefined,{ry:-.12});
+    W3D.block(X-35.3,Z+160.5,3.1,6.1,-.12,25,29.2);
+  }
+  // North of Mercury House: a white shell that dips to the ground like a wave, the taxi kiosk and a tall palm.
+  function forecourt() {
+    const wide=17,deep=8.4,high=(u,v)=>3.5+.35*Math.sin(u*5)-3.35*Math.exp(-(((u-.4-.1*v)/.17)**2))*(1-.72*v)-1.1*Math.max(0,u-.8)*5*(1-v)*.4;
+    const bow=(u,v)=>(v-.5)*deep*(1-.3*(2*u-1)**2)+1.2*(2*u-1)**2;
+    W3D.put(X+12.6,Z+103.6,(m,near=true)=>{
+      const I=near?26:10,J=near?8:3,ground=groundH(X+12.6,Z+103.6);
+      for(const under of [0,1]) {
+        const k=m.n,rgb=rgbOf(under?"#cfcbc2":"#f1eee7");
+        m.room((I+1)*(J+1),6*I*J);
+        for(let i=0;i<=I;i++) for(let j=0;j<=J;j++) { const u=i/I,v=j/J;m.v((.5-u)*wide,high(u,v)-under*.22,bow(u,v),...rgb,24); }
+        for(let i=0;i<I;i++) for(let j=0;j<J;j++) {
+          const a=k+i*(J+1)+j,b=a+1,c=a+J+1,d=c+1;
+          if(under) { m.t(a,b,c);m.t(b,d,c); } else { m.t(a,c,b);m.t(b,c,d); }
+        }
+      }
+      // Its edge, and a curved wall of warm timber behind.
+      for(const v of [0,1]) for(let i=0;i<I;i++) { const p=i/I,q=(i+1)/I;m.beam([(.5-p)*wide,high(p,v)-.11,bow(p,v)],[(.5-q)*wide,high(q,v)-.11,bow(q,v)],.125,"#f1eee7"); }
+      const n=near?14:5;
+      for(let i=0;i<n;i++) { const t=(i+.5)/n,x=lerp(-6.4,6.6,t);m.box(13/n+.05,2.9,.16,i%2?"#a8683f":"#9f6039",x,-.3,2.1+.9*Math.sin(t*6),{ry:-.34*Math.cos(t*6),trim:2}); }
+      for(let i=0;near&&i<10;i++) m.blob(.55,.45,.5,i%2?"#56713a":"#6c8547",lerp(-7,7.4,hash2(i,3)),groundH(X+12.6+lerp(-7,7.4,hash2(i,3)),Z+99)-ground+.25,-4.9+.6*hash2(i,8),{glow:6});
+    });
+    W3D.block(X+12.7,Z+106.2,13.2,1.5,0,27,31.6,false);
+    W3D.round(X+14.3,Z+99.9,1.5,1.6);
+    const ry=.454+Math.PI;
+    W3D.put(X+6.6,Z+95.2,(m,near=true)=>{
+      m.box(3,2.5,2.2,"#2b2f33",0,-.2,0,{trim:3});m.box(3.3,.12,3.3,"#eceae4",0,2.35,.5,{trim:3});
+      m.pane(1.7,1.15,"#e8b93c",-.45,.95,1.12,{glow:NIGHT});m.box(.75,1.7,.1,"#e7c12b",1,.1,1.12);m.box(.45,.35,.04,"#2f73e6",1,1.2,1.2,{glow:NIGHT});
+      m.box(2.9,.8,.5,"#141618",0,2.5,1.2);letters(m,"TAXI",.5,"#f4f1e8",0,2.65,1.5,NIGHT);
+      if(near) { for(const e of both) m.beam([e*1.55,0,2.05],[e*1.55,2.4,2.05],.03,steel);m.box(1.7,.06,.35,"#d9d5cb",-.45,.9,1.25); }
+    },undefined,{ry});
+    W3D.block(X+6.6,Z+95.2,3.1,2.3,ry,27,31.2);
+    maltaCanopy.plant("fan",X+25.6,Z+93.2,10.5,{y:groundH(X+25.6,Z+93.2)});
+    W3D.round(X+25.6,Z+93.2,.35,8);
+  }
   function build(row) {
     lots(row);
-    // Long steps from St George's Road. The road falls to the south, so
-    // more of them show at that end.
-    const front=[];
-    for(let k=1;k<=7;k++) front.push(step([44.9,169.9],[34.8-.02*k,136.1-.1*k],.38*(k-1),.38*k,LOW_Y-.15*k));
-    flight(front);
-    for(const [a,b] of [[[34.8,136.1],[27.8,139.5]],[[27.8,139.5],[23.5,144]]]) {
-      const side=[];
-      for(let k=1;k<=5;k++) {
-        const l=Math.hypot(b[0]-a[0],b[1]-a[1]),e=.38*k/l*.55;
-        side.push(step([a[0]-(b[0]-a[0])*e,a[1]-(b[1]-a[1])*e],[b[0]+(b[0]-a[0])*e*.4,b[1]+(b[1]-a[1])*e*.4],.38*(k-1),.38*k,LOW_Y-.15*k));
-      }
-      flight(side);
-    }
-    // The broad flight up to the terrace. It widens towards the shop front.
-    const a=[13.6,174.3],b=[29,182.5],l=Math.hypot(15.4,8.2),t=[15.4/l,8.2/l],up=[];
-    for(let k=1;k<=24;k++) {
-      const d=.34*k;
-      up.push(step([b[0]+t[0]*(d*.55-.1),b[1]+t[1]*(d*.55-.1)],[a[0]-t[0]*(d*.14-.05),a[1]-t[1]*(d*.14-.05)],d-.34,d,HIGH_Y-.15*k));
-    }
-    for(let i=0;i<24;i+=8) flight(up.slice(i,i+8));
-    for(const [p,q] of [[[14.9,134.4],[20.1,144.9]],[[20.1,144.9],[17,146.6]],[[17,146.6],[19.7,157.3]],[[19.7,157.3],[13.7,174]]]) guard(p,q,HIGH_Y);
+    // Long steps from St George's Road. They go round the corner at Mercury House, are widest there and close up
+    // towards the shops, where the road lies lower and more of them show.
+    terraces(between([[27.9,142.2],[33,142],[31.3,148],[32.5,153.5],[35,161],[38.2,167],[41.5,171.6]],[[28,140.1],[38.6,139.4],[39.3,148],[39.8,155],[41,161.5],[42.9,166],[44.6,169.6]],7),Array.from({length:7},(_,k)=>LOW_Y-.15*(k+1)));
+    // Steps to the lane behind the tower.
+    terraces(between([[-28,166.5],[-31,158],[-30.5,152],[-17,145.3],[-8,137]],[[-30,167.3],[-33,158.5],[-32.2,150.6],[-17.7,143.3],[-9.5,135.6]],5),Array.from({length:5},(_,k)=>LOW_Y-.15*(k+1)));
+    // The broad stair to the upper square turns as it climbs along the shop front.
+    terraces(between([[20.5,172.6],[30.2,180.2]],[[27,168.6],[41.5,171.6]],24),Array.from({length:24},(_,k)=>HIGH_Y-.15*(k+1)));
+    // And a narrow one down to Triq Sant'Andrija between the hotel and the shops.
+    terraces(between([[4.6,203.1],[9,203.3]],[[.7,226.4],[4.2,227.4]],30),Array.from({length:30},(_,k)=>HIGH_Y-.15*(k+1)));
+    for(let i=2;i<brow.length;i++) guard(brow[i-1],brow[i],HIGH_Y);
+    railing([20.5,172.6],[27,168.6]);
     // Kerb line: white stone seats, then bollards with yellow bands.
     for(let i=0;i<11;i++) {
       const s=i/10,x=lerp(38.6,47.4,s),z=lerp(135.8,165.6,s),y=groundH(X+x,Z+z);
@@ -416,10 +517,12 @@ const mercury=(()=>{
       W3D.round(X+x,Z+z,.09,1);
     }
     roundabout();
-    olive(33.2,132.6,1.05,1);olive(30.7,134.6,.95,4);
-    bronze(24.4,160.6,1.2);
+    olive(36.2,137.4,1.05,1);olive(33.9,137.7,.95,4);olive(30.4,149.6,.7,7);olive(-25.5,152,.75,3);
+    bronze(28.6,165.6,1.2);
+    planting();
+    forecourt();
     // Round benches and planting at the foot of the stair and above.
-    for(const [x,z,r,y] of [[22.6,150.4,1.15,LOW_Y],[31.4,152.6,1.3,LOW_Y],[2.5,186.4,1.5,HIGH_Y],[16.4,190.6,1.6,HIGH_Y],[24.6,200.4,1.3,HIGH_Y]]) {
+    for(const [x,z,r,y] of [[24.6,166.4,1.15,LOW_Y],[30.4,157.2,1.2,LOW_Y],[2.2,187.6,1.5,HIGH_Y],[16.4,190.6,1.6,HIGH_Y],[24.6,199.4,1.3,HIGH_Y]]) {
       W3D.put(X+x,Z+z,(m,near=true)=>{
         const n=near?22:10;
         m.cyl(r*.9,r,.44,n,"#dedad0",0,0,0);m.cyl(r*.68,r*.62,.36,n,"#bdb7aa",0,.44,0);m.cyl(r*.58,r*.58,.02,n,"#4a3d30",0,.8,0);

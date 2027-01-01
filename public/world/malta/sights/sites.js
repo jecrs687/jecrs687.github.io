@@ -2,7 +2,8 @@
 // elevation raster, navigation and collision system.
 "use strict";
 const maltaSites=(()=>{
-  const point=[42568.4,21389.2,Math.atan2(57,55)], mercury=[40591.45,19644.75,Math.atan2(34.3,32.5)];
+  const point=[42568.4,21389.2,Math.atan2(57,55)], mercury=[mercuryTower.x,mercuryTower.z,mercuryTower.turn];
+  const plateau=[40591.45,19644.75,Math.atan2(34.3,32.5)];   // the level ground round Mercury
   const stone="#d7b78b", chalk="#f2dfbd", cream="#ecece5", dark="#273445", steel="#758596", blue="#00649a";
   const both=[-1,1];
   // Pjazza Tigné in front of the mall: middle, size and height above the terrace.
@@ -29,6 +30,11 @@ const maltaSites=(()=>{
     if(f.type>=100) return true;
     maltaHeritage.prepare(f);
     f.site=site(f);
+    const walls=mercuryTower.outlines[f.site];
+    if(walls) {
+      const xs=walls.map(p=>p[0]),zs=walls.map(p=>p[1]);
+      Object.assign(f,{pts:walls.map(p=>[...p]),x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)});
+    }
     if(f.site==="house") f.parapet=.95;
     if(f.site==="omit") return false;
     if(f.site==="point") {
@@ -43,12 +49,12 @@ const maltaSites=(()=>{
       const [u,v]=turn(x-point[0],z-point[1],-point[2]);
       return lerp(15.2,h,smooth(0,16,Math.max(Math.abs(u)-40,-v-7,v-27)));
     }
-    if(Math.abs(x-mercury[0])<54 && Math.abs(z-mercury[1])<58)
-      return lerp(26,h,smooth(32,54,Math.hypot(x-mercury[0],z-mercury[1])));
+    if(Math.abs(x-plateau[0])<54 && Math.abs(z-plateau[1])<58)
+      return lerp(26,h,smooth(32,54,Math.hypot(x-plateau[0],z-plateau[1])));
     return h;
   }
   function paving(g) {
-    for(const [loc,w,d,offset] of [[point,81,31,-4],[mercury,76,61,-33]]) {
+    for(const [loc,w,d,offset] of [[point,81,31,-4],[plateau,76,61,-33]]) {
       g.save(); g.translate(loc[0],loc[1]);g.rotate(-loc[2]);
       g.fillStyle="#ff0080";g.fillRect(-w*.5,offset,w,d);g.restore();
     }
@@ -272,169 +278,11 @@ const maltaSites=(()=>{
     m.box(76,19,94,"#dbcbb6",0,-19,0,{trim:1});
     pitch(m,near);
   }
-  // Two stacked blocks, the upper turned twelve degrees. On every face the
-  // white corner of the upper block sweeps down to the opposite corner of
-  // the lower one. The ribs of each block bend together into the end of
-  // that sweep, leaving dark, open terraces between them.
-  function tower(m,near) {
-    m.at(mercury[0],26,mercury[1],mercury[2]);
-    const height=122, floor=height/33, high=12.1*floor, low=9.3*floor, L=23.15, D=9.63;
-    const twist=y=>smooth(9*floor,12*floor,y)*Math.PI/15;
-    function station(y,x,z) {
-      const [u,v]=turn(x,z,twist(y));
-      return [u,y,v];
-    }
-    // u runs to the right as seen from outside, o is the distance out.
-    const on=[(u,y,o)=>station(y,u,D+o),(u,y,o)=>station(y,L+o,-u),
-      (u,y,o)=>station(y,-u,-D-o),(u,y,o)=>station(y,-L-o,u)];
-    const n=near?10:5;
-    function perimeter(y,w,d) {
-      const pts=[];
-      for(let i=0;i<4;i++) {
-        const x=i===0||i===3?1:-1,z=i<2?1:-1;
-        for(let j=0;j<=n;j++) {
-          const a=(i+j/n)*Math.PI*.5;
-          pts.push(station(y,(w-1.68)*x+1.68*Math.cos(a),(d-1.68)*z+1.68*Math.sin(a)));
-        }
-      }
-      return pts;
-    }
-    function band(y,h,w,d,color,cap=false) {
-      const a=perimeter(y,w,d),b=perimeter(y+h,w,d);
-      const k=m.n, size=a.length;
-      m.room(2*size+1,9*size);
-      for(const layer of [a,b]) for(const v of layer) m.v(...v,...rgbOf(color));
-      const center=cap?m.v(0,y+h,0,...rgbOf(color)):0;
-      for(let j=0;j<size;j++) {
-        const p=k+j,q=k+(j+1)%size;
-        m.t(p,p+size,q);m.t(q,p+size,q+size);
-        if(cap) m.t(center,q+size,p+size);
-      }
-    }
-    // Rows of points joined into a skin. Each row runs left to right and
-    // the rows rise, seen from outside.
-    function skin(rows,color,tag=0) {
-      const k=m.n,size=rows[0].length;
-      m.room(rows.length*size,6*rows.length*size);
-      for(const row of rows) for(const p of row) m.v(...p,...rgbOf(color),tag);
-      for(let i=1;i<rows.length;i++) for(let j=1;j<size;j++) {
-        const d=k+i*size+j,c=d-1,b=d-size,a=b-1;
-        m.t(a,b,d);m.t(a,d,c);
-      }
-    }
-    // Sweep a slightly folded white blade along a curve [u,y,half width].
-    const fold=near?[[-1,-.3],[-1,.4],[-.16,.55],[0,.37],[.16,.55],[1,.4],[1,-.3]]:[[-1,-.3],[-1,.46],[1,.46],[1,-.3]];
-    function blade(face,path,out=1) {     // the sweeps rise out of the flat corners
-      skin(path.map(([u,y,w],i)=>{
-        const [a,b]=path[Math.max(0,i-1)],[c,d]=path[Math.min(path.length-1,i+1)],l=Math.hypot(c-a,d-b);
-        const lift=out===1?.94:lerp(.7,1.15,Math.sin(Math.PI*i/(path.length-1)));
-        return fold.map(([t,o])=>face(u+t*w*(d-b)/l,y-t*w*(c-a)/l,o*lift));
-      }),cream);
-    }
-    band(-3,3,23.51,9.91,dark);
-    for(let i=0;i<33;i++) {
-      const y=i*floor, waist=i>=9 && i<12;
-      band(y,floor,waist?21.63:22.79,waist?7.95:8.84,waist?"#182935":"#3b4d63");
-      if(waist) band(y,.18,22.51,8.54,"#a5acb0");
-      // Deep white balcony edges on the long sides only. The narrow ends
-      // are flush blue glass between the ribs.
-      const fascia=(face,y)=>{
-        const e=L-1.2,row=(h,o)=>[face(-e,h,o),face(e,h,o)];
-        skin([row(y,-1.2),row(y,0),row(y+.66,0),row(y+.66,-1.2)],cream);
-      };
-      if(!waist) for(const k of [0,2]) fascia(on[k],y);
-      if(waist) continue;
-      const ry=twist(y);
-      for(const s of both) for(let j=-3;j<=3;j++) {
-        const lit=hash2(i*7+j,s+5)<.16;
-        const p=station(y,s*22.86,2.24*j);
-        m.pane(1.4,floor-.07,(i+j)%3?"#4a7fc4":"#5b90cf",...p,{ry:ry+s*Math.PI/2,...(lit?{trim:5}:{glow:2})});
-      }
-      for(const side of both) {
-        for(let j=-9;j<=9;j++) {
-          const light=hash2(i,j+side*43)<.21;
-          const p=station(y+.25,j*2.25,side*8.88);
-          m.pane(2.15,floor-.34,light?"#f6ca8c":j%3?"#476074":"#37485a",...p,{ry:ry+(side<0?Math.PI:0),trim:5,glow:light?NIGHT:0});
-        }
-        if(i>0) {
-          const face=on[side<0?2:0],e=L-1.6;
-          skin([[face(-e,y+.66,-.12),face(e,y+.66,-.12)],[face(-e,y+1.52,-.12),face(e,y+1.52,-.12)]],"#9fb6c4",2);
-          m.beam(face(-e,y+1.55,-.12),face(e,y+1.55,-.12),.04,steel);
-        }
-        // Party screens divide the terraces behind each rib.
-        if(near) for(let j=-2;j<=2;j++) {
-          const p=station(y+.6,j*6.9,side*9.15);
-          m.box(.16,floor-.6,.72,"#d5d6d1",...p,{ry});
-        }
-      }
-    }
-    // Rounded white corners run the whole height through the turn.
-    const levels=[0,...Array.from({length:near?9:4},(_,i)=>floor*(9+3*i/(near?8:3))),height];
-    for(let c=0;c<4;c++) {
-      const left=on[c],right=on[(c+1)%4],U=c%2?D:L,V=c%2?L:D,r=1.9;
-      skin(levels.map(y=>{
-        const row=[left(U-2.15,y,-.3),left(U-2.15,y,.42)];
-        for(let j=0;j<=(near?5:2);j++) {
-          const a=j/(near?5:2)*Math.PI/2,[p,,q]=left(U-r+(r+.46)*Math.sin(a),y,-r+(r+.46)*Math.cos(a));
-          row.push([p,y,q]);
-        }
-        row.push(right(-V+2.15,y,.42),right(-V+2.15,y,-.3));
-        return row;
-      }),cream);
-    }
-    const curve=(P,w,k)=>{
-      const out=[];
-      for(let i=0;i<=k;i++) {
-        const t=i/k,s=1-t,c=[s*s*s,3*s*s*t,3*s*t*t,t*t*t];
-        out.push([0,1].map(a=>c.reduce((v,q,j)=>v+q*P[j][a],0)).concat(w(t)));
-      }
-      return out;
-    };
-    for(let c=0;c<4;c++) {
-      const U=c%2?D:L,count=c%2?6:5,face=on[c],wide=c%2?.6:.47,k=near?9:4;
-      const gap=2*(U-2.15)/(count+1);
-      blade(face,curve([[U-1.3,low-7],[U-1.3,low+.9],[1.3-U,high-.9],[1.3-U,high+7]],
-        t=>.55+smooth(0,.3,t)*smooth(0,.3,1-t)*(.5+.4*Math.abs(2*t-1)),near?18:8),2);
-      for(let i=0;i<count;i++) {
-        const u=(i-(count-1)/2)*gap;
-        for(const s of both) {
-          // s=1: upper ribs, ending low at the right. s=-1: the same turned
-          // half a circle, for the lower ribs ending high at the left.
-          const far=(U-s*u)/(2*U),node=[s*(U-2),s>0?low+1.4:high-1.4],bend=(s>0?high:low)+s*(.7+1.5*(1-far));
-          const P=[node,[lerp(node[0],u,.62),lerp(node[1],bend,.62)],[u,bend],[u,bend+s*4.6]];
-          const path=[...curve(P,t=>lerp(.17,wide,smooth(0,.75,t)),k),[u,s>0?height:0,wide]];
-          blade(face,s>0?path:path.reverse());
-        }
-      }
-    }
-    band(height-1.1,1.1,23.45,9.93,cream,true);
-    // Curved fins between the ribs roll over the edge of the roof.
-    if(near) for(const k of [0,2]) for(let j=0;j<36;j++) {
-      if(j%6===0) continue;
-      const u=(j/36-.5)*41.6,arc=a=>on[k](u,height-3+3.1*Math.sin(a),-1.9+2.1*Math.cos(a));
-      m.beam(on[k](u,height-4.6,.2),arc(0),.13,cream);
-      for(let i=0;i<4;i++) m.beam(arc(i*Math.PI/8),arc((i+1)*Math.PI/8),.13,cream);
-    }
-    m.at(mercury[0],26+height,mercury[1],mercury[2]+Math.PI/15);
-    m.box(29,3.6,7.4,cream,-1.5,0,0,{trim:3});
-    m.box(29.5,.3,7.9,"#dcdcd4",-1.5,3.6);
-    for(const e of both) {
-      for(let j=-4;j<=4;j++) m.pane(2.5,2.3,"#476074",j*3-1.5,.25,e*3.73,{ry:e<0?Math.PI:0,trim:5});
-      m.box(43,.05,.05,steel,0,1.1,e*9.1);
-      m.box(43,.96,.03,"#9fb6c4",0,.08,e*9.1,{glow:2});
-      for(let j=-3;j<=3;j++) {
-        m.cyl(.05,.05,2.1,6,steel,j*4.9,0,e*6.3);
-        m.cyl(1.35,.05,.42,8,"#f3efe4",j*4.9,2,e*6.3);
-      }
-    }
-    // The pool lies along one edge and ends in a round terrace.
-    m.box(17,.3,2,"#5fb3cf",-9,.02,-6.6,{glow:2});
-  }
   function draw(f,m,near) {
     if(f.site!=="point" && f.site!=="mercury") return false;
     const prev=[m.x+m.ox,m.y,m.z+m.oz,m.ry];
     if(f.site==="point") mall(m,near);
-    else tower(m,near);
+    else mercuryTower.draw(m,near);
     m.at(...prev);
     return true;
   }

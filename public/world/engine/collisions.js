@@ -95,10 +95,15 @@ function floorAt(x, z, y) {
 function blocked(x, y, z) {
   // is this point inside a wall the camera should not cross?
   if (x > 8000)
-    for (const { f, top } of malta.roofs.get(keyOf(x, z)) || []) if (y <= top + 0.15 && malta.inside(f, x, z)) return true;
+    for (const { f, top, local } of malta.roofs.get(keyOf(x, z)) || []) {
+      if (y <= top + 0.15 && malta.inside(f, x, z)) return true;
+      if (local.solids && hides(local.solids, x, y, z)) return true;
+    }
   const c = cellAt(x, z);
-  if (!c) return false;
-  for (const s of c.solids) {
+  return !!c && hides(c.solids, x, y, z);
+}
+function hides(solids, x, y, z) {
+  for (const s of solids) {
     if (!s.cam || y < s.y0 || y > s.y1 + 0.15) continue;
     const dx = x - s.x,
       dz = z - s.z;

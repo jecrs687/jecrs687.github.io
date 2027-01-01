@@ -641,6 +641,8 @@ const malta = (() => {
     const ys = pts.map(([x,z]) => groundH(x,z)), {base,top} = levels(f,ys);
     // Elevations in 1.25 m increments, plus a stable tint per footprint.
     roofGrid.fillStyle="rgb("+Math.round(top*.8)+","+Math.round(base*.8)+","+Math.floor(hash2(id,68)*255)+")";
+    // A square reaches under the tower beside it and must not hide its height.
+    roofGrid.globalCompositeOperation=mercury.squares.has(f.mer)?"lighten":"source-over";
     roofGrid.beginPath();
     for (const [x,z] of pts) roofGrid.lineTo(x,z);
     roofGrid.fill();
@@ -663,8 +665,11 @@ const malta = (() => {
     f.deck=maltaDeck(f,top);
     // The walls end a parapet above the floor of the roof, even where a dome or a tower gives the building its height.
     const crest=Math.min(top,f.deck+1.3);
-    indexArea(roofs,x0,z0,x1,z1,{f,top:f.deck,crest,local});
-    for (let i=0;i<pts.length;i++) {
+    // Mercury Tower has a way through at its foot, and its upper half reaches over this outline: it brings its own solids.
+    const tower=f.site==="mercury", over=tower?8:0;
+    if(tower) local.solids=mercuryTower.solids;
+    indexArea(roofs,x0-over,z0-over,x1+over,z1+over,{f,top:f.deck,crest,local});
+    for (let i=0;i<pts.length && !tower;i++) {
       const [a,b]=pts[i],[c,d]=pts[(i+1)%pts.length], len=Math.hypot(c-a,d-b);
       if (len<.05) continue;
       const wall={x:(a+c)/2,z:(b+d)/2,w:len/2,d:.095,c:(c-a)/len,s:(b-d)/len,y0:base-2,y1:crest,cam:true};
@@ -730,6 +735,7 @@ const malta = (() => {
     }
     const scale=roofGrid.canvas.width/(2*extent);
     roofGrid.setTransform(scale,0,0,scale,(extent-x)*scale,(extent-z)*scale);
+    roofGrid.globalCompositeOperation="source-over";
     roofGrid.fillStyle="black";
     roofGrid.fillRect(x-extent-1,z-extent-1,2*extent+2,2*extent+2);
   }

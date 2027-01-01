@@ -37,7 +37,8 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `engine/culling.js` | Conservative occlusion culling behind closed tower shells |
 | `engine/flora.js` | Seeded tree and shrub models, leaf clusters, grass, flowers and distant billboards |
 | `game/guide.js`, `ui/guide.css` | Map layers, grouped pins, directions and temporary destinations |
-| `malta/st-julians/mercury.js` | Mercury's two squares, shops and hotel, the towers at the roundabout, the Exchange and the VITA hotel |
+| `malta/st-julians/mercury-tower.js` | [Mercury Tower](MERCURY.md) from the square to the roof, and what is solid in it |
+| `malta/st-julians/mercury.js` | Mercury's two squares, shops, hotel and forecourt, the towers at the roundabout, the Exchange and the VITA hotel |
 | `malta/st-julians/spinola.js` | Spinola Bay: quays, slipways, boatyard, the café arches, the houses round the water and the moored boats |
 | `malta/st-julians/piazza.js` | The Paceville junction: setts, the evacuated block, the Wilġa corner, Mercury House, palms, barriers and building sites |
 | `malta/st-julians/paceville.js` | Street blocks, shopfronts and club signs between Bay Street and the eastern side streets |
@@ -62,7 +63,7 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `malta/sights/gardens.js` | The square and palace garden by Portomaso, Independence Garden (the cat park), the cat corner |
 | `malta/valletta/st-johns.js`, `malta/valletta/churches.js` | The detailed St John’s Co-Cathedral; the Carmelite dome and the spire of St Paul’s in Valletta |
 | `malta/stops.js` | Highlight names, regions, arrivals and camera targets |
-| `malta/sights/sites.js`, `malta/sights/heritage.js` | The Point, Mercury Tower, selected monuments, temple shelters and coastal details |
+| `malta/sights/sites.js`, `malta/sights/heritage.js` | The Point, selected monuments, temple shelters and coastal details |
 | `malta/streets/streets.js` | Santa Rita steps and club fronts, Swieqi gardens, Republic Street paving and St John’s Square |
 | `malta/st-julians/portomaso.js` | [Portomaso](PORTOMASO.md): marina, flats, tower, Hilton and Laguna on measured ground |
 | `malta/st-julians/shopfronts.js` | Named shops and restaurants of Spinola Bay and Portomaso on the houses built by hand |
@@ -84,6 +85,7 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `game/quests.js` | The reason to play: coins, lights, challenges, rivals, combos, unlocks, hints, the guide and the goals screen |
 | `game/together.js`, `ui/together.css` | [Several people in one world](#several-people-in-one-world): the connection, the other players, the choice of who you are, the avatar maker and the list of players |
 | `game/rounds.js`, `ui/rounds.css` | [Games for several players](#games-for-several-players): invitation, way to the start, countdown, results, the list of games |
+| `game/tour.js`, `ui/tour.css` | [Tutorial and top places](#tutorial-and-top-places): two lessons and the six places that look most like the real ones |
 | `game/races.js`, `game/hide.js`, `game/disco.js` | The courses of the three races, hide and seek, and the dance on the Piazza |
 | `game/reactions.js` | The five quick reactions: buttons, keys 1 to 5, bubbles and poses |
 | `/visits.js`, `game/visits.js` | [Counting visits](#counting-visits), for the game and the website |
@@ -351,7 +353,7 @@ All shaders read one value, `U.uWeather`: how closed the sky is, how wet the gro
 
 - After clicking Map or the minimap and closing it, press Space to jump. When you use Tab to focus a button, Space still activates that button.
 - `move()` splits each frame into steps of about 1/120 s, so jumps and speeds are the same on slow and fast screens. `MV.mode` says what Emma is doing: ground, slide, air, glide, fly, pound, rail, zip or swim. `MOVES` in `emma/move.js` has one function for each of them; rails and zip lines have `ride1`.
-- Speeds in metres a second: walk 5, run 9.4, dash 15, fly 8.5 or 15 (fast), dive 24. They are at the top of `emma/move.js`.
+- Speeds in metres a second: walk 5, run 9.4, dash 15, fly 8.5 or 15 (fast), dive 24. They are at the top of `emma/move.js`, like `FLYTOP`: in Malta Emma can fly up to 210 m, 62 m over the roof of Mercury Tower, the highest building. In Italy it is 85 m above the ground. The map knows only the outline of the lower half of the tower: the turned upper half and what stands on its roof are solid through `upper` in `malta/sights/sites.js`.
 - Running is a switch, `MV.run`: the Run button, two quick touches of the stick, or a direction key twice; Shift runs while held. It ends when Emma stops. While he runs the same button dashes.
 - Flying opens at `FLYAT` stars (`engine/hooks.js`). Then Jump twice, or the Fly button, takes off; until then there is no Fly button.
 - Turning bends the speed instead of losing it, and Emma runs along walls. In a corner between two walls (`MV.nookT`) he stops. Toys he pushes slow him down by their weight (`TOYS.load`).
@@ -409,6 +411,16 @@ The button with the people has a second page, *Games*. Whoever starts one invite
 The server knows games and courses only by their numbers, in the order in which they are added. **New courses go at the end**, or players with an older page end up in another game. A new kind of game calls `rounds.add({ game, name, place, stop, grid, begin, step, end, results, title })`; the comment above `add` in `game/rounds.js` lists every field.
 
 During a round `race.on` is set: below 0 `race.t` holds the player still. Flying is off (`rounds.grounded`). Travelling away, Escape or a lost connection means leaving. If the server doesn’t know games yet (no `games` in its answer), the button for reactions and the games are not offered.
+
+## Tutorial and top places
+
+`game/tour.js` shows a small card with three steps: walk and look, run, jump and fly, then six places to visit. A lesson ticks off what the player really does and moves on by itself; *Next* (key N) and *Skip* work at any time. The card never stops the game and isn't a dialog, so `open()` stays false.
+
+- **When:** once, after the question who you are, for people who start in Malta (`localStorage['emma-tour']`). Somebody who has played before gets only the places. Later *Tutorial* and *Top places* are under Pause.
+- **Out of the way:** it hides during invitations and games with others, conversations, dances and challenges (`aside`), and comes back afterwards.
+- **Places:** Triton Fountain, St John’s, Mercury Tower, Beggars Inn, Santa Rita Steps and Bay Street. They come from the best scores in [TRITON-REVIEW.md](TRITON-REVIEW.md), [MALTA-SCORES.md](MALTA-SCORES.md) and [STREET-SCORES.md](STREET-SCORES.md), plus Beggars Inn by request. To add one, give `SPOTS` the `id` of a stop, a name, a point and the radius in which the place counts as seen, and look at its arrival on a computer and a phone first. Two texts say “six” and the grid on a sideways phone has three columns.
+- **Travel** goes through `journeys.go(id)`, the same trip as from the map. Seen places stay in `localStorage['emma-spots']`, also when somebody walks there.
+- **Counted** in `did`: `tutorial-start`, `tutorial-done`, `tutorial-skip`, and `spot-<id>` once per page load for each place reached. Opening *Top places* from Pause isn't counted as a tutorial.
 
 ## Counting visits
 

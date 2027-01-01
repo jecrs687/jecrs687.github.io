@@ -6,7 +6,8 @@
 const WALK = 5,
   RUN = 9.4,
   CRUISE = 8.5,
-  SOAR = 15; // metres a second with the stick all the way out
+  SOAR = 15, // metres a second with the stick all the way out
+  FLYTOP = 210; // how high Emma can fly in Malta: well over Mercury Tower, whose roof is at 148 m
 const G_UP = 18,
   G_DOWN = 27,
   G_LAUNCH = 9.8,
@@ -139,7 +140,7 @@ const topOf = s => {
     if (s.y1 > sTop && s.y1 <= sY + 0.36 && over(s)) sTop = s.y1;
   },
   underOf = s => {
-    if (s.y0 > sY + 1 && s.y0 < sTop && over(s)) sTop = s.y0;
+    if (!s.turns && s.y0 > sY + 1 && s.y0 < sTop && over(s)) sTop = s.y0;
   };
 function standAt(x, z, y) {
   sX = x;
@@ -862,7 +863,7 @@ function flyStep(h, p) {
   }
   let rise = flyRise(p, sp, up, dive, swoop, w);
   if (up && sp > 13) sp -= 7 * h;
-  const ceiling = p.x > 700 ? groundH(p.x, p.z) + 85 : 36;
+  const ceiling = p.x > 700 ? Math.max(groundH(p.x, p.z) + 85, p.x > 8000 ? FLYTOP : 0) : 36;
   if (p.y > ceiling - 3) rise = Math.min(rise, (ceiling - p.y) * 1.5);
   vy += (rise - vy) * ease(dive || up ? 3.2 : MV.landing ? 7 : 2.2, h);
   setSpeed(sp);
@@ -903,7 +904,7 @@ function moveAlong(h, p, m) {
     x1 = p.x + MV.vx * h,
     z1 = p.z + MV.vz * h,
     wide = riding ? 0.32 : 0.24,
-    moves = sp > 0.01 || MV.nookT > 0;
+    moves = sp > 0.01 || MV.nookT > 0 || (MV.mode === "fly" && vy > 0.5); // straight up too: a wall can lean out
   q.x = x1;
   q.z = z1;
   if (moves) {

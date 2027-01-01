@@ -5,7 +5,7 @@
 const piazza=(()=>{
   const X=40600,Z=19500, both=[-1,1];
   const cream="#d3c4a3",ochre="#a8895a",frame="#e6e3da",tile="#24262b",iron="#25282c",steel="#8d9499";
-  const render="#c0c4c6",band="#73797d",concrete="#a5a29a",stone="#d2ab6c",pale="#ead2a0",green="#2f5044";
+  const render="#c0c4c6",band="#73797d",concrete="#a5a29a",stone="#d2ab6c",pale="#ead2a0",green="#27343a";
   // The setts, from the mapped pedestrian area.
   const setts=[[25.9,66.2],[31.8,65.4],[32.7,63.6],[37.3,66.7],[42.8,70.6],[43.9,79.3],[44.3,82.9],[37.9,90.7],
     [31.8,92.5],[27.1,93.9],[25.2,88.4],[20.4,86.3],[18.3,83],[15.4,78.4],[15.8,71.3],[19.3,68.3],[23.9,64.2]];
@@ -282,7 +282,7 @@ const piazza=(()=>{
     }
   }
   function house(f,m,near,base,top) {
-    const before=[m.x+m.ox,m.y,m.z+m.oz,m.ry],p=f.pts,round=new Set([4,5,6,8,9,10]);
+    const before=[m.x+m.ox,m.y,m.z+m.oz,m.ry],p=f.pts,round=new Set([3,4,5,6,8,9,10,11]);
     const faces=THREE.ShapeUtils.triangulateShape(p.map(([x,z])=>new THREE.Vector2(x,z)),[]);
     const area=p.reduce((a,[x,z],i)=>a+x*p[(i+1)%p.length][1]-z*p[(i+1)%p.length][0],0),way=area<0?1:-1;
     const floor=Math.min(...p.map(q=>groundH(...q))),deck=top-f.parapet,H=deck-floor,mid=H*.51;
@@ -299,17 +299,32 @@ const piazza=(()=>{
       m.box(w+.16,.2,.44,pale,0,mid-.1,.03,{trim:3});
       m.box(w+.24,.2,.5,pale,0,H-.42,.06,{trim:3});m.box(w+.44,.2,.74,pale,0,H-.2,.1,{trim:3});
       balustrade(m,near,w,H,.06);
+      if(near && i<9) m.box(w-.3,1.25,.04,"#a9bfc6",0,H+.1,-1.1,{glow:2});   // the glass guard of the roof terrace
+      if(i===0) lounge(m,near,H);
       if(round.has(i)) {
         const q=Math.min(1.2,w*.44);
         for(const y of [1.05,mid+.95]) opening(m,near,0,y,q,1.85,true,false);
       } else if(i===7) porch(m,near,w,mid);
       else if(w>4.5) {
-        const n=i===11?1:Math.max(1,Math.floor(w/4.9)),s=w/n;
-        for(let j=0;j<n;j++) for(const y of [1,mid+.95]) opening(m,near,(j-(n-1)/2)*s,y,1.02,2.05,false,i===11||(j+i)%3===0&&y>2);
+        const n=i===12?1:Math.max(1,Math.floor(w/4.9)),s=w/n;
+        for(let j=0;j<n;j++) for(const y of [1,mid+.95]) opening(m,near,(j-(n-1)/2)*s,y,1.02,2.05,false,i===12||(j+i)%3===0&&y>2);
       }
     }
     m.at(...before);
     return true;
+  }
+  // The dark grey bar on the roof, under a long arch of pierced metal.
+  function lounge(m,near,y) {
+    const n=near?16:7,top=t=>.5+2.5*Math.pow(Math.max(0,1-Math.abs(t*1.04-.1)**2.6),.75);
+    for(let i=0;i<n;i++) {
+      const a=i/n*2-1,b=(i+1)/n*2-1,k=m.n,rgb=rgbOf("#6b727a"),dim=rgbOf("#454b52");
+      m.room(12,18);
+      for(const [t,h,z,c] of [[a,0,-1.9,dim],[b,0,-1.9,dim],[b,top(b)*.62,-1.75,dim],[a,top(a)*.62,-1.75,dim],[a,top(a)*.62,-1.65,rgb],[b,top(b)*.62,-1.65,rgb],[b,top(b),-2.1,rgb],[a,top(a),-2.1,rgb],[b,top(b)*.9,-8,rgb],[a,top(a)*.9,-8,rgb]])
+        m.v(t*7.3,y+h,z,...c,c===rgb?30:2);
+      for(const q of [0,4]) { m.t(k+q,k+q+1,k+q+2);m.t(k+q,k+q+2,k+q+3); }
+      m.t(k+7,k+6,k+8);m.t(k+7,k+8,k+9);
+    }
+    m.box(14,.12,.12,"#9aa2a9",0,y+.02,-1.7);
   }
   // Four columns carry a flat balcony between the two octagonal bays.
   function porch(m,near,w,mid) {
@@ -528,8 +543,9 @@ const piazza=(()=>{
   }
   // Pale stone laid in long curves between the house and the road, as
   // the 2024 aerial photograph shows it, with three round planters.
-  const apron=[[22.2,96],[28.8,95.6],[31.6,103],[38.6,130.6],[39.8,134.8],[28.6,138.9],[27.4,136.4],[24.4,136],[19.8,121.2],[21.8,117.6],[21,114.8],[18,113.4],[9.6,115.4],[9,112.4],[2,113.6],[4,107]];
+  const apron=[[22.2,96],[28.8,95.6],[31.6,103],[38.6,130.6],[40.3,136],[40.3,141.8],[33.2,141.8],[28.1,142],[27.9,139.8],[25.7,138],[23.6,139],[18.7,122.6],[20,121.5],[20.7,119.6],[19.4,117],[16,116.3],[8.5,118.9],[7.4,115.2],[2,113.6],[4,107]];
   function mercuryFront() {
+    W3D.block(X+1.06,Z+122.9,14.2,6,.331,33,39);   // the bar on the roof of Mercury House
     const curve=(z,k)=>22+.24*(z-100)+3.4*Math.sin((z-96)*.075)+k;
     const lay=known(apron,.06,(m,rise)=>{
       mesh(m,apron,22,115,1,rise,"#c6bfb1",24);
@@ -554,7 +570,7 @@ const piazza=(()=>{
       W3D.round(X+x,Z+z,1.1,1);
     }
     // Columns of the porch.
-    const a=[19.2,120.9],b=[23.9,136.6],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const a=[18.4,122.6],b=[23.4,139.4],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
     for(const u of [-3,-1.05,1.05,3]) {
       const x=(a[0]+b[0])/2+(b[1]-a[1])/l*2.45-(b[0]-a[0])/l*u,z=(a[1]+b[1])/2-(b[0]-a[0])/l*2.45-(b[1]-a[1])/l*u;
       W3D.round(X+x,Z+z,.26,4);

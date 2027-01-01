@@ -431,6 +431,15 @@ const journeys = (() => {
       await travel(place);
     } finally { loading=false; }
   }
-  return {bounds,activate,initial,visit,near,stop,mates,show:layer=>selectRegion(home()||layer?0:RIG.position.x>8000?1:2,layer),
+  // To one of the stops, without the map. Says whether the trip took place
+  async function go(id) {
+    if(loading || busy) return false;
+    loading=true;
+    try {
+      await travel(await resolve(stops.find(p=>p.id===id)));
+      return true;
+    } finally { loading=false; }
+  }
+  return {bounds,activate,initial,visit,go,near,stop,mates,show:layer=>selectRegion(home()||layer?0:RIG.position.x>8000?1:2,layer),
     resize:()=>{if(!region && home()) islandGuide.show(true);}};
 })();
