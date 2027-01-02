@@ -1,0 +1,70 @@
+/* A four-lane arcade cabinet. Echo borrows only the original pad and status. */
+#dance.echo :is(.danceHead,#danceHint) { display:none }
+#dance:not(.echo) {
+  --mint:#9affcd; --ice:#99dcff; --rose:#ffa8bb;
+  top:max(6vh,var(--t)); bottom:max(6vh,var(--b)); width:min(360px,92vw);
+  padding:14px; gap:0; grid-template-rows:auto 38px 24px minmax(0,1fr) auto;
+  color:white; border:2px solid #ede5ff; border-radius:26px;
+  background:#151434f5; box-shadow:0 6px 0 #100e2e,0 14px 38px #08092755;
+  font-variant-numeric:tabular-nums; isolation:isolate;
+}
+.danceHead { width:100% }
+.danceTitle,.danceScore,.danceGrades { display:flex; align-items:baseline; gap:7px }
+.danceTitle { font:400 17px/1.4 var(--display); padding-right:42px; align-items:center }
+#danceTime { margin-left:auto; color:#c6c9ea; font:700 15px var(--body) }
+#dance:not(.echo) #danceStop {
+  position:absolute; top:4px; right:4px; left:auto; width:44px; height:44px; padding:0;
+  background:transparent; border:0; box-shadow:none; font-size:0; color:#e9ebff;
+}
+#dance:not(.echo) #danceStop::before { content:"×"; font:400 28px/1 system-ui }
+.track { margin:10px 0 6px; height:5px; border-radius:6px; overflow:hidden; background:#464363 }
+#danceProgress { height:100%; background:var(--yuzu); transform-origin:left }
+.danceScore { font-weight:700; color:#cecdeb; font-size:14px }
+.danceScore b { color:white; font:400 24px/1.5 var(--display) }
+#danceRow { margin-left:auto; color:var(--yuzu) }
+.danceGrades { justify-content:space-between; font-size:14px; font-weight:700; margin-bottom:7px }
+.danceGrades span:nth-child(1),#dance:not(.echo) #combo[data-grade=perfect] { color:var(--mint) }
+.danceGrades span:nth-child(2),#dance:not(.echo) #combo[data-grade=ok] { color:var(--ice) }
+.danceGrades span:nth-child(3),#dance:not(.echo) #combo[data-grade=missed] { color:var(--rose) }
+.danceGrades b { margin-left:2px; color:white }
+#dance:not(.echo) #combo { padding:0; background:none; color:var(--yuzu); font:400 26px/38px var(--display) }
+#danceHint { font:700 14px/18px var(--body); color:#d8d9f6 }
+#dance:not(.echo) #lanes {
+  border-radius:14px 14px 6px 6px;
+  background:linear-gradient(#100f28,transparent 23%,#37346644 75%,#3d3367),
+    repeating-linear-gradient(90deg,#201e44 0 24.6%,#524d7c 24.6% 25%);
+}
+#dance:not(.echo) #lanes::after {
+  content:""; position:absolute; inset:auto 0 25px; height:3px; z-index:0;
+  background:#fff; box-shadow:0 0 8px #c7a4ff,0 0 20px #b687ff;
+}
+#dance:not(.echo) .note { aspect-ratio:auto; height:48px; z-index:1 }
+#dance:not(.echo) .note svg { width:min(70%,52px); height:100%; stroke:#15122f; stroke-width:1.3; stroke-linejoin:round; filter:drop-shadow(0 2px 0 #050517) }
+#dance:not(.echo) .feet { margin-top:6px }
+#dance:not(.echo) .feet button { margin-inline:2px; border-width:2px; border-radius:14px; background:#272447; box-shadow:inset 0 -5px #0f0d29 }
+#dance:not(.echo) .feet svg { opacity:1; width:59% }
+.dancing #say2, .dancing #say { visibility:hidden }
+body.dancing .top > #pauseBtn { visibility:hidden !important; pointer-events:none !important }
+#dance:not(.echo) .feet button:active { transform:translateY(2px); box-shadow:inset 0 -2px #0f0d29 }
+@media (orientation:portrait) {
+  #dance:not(.echo) { top:max(var(--t),min(37vh,100vh - 430px)); bottom:var(--b); left:50%; right:auto; transform:translateX(-50%); width:min(400px,94vw); padding:10px 12px }
+  .dancing #round:not(:has(ol)) { top:var(--t) }
+}
+@media (max-height:610px) {
+  #dance:not(.echo) { top:var(--t); bottom:var(--b); padding:6px 10px; width:min(310px,92vw); grid-template-rows:auto 26px 21px minmax(0,1fr) auto; border-radius:17px }
+  .danceTitle { font-size:14px }
+  .track { margin:5px 0 2px; height:3px }
+  .danceGrades { margin:0; font-size:12px }
+  .danceScore b { font-size:17px }
+  #dance:not(.echo) #combo { font-size:19px; line-height:26px }
+  #dance:not(.echo) #danceStop { top:-4px }
+  #dance:not(.echo) .feet button { aspect-ratio:auto; min-height:46px }
+  #dance:not(.echo) .feet svg { width:34px }
+  #dance:not(.echo) .note { height:34px }
+  #danceHint { font-size:12px }
+}
+@media (prefers-reduced-motion:reduce) { #dance .feet button { animation:none } }
+#dance.quiet .feet button { animation:none }
+@media (orientation:portrait) and (max-height:610px) {
+  #dance:not(.echo) { top:max(var(--t),min(28vh,100vh - 345px)) }
+}
