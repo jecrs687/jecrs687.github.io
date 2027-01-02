@@ -1,1 +1,0 @@
-{"version":3,"mappings":"oGAAAA,OAAO,8BAAkBC,IAAEC,MAAM,IAAMC,UAAUC","names":["import","__VITE_PRELOAD__","catch","worldFail","OFFLINE"],"ignoreList":[],"sources":["../../index.html?html-proxy&index=1.js"],"sourcesContent":["import('/island-entry.js').catch(() => worldFail(OFFLINE))"],"file":"assets/world-Cf3b7Cim.js"}
