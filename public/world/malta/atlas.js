@@ -478,7 +478,11 @@ const malta = (() => {
         if(len<10) continue;
         for(const {side,bikes} of rows) {
           const c=side*dx/len,s=-side*dz/len;
+          // Leave a pull-in on long parking rows. The traffic survey still checks
+          // both the space and the entire approach for walls and junctions.
+          const pullIn=!bikes && len>=32 && (side<0 || !(f.flags&16));
           for(let t=4.6;t<len-4.1;t+=5.85) {
+            if(pullIn && Math.abs(t-len*.5)<9) continue;
             const [left,right]=maltaCarriageways.through(f,i,(t-2.4)/len,(t+2.4)/len), off=(side<0?-left:right)-.96;
             // Keep the kerb free beside a mapped pedestrian square.
             const verge=off+4.18;

@@ -249,12 +249,8 @@ const maltaSites=(()=>{
       }
       m.box(4.62,.79,.155,j===-1||j===0?cream:dark,mid,3.57,-4.34);
     }
-    for(const s of both) {
-      const [x,z]=local(point,s*2.375,0);
-      m.at(x,15.2,z,point[2]);
-      lettering(m,3.661,-4.242,.43);
-    }
     m.at(point[0],15.2,point[1],point[2]);
+    lettering(m,3.661,-4.242,.43);
     // One long roof sweeps out over the arcade and lifts toward its edge.
     const skin=(p,q,col,tag)=>{
       const k=m.n;m.room(4,6);
@@ -270,9 +266,20 @@ const maltaSites=(()=>{
       s<0?(m.t(k,k+1,k+2),m.t(k,k+2,k+3)):(m.t(k,k+2,k+1),m.t(k,k+3,k+2));
     }
     // Glass porch on slim posts before the main doors.
-    m.box(9.8,.07,3.4,"#a9c6bd",0,5.02,2.3,{glow:2});
-    for(let j=-3;j<=3;j++) m.box(.07,.13,3.5,steel,j*1.6,4.9,2.3);
-    for(const s of both) { m.cyl(.07,.07,5,8,steel,s*4.6,.05,3.8);m.box(.09,.14,3.5,steel,s*4.85,4.9,2.3); }
+    m.box(19.16,.09,4.25,"#25688e",0,5.74,2.43,{glow:2});
+    m.box(19.22,.16,.081,"#1e4d74",0,5.64,4.56);
+    for(let j=-4;j<=4;j++) for(const side of both) {
+      const u=j*2.375+.073*side;
+      m.box(.049,.137,4.26,steel,u,5.62,2.43);
+      if(j%2===0) m.beam([u,4.31,.38],[u,5.66,3.87],.037,steel);
+    }
+    // Braced white sign frame just behind the raised rooftop lettering.
+    for(let i=-3;i<=3;i++) {
+      const u=i*1.46;
+      m.beam([u,14,4.36],[u,15.03,4.36],.041,chalk);
+      m.beam([u,15.03,4.36],[u,13.87,2.28],.044,chalk);
+    }
+    m.box(9.85,.072,.08,chalk,0,14.18,4.36);
     lettering(m,14.1,4.55,.95);
     m.at(42522.9,27.2,21340.35,.716);
     m.box(76,19,94,"#dbcbb6",0,-19,0,{trim:1});

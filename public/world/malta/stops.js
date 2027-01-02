@@ -10,7 +10,7 @@ const maltaGuide = (() => {
   add("Sliema & St Julian’s",[
     ["point","The Point Shopping Mall",42586,21406,42568.4,21389.2,-.17,"Walk under the limestone arcade or fly up to the rooftop football pitch."],
     ["mercury","Mercury Tower",40627,19604,40599.2,19657.3,-.625,"Look above Mercury House for the twisting white ribs."],
-    ["portomaso","Portomaso Business Tower",40907,19779,40868,19757,-.55,"Look up at the glass tower from the forecourt of the hotel. The marina lies down the steps behind you."],
+    ["portomaso","Portomaso Business Tower",40907,19779,40868,19757,-.71,"Look up at the glass tower from the forecourt of the hotel. The marina lies down the steps behind you."],
     ["paceville","Paceville",40577.8,19527.4,40610,19564,-.078,"Dance crowds gather on St George’s Road at night. Turn around for Santa Rita Steps."],
     ["spinola","Spinola Bay",40706.6,20090,40716,20008,-.023,"Fishing boats lie below the café arches. The upside-down LOVE letters stand to your left."],
     ["balluta","Balluta Bay",41085,20561,41105,20570,-.49,"Face the two spires of the Carmelite church."],
@@ -26,7 +26,7 @@ const maltaGuide = (() => {
     ["lower","Lower Barrakka Gardens",43126,22487,43153,22479,-.105,"Follow the garden paths towards the harbour."],
     ["elmo","Fort St Elmo",43224,22067,43229.5,22046,-.03,"Explore the tip of the Valletta peninsula."],
     ["rocca","Casa Rocca Piccola",42937,22215,42945,22214,-.34,"Find the palace frontage on Republic Street."],
-    ["birgu","Birgu · Fort St Angelo",43249,23132,43244,23117,-.165,"Follow the end of the old harbour peninsula."],
+    ["birgu","Birgu · Fort St Angelo",43249,23132,43244,23117,-.32,"Follow the end of the old harbour peninsula."],
     ["gardjola","Gardjola Gardens",42837,23241,42829,23231,-.14,"Look across the water from Senglea."],
     ["rinella","Fort Rinella",44494.2,22854.6,44499.2,22843,-.1,"Walk round the gun above the Kalkara coast."],
   ]);

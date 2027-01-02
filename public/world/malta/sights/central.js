@@ -74,7 +74,7 @@ const maltaStone=(()=>{
   // Follow the engine's two-metre grid and diagonal, fading into the beach
   // at the edge of each patch and under the pavement of a street. Split into
   // independently streamed 20 m tiles.
-  function groundCover(x,z,rx,rz,color,trim){
+  function groundCover(x,z,rx,rz,color,trim,wet=false){
     const [r,g,b]=rgbOf(color),tile=20,n=tile/STEP;
     for(let u=-rx;u<rx;u+=tile)for(let v=-rz;v<rz;v+=tile){
       const draw=m=>{
@@ -85,7 +85,8 @@ const maltaStone=(()=>{
           const edge=Math.hypot(dx/rx,dz/rz)+noise(px*.15,pz*.15)*.09;
           // It ends under the pavements: a mapped street runs on uncovered.
           const fade=Math.max(smooth(.69,1,edge),1-smooth(.4,1.6,malta.roadside(px,pz)));
-          const grain=.95+noise(px*.31,pz*.31)*.07+.04*hash2(px,pz);
+          const moisture=wet ? .72+.28*smooth(SEA_Y,SEA_Y+.85,groundH(px,pz)) : 1;
+          const grain=(.95+noise(px*.31,pz*.31)*.07+.04*hash2(px,pz))*moisture;
           // Down by the same amount for every metre, so that the edge is as straight as the street.
           const street=clamp((malta.roadside(px,pz)-1.7)*.02,-.2,.033);
           const y=groundH(px,pz)+Math.min(street,.033-.13*fade);
@@ -1282,14 +1283,24 @@ const centralSights=(()=>{
   }
   // Small open boat, bow towards +z, its keel at y 0. With a cabin it is a day cruiser.
   const dinghyDepth=cabin=>cabin?1.1:.72;
-  function dinghy(m,near,paint,inside,band,cabin){
-    const L=cabin?6.3:4.1,B=cabin?2.2:1.6,H=dinghyDepth(cabin);
+  function dinghy(m,near,paint,inside,band,cabin,cover){
+    const L=cabin?6.3:4.1,B=cabin?2.2:cover?1.89:1.6,H=dinghyDepth(cabin);
     harbourSights.parts.hull(m,near,L,B,H,[paint,cabin?paint:inside,paint,band],!cabin);
     if(cabin){
       m.box(1.46,.6,1.8,"#f2f2ee",0,H*.95,.75,{tx:.86,tz:.9});
       m.box(1.34,.5,1.55,"#3b4c55",0,H*.95+.56,.3,{tx:.86,tz:.86});
       m.box(1.42,.09,1.7,"#f7f7f3",0,H*.95+1.06,.24);
       m.box(.36,.74,.42,"#30363a",0,H*.55,-L*.44);
+      return;
+    }
+    if(cover) {
+      // Creased canvas pulled over the ridge, narrower towards the bow.
+      for(let j=0;j<6;j++){
+        const v=-1.42+j*.48, b=B*.5*(1-.32*(j/6)**3);
+        m.roof(.51,.39,b*2,cover,0,H-.04,v,{ry:Math.PI/2,trim:0});
+        if(near && !(j%2)) for(const s of sides)
+          m.beam([s*b,H-.04,v],[s*b*.82,H*.51,v],.013,"#c3af89");
+      }
       return;
     }
     for(const v of [-.27,0,.24])m.box(B*.88,.05,.25,band,0,H*.7,v*L);
@@ -1379,7 +1390,7 @@ const centralSights=(()=>{
       if(row?i%5<2:i%2===0){W3D.kit("luzzu",x,z,{ry:a,s:1.25+hash2(i,25)*.4,solid:false,afloat:"x"});continue;}
       const cabin=row>1&&i%3===0,draught=.3*dinghyDepth(cabin);
       place(x,z,a+Math.PI/2,(m,near)=>{
-        dinghy(m,near,...(cabin?["#f3f3ef","#dfe3e2","#2c5f94"]:paints[i%6]),cabin);
+        dinghy(m,near,...(cabin?["#f3f3ef","#dfe3e2","#2c5f94"]:paints[i%6]),cabin,!cabin && i%4===1 ? i%8===1?"#27797c":"#416499" : null);
         if(row&&near)m.wire([0,cabin?1.1:.75,cabin?3.4:2.2],[-.3,draught,cabin?5.4:4.2],.2,"#d9cda8",.018,5);
         if(row)m.blob(.2,.2,.2,i%2?"#e2662e":"#f0eee6",-.3,draught+.04,cabin?5.5:4.3,{rough:0});
       },SEA_Y-draught,"z");
@@ -1630,11 +1641,26 @@ const centralSights=(()=>{
       const [x,z]=at(32330,24347,.32,u,v);
       W3D.block(x,z,w,d,.32,groundH(x,z)-1,groundH(32330,24347)+h,false);
     }
+    // Capped gate pier at Rabat. The plaque uses the existing sign sheet.
+    const [pierX,pierZ]=at(32330,24347,.32,-.6,3.24);
+    place(pierX,pierZ,.32,(m,near)=>{
+      for(let i=0;i<7;i++) m.box(.79,.326,.79,i%3?"#dbc197":"#c8af87",0,i*.33-.04,0,{trim:1});
+      m.box(.94,.16,.94,"#dcc59f",0,2.24,0,{trim:3});
+      m.box(.76,.19,.76,"#cba879",0,2.4,0,{tx:.79,tz:.79});
+      m.cyl(.16,.3,.34,10,"#d6b88a",0,2.59);
+      m.cyl(.32,.18,.17,10,"#e0c493",0,2.93);
+      m.blob(.09,.19,.09,"#d1b17f",0,3.21,0);
+      if(near) {
+        m.box(.69,.38,.07,"#4f4d48",0,1.42,.4);
+        m.sign(centre,.64,.26,0,1.6,.445);
+      }
+    });
+    W3D.block(pierX,pierZ,.8,.8,.32,groundH(pierX,pierZ)-.3,groundH(pierX,pierZ)+3.2);
     place(36905,22618,.56,anton);
     // Stagger the crowns across the walk and keep the sightline to the jets.
     for(const s of sides)for(let i=0;i<3;i++){
-      const [x,z]=at(36905,22618,.56,s*(6.8+hash2(s,i)*1.9),8.7+i*6.6+s*1.21);
-      maltaCanopy.plant("ficus",x,z,8.4+hash2(i,s)*1.89);
+      const [x,z]=at(36905,22618,.56,s*(6.8+hash2(s,i)*1.9),8.1+i*6.6+s*1.21+hash2(i,s+38)*1.35);
+      maltaCanopy.plant(i===1 && s>0?"holm":"ficus",x,z,6.85+hash2(i,s+9)*4.36);
     }
     // The screen, the wings of its garden wall and the round of the basin.
     for(const [u,v,w,d,h] of [[0,-6.6,8.6,2.4,6.4],[-6.6,-5.1,4.6,1.7,6.8],[6.6,-5.1,4.6,1.7,6.8],[-11.2,-5.4,4.4,.6,2.2],[11.2,-5.4,4.4,.6,2.2]]){

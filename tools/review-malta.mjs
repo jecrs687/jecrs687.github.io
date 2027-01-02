@@ -23,6 +23,7 @@ export async function reviewMalta(browser, url, rows, path, survey = false) {
     await page.waitForFunction(() => typeof ready !== 'undefined' && ready)
     await page.evaluate(async ({ rows, columns, width, height, street, survey }) => {
       gl.lost = true
+      await malta.load()
       setLevel(1)
       const sheet = document.createElement('canvas')
       sheet.width = innerWidth

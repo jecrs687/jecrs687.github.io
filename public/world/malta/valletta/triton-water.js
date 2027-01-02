@@ -94,8 +94,8 @@ const tritonWater=(()=>{
     }
     for(let i=0;i<32;i++){
       const a=i*TAU/32;
-      jet(a,14.89,7.82,.714,3.205,1.41+.09*rand(),.022,0,LOW?54:141);
-      jet(a,8.66,9.99,2.52,1.032,.39+.07*rand(),.017,1,LOW?11:28);
+      jet(a,14.89,7.82,.714,3.205,1.41+.09*rand(),.035,0,LOW?54:141);
+      jet(a,8.66,9.99,2.52,1.032,.39+.07*rand(),.027,1,LOW?11:28);
       // Inward nozzles meet above the central axis, with a lower outward fan.
       jet(a,1.57,-1.54+.17*rand(),7.03,7.03,3.84+.22*rand(),.016,2,LOW?39:92);
       jet(a,1.89,3.12+.25*rand(),7.03,5.59,2.7+.28*rand(),.011,2,LOW?17:39);
@@ -143,7 +143,7 @@ const tritonWater=(()=>{
           float r=flow.w*(1.-.24*t+.23*noise);
           float w=max(r,.00095*-p.z);
           p.xy+=side*(w*motion.w+.032*noise*t*t+.009*noise*t);
-          water=vec4(motion.w,t,life+flow.z,r/w*(1.-.58*smoothstep(7.11,10.6,position.y)));
+          water=vec4(motion.w,t,life+flow.z,r/w*(1.+.36*(1.-smoothstep(3.,5.,position.y)))*(1.-.58*smoothstep(7.11,10.6,position.y)));
           gl_Position=projectionMatrix*p;
         }`,
       fragmentShader:`
@@ -161,7 +161,7 @@ const tritonWater=(()=>{
           vec3 color=mix(vec3(.64,.77,.82),vec3(1.),bright);
           color=mix(color,vec3(.97,.81,.59),night);
           float sparkle=smoothstep(.54,.92,(viewMatrix*vec4(sun,0.)).z*-1.);
-          gl_FragColor=vec4(color,edge*drops*water.w*(.49+.19*bright+.37*sparkle));
+          gl_FragColor=vec4(color,min(.96,edge*drops*water.w*(.49+.19*bright+.37*sparkle)));
         }`
     });
     const mesh=new THREE.Mesh(geo,material);

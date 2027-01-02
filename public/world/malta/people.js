@@ -47,7 +47,7 @@ const maltaPeople=(()=>{
     const rand=mulberry32(seed+3593),pick=a=>a[Math.floor(rand()*a.length)];
     const name=names[seed%names.length], style=[seed%2?(rand()<.5?1:3):(rand()<.27?2:0),pick([0,0,2,3]),+(rand()<.18)];
     const F={name,style,skin:pick(skin),shirt:pick(shirts),pants:pick(trousers),hair:pick(hair),pitch:.87+rand()*.32};
-    return {person:F,words:[name+" · "+line],lines:[line],look:[F.skin,F.shirt,F.pants,F.hair].map(lin),style,night,
+    return {person:F,temper:seed%5,words:[name+" · "+line],lines:[line],look:[F.skin,F.shirt,F.pants,F.hair].map(lin),style,night,
       w:seed,s:.91+rand()*.21,p:rand()*TAU,phase:rand()*TAU,side:0,dodge:0,go:0,wave:0,glance:0,dir:1,v:.72+rand()*.42,
       early:hash2(seed,47)};                             // how soon after dark this one goes home
   }
@@ -85,8 +85,8 @@ const maltaPeople=(()=>{
       fixed.push(Object.assign(w,style,{still:[x,z,ry]}));
     });
     // The sellers of the market on Pjazza Tritoni, each behind a counter.
-    for(const [i,[x,z,ry,line]] of tritonSquare.sellers().entries())
-      fixed.push(Object.assign(local(720+i,line),{keeper:true,still:[x,z,ry]}));
+    for(const [i,[x,z,ry,line,stall]] of tritonSquare.sellers().entries())
+      fixed.push(Object.assign(local(720+i,line),{stall,keeper:true,still:[x,z,ry]}));
     // Small groups rest on the coping. The central plaza approaches
     // remain open, with a clear view between groups at the arrival.
     const seats=[[-1.19,2],[-.46,3],[.48,2],[1.78,2],[2.53,3],[3.56,2]];
@@ -173,6 +173,7 @@ const maltaPeople=(()=>{
     }
     w.nap=0;
     walkers.push(w);
+    return w;
   }
   function takeSeats() {
     // Room for the knees: another bench may stand right in front.
@@ -191,7 +192,7 @@ const maltaPeople=(()=>{
       if(h===undefined || Math.abs(h-y)>.12 || onRoad(u,v) || littered(u,v) || !clear(u,v,h)) return false;
       spots.push([u,v,a+Math.PI]);
     }
-    for(const [u,v,ry] of spots) regular(u,v,ry,line,{chat:true,early:hash2(seed,47)});
+    maltaLife.meet(spots.map(([u,v,ry])=>regular(u,v,ry,line,{chat:true,early:hash2(seed,47)})),seed);
     return true;
   }
   function place(w) {
@@ -242,6 +243,7 @@ const maltaPeople=(()=>{
       w.still=q;w.nap=0;walkers.push(w);
     }
     takeSeats();
+    maltaLife.refresh(x,z,index,{walkers,local,clear,footing,onRoad,littered});
     for(const [i,p] of maltaGuide.entries()) {
       if(!near(p.x,p.z,107) || p.id==="paceville") continue;
       const ahead=Math.atan2(p.tx-p.x,p.tz-p.z);
@@ -271,12 +273,15 @@ const maltaPeople=(()=>{
     function add(a,b,seed,line,sides=[1,-1]) {
       const w=walker(a,b,seed,line);
       if(!w) return false;
+      if(!w.character) maltaLife.personality(w);
       const len=w.len[1], dx=.68*(b[0]-a[0])/len, dz=.68*(b[1]-a[1])/len;
       if(hash2(seed,5)<.28) for(const e of sides) {
         const m=walker([a[0]-e*dz,a[1]+e*dx],[b[0]-e*dz,b[1]+e*dx],seed+401,line,[w]);
         if(!m) continue;
+        if(!m.character) maltaLife.personality(m);
         Object.assign(m,{mate:w,gap:.68*e,late:0,v:w.v,d:w.d,dir:w.dir,leg:w.leg,pause:w.pause,early:w.early});
         w.mate=m;
+        maltaLife.meet([w,m],seed);
         break;
       }
       return true;
@@ -340,7 +345,7 @@ const maltaPeople=(()=>{
   }
   // After dark most people are at home, except where the bars are.
   function atHome(w) {
-    if(w.friend || w.night) return false;
+    if(w.friend || w.night || w.trip) return false;
     const [x,z]=w.still || w.pts[0];
     return w.early>(Math.hypot(x-40602,z-19552)<330 ? .9 : Math.hypot(x-40716,z-20030)<260 ? .7 : .4);
   }
@@ -355,7 +360,8 @@ const maltaPeople=(()=>{
     return false;
   }
   let lastX=0,lastZ=0,night=false,open=false;            // open: some routes still wait for their ground
-  function select() {
+  function select(dt) {
+    if(maltaLife.tick(dt)) lastX=Infinity;
     const p=RIG.position,late=U.uNight.value>.48;
     if(late===night && !(open && people.frame%40===0) && Math.abs(p.x-lastX)+Math.abs(p.z-lastZ)<4) return visitors;
     lastX=p.x;lastZ=p.z;night=late;open=false;
@@ -365,7 +371,7 @@ const maltaPeople=(()=>{
       const [x,z]=w.still || w.pts[0];
       w.distance=Math.hypot(p.x-x,p.z-z);
       // Nobody leaves for the night while Emma stands beside them.
-      if(w.night && !late || late && atHome(w) && !(w.here && w.distance<28)) continue;
+      if(w.trip && w.trip.hidden || w.night && !late || late && atHome(w) && !(w.here && w.distance<28)) continue;
       if(w.pts && w.lost===undefined && w.distance<70) {
         w.lost=overgrown(w);
         if(w.lost===undefined) open=true;
@@ -381,14 +387,14 @@ const maltaPeople=(()=>{
   }
   function canTalk(w) {
     const p=RIG.position;
-    if(!w || w.nap>0 || !visitors.includes(w) || Math.abs(w.y-p.y)>1.4 || Math.hypot(w.x-p.x,w.z-p.z)>2.2) return false;
+    if(!w || w.trip?.hidden || w.trip?.busy || w.nap>0 || !visitors.includes(w) || Math.abs(w.y-p.y)>1.4 || Math.hypot(w.x-p.x,w.z-p.z)>2.2) return false;
     if(!!w.pub !== (room?.name==="Beggars Inn Pub")) return false;
     return !blocked((p.x+w.x)/2,p.y+.84,(p.z+w.z)/2);
   }
   function interact(w) {
     if(!canTalk(w)) return;
     const f=w.person;
-    TALK.open({name:f.name,face:faceOf(f),pitch:f.pitch,x:w.x,z:w.z,walker:w},w.lines);
+    TALK.open({name:f.name,face:faceOf(f),pitch:f.pitch,x:w.x,z:w.z,walker:w},maltaLife.reply(w));
   }
   function actionFor(w) {
     if(canTalk(w)) return w.action ||= {label:"Talk to "+w.person.name,run:()=>interact(w)};

@@ -1515,6 +1515,12 @@ const spinola = (() => {
       m.box(0.12, 0.9, 0.16, "#3a4044", 0, -0.1, -L * 0.47);
     }
     if (near) {
+      // Tie rubber fenders over the gunwale, following the hull profile.
+      if(kind>0) for(const s of both) for(const fraction of [.32,.61]) {
+        const rim=A[Math.floor(fraction*A.length)][4], x=s*(rim[0]+.094);
+        m.beam([s*rim[0],rim[1],rim[2]],[x,rim[1]-.13,rim[2]],.011,"#c7bda5");
+        m.blob(.09,.19,.09,i%3?"#e4e0d1":"#255886",x,rim[1]-.24,rim[2]);
+      }
       m.beam([0, H * 1.1, L * 0.6], [0.15, -0.1, L * 0.78], 0.012, "#cfc7b2");
     }
   }
@@ -1599,10 +1605,24 @@ const spinola = (() => {
     W3D.block(X + x, Z + z, 0.76, 0.76, i, y - 0.2, y + 0.9, false);
   }
   function ashore(x, z, ry, kind, i) {
-    // Laid up on limestone blocks and short timbers.
-    const lift = 0.62;
+    // A mix of chocked timber cradles and wheeled slip trailers.
+    const lift = 0.62, trailer = kind < 3 && i % 3 === 1;
     const base = (m, near) => {
-      for (const v of [-1.5, 1.3]) for (const s of both) m.box(0.5, lift + 0.05, 0.4, "#cdb68c", s * 0.42, 0, v, { trim: 1 });
+      if (trailer) {
+        for (const s of both) {
+          m.beam([s*.55,.39,-1.82],[s*.55,.39,1.26],.05,"#6c7778");
+          m.beam([s*.55,.39,1.26],[0,.34,2.62],.05,"#6c7778");
+          m.blob(.145,.32,.32,"#282c30",s*.77,.32,-.32);
+          if (near) {
+            m.blob(.06,.175,.175,"#92918b",s*.89,.32,-.32);
+            m.blob(.035,.075,.075,"#514c44",s*.937,.32,-.32);
+            m.box(.29,.065,.72,"#859190",s*.77,.67,-.32);
+          }
+        }
+        m.box(1.6,.1,.1,iron,0,.31,-.32);
+        m.box(.48,.34,.5,lime,0,0,1.9,{trim:1});
+        m.box(.12,.23,.2,iron,0,.36,1.25);
+      } else for (const v of [-1.5, 1.3]) for (const s of both) m.box(0.5, lift + 0.05, 0.4, "#cdb68c", s * 0.42, 0, v, { trim: 1 });
       if (near) for (const v of [-1.5, 1.3]) m.box(1.9, 0.12, 0.18, "#7b5b3e", 0, lift - 0.05, v);
     };
     const all = near => m => {
@@ -1610,6 +1630,16 @@ const spinola = (() => {
       const { x: u, z: v, y, ry: r } = m;
       m.at(u + m.ox, y + lift, v + m.oz, r);
       boat(m, near, kind, i);
+      if (kind===0 && i%2===0) {
+        const h=depth[kind];
+        m.box(1.56,.064,2.23,"#28425b",0,h+1.23,-.46,{tz:.96});
+        if(near) for(const s of both) {
+          m.beam([s*.65,h,-1.32],[s*.74,h+1.24,-.77],.018,"#abb6ba");
+          m.beam([s*.65,h,.51],[s*.74,h+1.24,-.11],.018,"#abb6ba");
+          m.beam([s*.66,h,-1.6],[s*.74,h+1.24,-1.52],.009,white);
+          m.beam([s*.42,h,1.32],[s*.74,h+1.24,.59],.009,white);
+        }
+      }
       m.at(u + m.ox, y, v + m.oz, r);
     };
     place(X + x, Z + z, all(true), all(false), { y: Q, ry });

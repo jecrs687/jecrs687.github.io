@@ -77,6 +77,8 @@ The scripts are in `public/world/`; names below without a folder of their own ar
 | `malta/transit/aboard.js`, `ui/transit.css` | Emma as a passenger: walking, sitting and looking round in a vehicle that moves |
 | `malta/streets/shore-roads.js` | Closes the gap between a promenade and the road beside it |
 | `malta/far-city.js` | The simple far city beyond the detailed streets: houses, roads, trees, sea and lamps in 1024 m squares |
+| `malta/life.js` | Local errands, personalities, conversations, crossings, parking and bus passengers |
+| `ui/dance.css` | Arrow dance score, lanes and touch controls |
 | `malta/people.js` | Who is where in Malta: visiting friends, residents, routes, conversations and night dancers |
 | `italy/vesuvio.js` | Pompei, Vesuvius and Monte Somma |
 | `game/start.js` | The frame loop, the pause screen and the settings (`OPT`) |
@@ -458,6 +460,14 @@ During a round `race.on` is set: below 0 `race.t` holds the player still. Flying
 
 ## The game
 
+### Arrow dance
+
+Use arrow keys, WASD or the four pads as each arrow reaches the line. Tokyo and the shared Paceville dance use the same grading. Within 80 ms of the beat earns **Perfect** and 100 points. A correct tap up to 190 ms away earns **OK** and 70 points. A wrong direction in the window or an expired note counts as **Missed** and breaks the combo. Taps outside a window do nothing.
+
+The solo result shows the three counts and best combo. Medals use the percentage of possible points earned. The shared scoreboard still receives marks on the original note-count scale, rounded from points divided by 100. Echo keeps its own rules.
+
+### Guests
+
 The six guest characters host existing lights. Keep the goal IDs stable so saves retain completed lights, medals and records.
 
 | Friend | Where to meet them | Light |
@@ -530,9 +540,9 @@ Houses have the height, the roof colour and the solar panels that the official s
 
 Trees stand where the survey shows them: 205,543 crowns with their height, outside of roofs and roads. The renderer leaves out those too close to a wall, a carriageway or the camera of a guide stop. The species is a guess from the place and the height. 10,155 gardens and 4,858 pools come from the photo and from OpenStreetMap.
 
-Elsewhere in Malta the game places cars on selected roads from 4.8 to 8 metres wide and smaller motor scooters on roads down to 4 metres. It checks nearby junctions, building edges, steep gradients and existing spaces. Hatchbacks, saloons, estates, crossovers, vans and coupés share a procedural mesh builder. They have collision bounds, fictional plates, simplified distant models and shadows painted into the local pavement map. Locations and colours are generated scenery. These cars are stationary. They never narrow a road below the width that its traffic needs.
+Elsewhere in Malta the game places cars on selected roads from 4.8 to 8 metres wide and smaller motor scooters on roads down to 4 metres. It checks nearby junctions, building edges, steep gradients and existing spaces. Hatchbacks, saloons, estates, crossovers, vans and coupés share a procedural mesh builder. They have collision bounds, fictional plates, simplified distant models and shadows painted into the local pavement map. Locations and colours are generated scenery. These scenery cars stay parked. Long eligible stretches reserve space for a moving car to pull in, let its driver run an errand and wait for a gap to leave.
 
-Moving traffic follows `malta/traffic.js`. After each map refresh it turns the mapped roads into lanes: on the left, one way where the map says so, and only where a car fits between walls, steps and people. Roads with less than 3.75 m free for two directions get none. Blind ends are removed. Cars follow each other, slow down in bends, give way to main roads and roundabouts, don't enter a junction they can't leave, and stop for the player. The stop line at a junction lies before any curve of another car. Roundabouts that the map leaves two-way are driven clockwise only (`roundabouts`). Where two carriageways would put cars that meet on one line, each lane moves to its left, or the narrower road gets no traffic (`untangle`). Cars appear and disappear out of sight, at most 24 on desktop and 9 on phones. One bus may use the main roads that leave it room to pass.
+Moving traffic follows `malta/traffic.js`. After each map refresh it turns the mapped roads into lanes: on the left, one way where the map says so, and only where a car fits between walls, steps and people. Roads with less than 3.75 m free for two directions get none. Blind ends are removed. Cars follow each other, slow down in bends, give way to main roads and roundabouts, don't enter a junction they can't leave, and stop for the player. The stop line at a junction lies before any curve of another car. Roundabouts that the map leaves two-way are driven clockwise only (`roundabouts`). Where two carriageways would put cars that meet on one line, each lane moves to its left, or the narrower road gets no traffic (`untangle`). Cars appear and disappear out of sight, at most 24 on desktop and 9 on phones. Buses follow their mapped lines and stop for waiting residents where the pole matches the direction of travel.
 
 Every tyre stands on the road or paving under it, and parked cars are fitted to the ground under all four. Whatever lies flat on a road must stay within 2 cm of it: use `layFlat` in `malta/streets/furniture.js` for paint on slopes. Staircases stop at the kerb of a street that they cross. At night the headlamps lay a patch of light on the road (`beamBatch` in `malta/vehicle-rig.js`).
 
@@ -561,6 +571,10 @@ Daniela, Ryo, Camilo, Kenji and Hana are on St George’s Road. The other visiti
 Every new map looks for walking routes (`refresh` in `malta/people.js`), up to 54. A route is a straight stretch that a person can walk on without meeting a wall, a parked car, a step of more than 38 cm, a carriageway with traffic or somebody who stands there; the heights along it are kept, so people climb stairs and terraces. In streets with cars they use the pavement, and the opposite one if the first is blocked. Lanes for people on foot get walkers on both sides. Routes and people that the next map has as well stay as they are.
 
 Every fourth walker has company, and groups of two or three stand talking near the guide stops and in busy lanes. People also sit on benches, on chairs and on sun beds. After dark most of them are at home, except around Paceville and Spinola Bay, but nobody leaves while Emma stands beside them.
+
+Residents have a walking pace and interests. Repeated conversations rotate their replies. Nearby groups take turns speaking, and a direct greeting takes priority over overheard speech. Customers approach food stalls during the day, order, wait for the vendor and eat. Other routes pass through the Beggars door and into the Bay Street arcade. These use the accessible spaces already modelled.
+
+`malta/life.js` reads crossings and stops from the same map window that draws the poles. Pedestrians check traffic and cars yield. A waiting passenger signals an approaching bus. It stops, exchanges passengers and resumes once the doors are clear. The passenger travels with that vehicle until another eligible stop or until the vehicle leaves the simulation. Drivers can park, walk away and return. These are local activities in the streamed area. Only suitable lanes and clear paths get trips. There is no persistent timetable.
 
 The groups that dance belong to the night in Paceville. Less motion removes their bouncing and arm movements. Who is drawn, and how, is under [People](#people).
 
@@ -643,7 +657,7 @@ localStorage.setItem('emma-world', JSON.stringify({ mute: true }))          // t
 window.AudioContext = window.webkitAudioContext = undefined                 // no audio at all
 ```
 
-In Playwright this belongs into `page.addInitScript`, and Chrome also gets the argument `--mute-audio`. `tools/review-malta.mjs` does the same.
+In Playwright this belongs into `page.addInitScript`, and Chrome also gets the argument `--mute-audio`. `tools/review-malta.mjs` does the same. For a repeatable gameplay check, import `reviewLife` from `tools/review-life.mjs` and call `await reviewLife(browser, devServerURL)` with the muted Playwright browser and Vite development server. It exercises grading, phone layouts and local street activity.
 
 Useful in the console of the development page:
 

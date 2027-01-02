@@ -229,8 +229,10 @@ function aimCamera(dt, k, p) {
     cam.fov = f;
     cam.updateProjectionMatrix();
   } // the lens widens with speed
-  const side = dance.on && VW > 700 ? 0.12 : 0,
-    up = dance.on && VW <= 700 ? 0.22 : 0;
+  // Match the portrait cabinet breakpoint and leave the whole dancer visible.
+  const portraitDance = dance.on && VH >= VW,
+    side = dance.on && !portraitDance ? (VW < 920 ? .2 : .14) : 0,
+    up = portraitDance ? (VH <= 610 ? .38 : .34) : 0;
   view.ox = (view.ox || 0) + (side - (view.ox || 0)) * k;
   view.oy = (view.oy || 0) + (up - (view.oy || 0)) * k;
   if (view.ox + view.oy > 0.002) cam.setViewOffset(VW, VH, view.ox * VW, view.oy * VH, VW, VH);

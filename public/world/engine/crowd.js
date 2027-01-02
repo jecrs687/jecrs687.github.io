@@ -802,7 +802,7 @@ function drawPerson(w, batch, n, dt, t) {
     openness = 0.14 + 0.86 * smooth(0, 0.095, Math.abs(blink - 0.1));
     breath = 0.009 * Math.sin(t * 2.4 + w.phase);
     // Whoever tells the others something moves a hand with it, then listens for a while.
-    if (w.chat) w.right = 0.24 * Math.max(0, Math.sin(t * 2.3 + w.phase)) * smooth(0.1, 0.5, Math.sin(t * 0.4 + 2 * w.phase));
+    if (w.chat || w.mate || w.trip || w.stall) w.right = maltaLife.gesture(w, t);
   }
   if (w.detail) gestureGuest(w, !calm && away < 9 && TALK.on && talk.who.name === FRIENDS[w.friend].name, dt);
   const [skin, shirt, pants, hair] = w.look,
@@ -901,8 +901,10 @@ function movePeople(dt, t) {
   let near = null,
     best = 3.2;
   if (++people.frame % 3 === 0) giveWay(people.awake);
+  // Conversation and turning use the previous frame's visible group.
+  const candidates = inMalta ? people.riders.concat(maltaPeople.select(dt)) : people.order;
   people.awake.length = 0;
-  for (const w of inMalta ? people.riders.concat(maltaPeople.select()) : people.order) {
+  for (const w of candidates) {
     if (inMalta && w.friend && together.played(w.friend)) {
       w.seen = undefined;
       continue;
@@ -945,8 +947,8 @@ function movePeople(dt, t) {
     w.held = own;
     w.ry ??= spot.ry;
     if (w.pts) walkOn(w, stop, dt);
-    else w.go += -w.go * ease(6, dt);
-    const turned = turnTo(w.ry, stop && d < 2.6 && !w.keeper ? toEmma : w.pause > 0 ? w.ry : heading) * ease(7, dt),
+    else if (!w.trip) w.go += -w.go * ease(6, dt);
+    const turned = turnTo(w.ry, stop && d < 2.6 && (!w.keeper || TALK.on && talk.who.walker === w) ? toEmma : w.pause > 0 ? w.ry : heading) * ease(7, dt),
       spin = clamp(turned, -4 * dt, 4 * dt),
       onSpot = Math.abs(spin) > 0.9 * dt && w.go < 0.6 ? 0.5 : 0; // small steps while turning
     w.ry += spin;
@@ -971,6 +973,7 @@ function movePeople(dt, t) {
   drawPeople(dt, t);
   people.local = inMalta ? near : null;
   callOut(near, dt);
+  if (inMalta && talkT <= 0) maltaLife.overhear();
 }
 // Somebody nearby says a word to Emma, in a bubble over their head.
 function callOut(near, dt) {
@@ -981,7 +984,7 @@ function callOut(near, dt) {
     talkT = 3.4;
     $("say").textContent = together.named(
       near.person
-        ? near.words[0]
+        ? maltaLife.greeting(near)
         : near.friend
           ? `${FRIENDS[near.friend].name}: ${QUESTS.callers.has(near.friend) ? "Emma! Got a minute?" : "Oi, Emma!"}`
           : near.words[(near.said = ((near.said ?? near.w) + 1) % near.words.length)],

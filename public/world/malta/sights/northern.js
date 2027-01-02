@@ -493,15 +493,15 @@ const northernSights=(()=>{
     }
   }
   function merlons(m,near,x,z,w,y,col){
-    // Swallow-tailed crenellations, seven to a side.
-    const n=near?7:4;
+    // Four broad merlons on each face, including in the distant silhouette.
+    const n=4;
     for(let side=0;side<4;side++)for(let i=0;i<n;i++){
       const u=((i+.5)/n-.5)*(w-.1),ry=side*Math.PI/2,[dx,dz]=turn(u,w*.5-.13,ry);
-      if(!near){m.box(.42,.62,.24,col,x+dx,y,z+dz,{ry});continue;}
-      m.box(.4,.36,.25,col,x+dx,y,z+dz,{ry,trim:3});
+      if(!near){m.box(.67,.62,.28,col,x+dx,y,z+dz,{ry});continue;}
+      m.box(.67,.5,.28,col,x+dx,y,z+dz,{ry,trim:3});
       for(const s of both){
-        const [a,b]=turn(u+s*.145,w*.5-.13,ry);
-        m.box(.11,.3,.24,col,x+a,y+.34,z+b,{ry,tx:.35});
+        const [a,b]=turn(u+s*.229,w*.5-.13,ry);
+        m.box(.21,.16,.28,col,x+a,y+.49,z+b,{ry,tx:.68});
       }
     }
   }
@@ -1030,6 +1030,16 @@ const northernSights=(()=>{
       m.blob(.85,.72,.72,"#5a7538",u,1.55+.8*hash2(j,11),v,{rough:.28});
       m.blob(.62,.46,.6,j%3?"#a8286f":"#c23f8d",u+.1,2.15+.9*hash2(j,11),v+.3,{rough:.34});
     }
+    // Trailing stems over the front lip of the planter.
+    if(near)for(let j=0;j<7;j++){
+      const x=-7.8+j*.52,y=1.9+.46*hash2(j,18);
+      m.beam([x,y+.25,7.1],[x,y,8.17],.04,"#526232");
+      for(let i=0;i<3+4*hash2(j,12);i++){
+        const u=x+.11*Math.sin(i*2+j);
+        m.blob(.26,.24,.17,"#475f2e",u,y-i*.19,8.14,{rough:.28});
+        if((j+i)%3)m.blob(.15,.14,.12,j%2?"#cd3f87":"#a82562",u+.09,y-i*.19,8.29,{rough:.32});
+      }
+    }
     // Tapering tower. Courses of small blocks, a string course at the top.
     const n=near?28:16,rowsT=[];
     for(let j=0;j<=(near?9:4);j++){const t=j/(near?9:4);rowsT.push([H+8.6*t,2.98-.42*t,j%2?"#dfb982":"#d5ad74"]);}
@@ -1496,13 +1506,19 @@ const northernSights=(()=>{
         if(L<.6)return;
         const x=(a+c)/2,z=(b+d)/2,yaw=ry+side,[nx,nz]=[Math.sin(yaw),Math.cos(yaw)];
         m.box(L,H,.4,"#ddd6c8",x-nx*.3,y,z-nz*.3,{ry,trim:3});
-        m.box(L+.5,1.05,.25,"#f3eee2",x+nx*.9,y-.1,z+nz*.9,{ry});
-        m.box(L+.3,.22,1.5,"#e8e1d2",x+nx*.3,y+H-.22,z+nz*.3,{ry});
+        // Strong horizontal bands project over recessed rooms on the sea side.
+        const reach=nz>.2?1.68:1.04;
+        m.box(L+.5,.72,.24,"#f3eee2",x+nx*reach,y-.1,z+nz*reach,{ry});
+        m.box(L+.4,.27,reach+.54,"#e8e1d2",x+nx*(reach-.34)*.5,y+H-.27,z+nz*(reach-.34)*.5,{ry});
+        m.box(L+.4,.08,.12,"#b6b4ad",x+nx*reach,y+.97,z+nz*reach,{ry});
         const n=Math.floor(L/4.4);
         for(let k=0;k<n;k++){
           const u=((k+.5)/n-.5)*L,[dx,dz]=turn(u,0,ry);
           m.pane(3,2.15,k%3?"#53626a":"#6d7a7c",x+dx+nx*.02,y+.3,z+dz+nz*.02,{ry:yaw,trim:5});
-          if(near||k%2)m.box(.22,H,1.3,"#ebe5d7",x+dx+turn(L/n/2,0,ry)[0]+nx*.4,y,z+dz+turn(L/n/2,0,ry)[1]+nz*.4,{ry});
+          if(near||k%2) {
+            const [u,v]=turn(L/n/2,0,ry);
+            m.box(.2,H,reach+.15,"#ebe5d7",x+dx+u+nx*reach*.46,y,z+dz+v+nz*reach*.46,{ry});
+          }
         }
       });
       const [r,g,b]=rgbOf("#d9cdb4"),k=m.n,tri=THREE.ShapeUtils.triangulateShape(p.map(q=>new THREE.Vector2(...q)),[]);
@@ -2037,7 +2053,7 @@ const northernSights=(()=>{
   function lagoon() {
     // White sand in the little cove, and the dust roads that come down to it from the tower.
     maltaStone.groundCover(25720,9536,12,24,"#eadbb8",24);
-    track([[25984,9455],[25952,9434],[25933,9428],[25851,9421],[25814,9418],[25777,9417],[25754,9421],[25743,9425],[25725,9438],[25714,9451],[25711,9462],[25712,9472],[25717,9481],[25727,9499],[25738,9517],[25747,9536],[25746,9544],[25735,9555]],9.4);
+    track([[25984,9455],[25952,9434],[25933,9428],[25851,9421],[25814,9418],[25777,9417],[25754,9421],[25743,9425],[25725,9438],[25714,9451],[25711,9462],[25712,9472],[25717,9481],[25727,9499],[25738,9517],[25747,9536],[25746,9544],[25735,9555]],5.2);
     track([[25735,9556],[25728,9549],[25736,9537],[25722,9527],[25708,9517]],9);
     track([[25737,9463],[25746,9454],[25769,9444],[25784,9437],[25805,9426],[25827,9420]],6);
     track([[25735,9555],[25743,9575],[25746,9588],[25771,9618],[25792,9647]],4);
@@ -2082,12 +2098,24 @@ const northernSights=(()=>{
     garigue(25758,9490,46,110,150,61,["#7a7c4a","#667040","#8f8752"],3);
     garigue(25470,9580,70,80,130,63,["#7f8450","#6c7841","#9a9058"],6);
     deck(jetties[3]);
+    // Keep a clear strip down the middle of the landing for walkers.
+    const [x,z,w,d,ry,y]=jetties[3];
+    for(const s of both){
+      const u=s*(w*.5-.12),[a,b]=turn(u,-.6,ry);
+      W3D.block(x+a,z+b,.08,d-2.4,ry,y,y+1.03);
+      prop(x+a,z+b,ry,(m,near)=>{
+        const span=d*.5-1.2,blue="#2777ab";
+        for(let i=-3;i<=3;i++)m.cyl(.042,.042,1.05,6,blue,0,0,i*span/3);
+        for(const h of [.54,1.04])m.beam([0,h,-span],[0,h,span],.042,blue);
+        if(near)for(let i=-3;i<=3;i++)m.box(.17,.05,.17,"#525658",0,0,i*span/3);
+      },y);
+    }
   }
   // Limestone caps along the two ridges that close Ramla.
   scarp([[22408,4070,74],[22424,4130,80],[22436,4190,83],[22432,4250,82],[22418,4310,78],[22400,4370,74]],70,{drop:3});
   scarp([[21742,4400,64],[21738,4350,62],[21752,4300,58],[21776,4256,48],[21800,4222,34]],60,{drop:3});
   function ramla() {
-    maltaStone.groundCover(22070,4262,120,40,"#c98f53",24);
+    maltaStone.groundCover(22070,4262,120,40,"#c27538",24,true);
     // Low dunes with marram and tamarisk recede behind the open sand.
     for(let i=0;i<34;i++){
       const x=21996+i*5+3*hash2(i,2),z=4277+Math.sin(i*.55)*3+hash2(i,6)*6;
@@ -2331,6 +2359,21 @@ const northernSights=(()=>{
     const board=sign("MALTA NATIONAL AQUARIUM",{w:512,h:58,bg:"#e4ecf1",fg:"#2a78a8",font:"'Zen Kaku Gothic New', Arial, sans-serif"});
     const facing=aquarium[2]+Math.PI*.3,floor=groundH(aquarium[0],aquarium[1]),[bx,bz]=turn(0,20.86,facing);
     prop(aquarium[0]+bx,aquarium[1]+bz,facing,m=>m.sign(board,6.4,.72,0,3.17,0),floor);
+    // Freestanding aquarium emblem on the gravel left of the ticket desk.
+    const [ex,ez]=turn(-7.1,24.8,facing),ax=aquarium[0]+ex,az=aquarium[1]+ez,base=groundH(ax,az);
+    W3D.block(ax,az,3.55,.87,facing,base-.4,base+2.1);
+    prop(ax,az,facing,(m,near)=>{
+      const white="#f4f6f5";
+      m.box(4.3,.17,1.6,"#c2bdb2",0,-.13,0,{trim:3});
+      m.box(3.6,.4,.9,"#29333b",0,0,0);
+      for(const s of both)m.beam([s*.94,.42,0],[0,2.83,0],.18,white);
+      m.beam([-.57,1.32,0],[.59,1.32,0],.14,white);
+      for(const [x,y,r] of [[.58,1.91,.45],[1.23,2.25,.32],[1.59,1.64,.22]]){
+        m.blob(r,r*.4,.12,white,x,y,.23);
+        for(const s of both)m.beam([x+r*.61,y,.23],[x+r*1.34,y+r*s*.38,.23],r*.14,white);
+      }
+      if(near)for(let i=0;i<54;i++)m.blob(.07,.05,.08,i%2?"#999b99":"#dedacf",4*hash2(i,7)-2,.05,(i%2?1:-1)*(.49+.26*hash2(i,23)));
+    },base);
     // The lobby in front of the glass and the five concrete feet of the shell.
     const [lx,lz]=turn(0,19.4,facing);
     W3D.block(aquarium[0]+lx,aquarium[1]+lz,6.7,2.4,facing,floor-1,floor+3.9);
@@ -2353,8 +2396,8 @@ const northernSights=(()=>{
     golden();tuffieha();mellieha();paradise();ramla();xlendi();lagoon();temples();
     anchorBay();plaza();
     scarps.forEach(faces);
-    for(const args of [[27408,13942,-2.75,4.66,19,8],[13764,5627,2.24,4.5,23,10],[26210,10384,3.04,5.5,28,11],
-      [25709,9466,-1.94,4.35,17,7],[27591,18974,-.81,3.7,17,8],
+    for(const args of [[27408,13942,-2.75,4.66,19,8],[13764,5627,2.24,4.5,23,10],[26210,10384,3.04,2.6,26,21],
+      [25709,9466,-1.94,2.75,21,12],[27591,18974,-.81,3.7,17,8],
       [20745,5902,2.45,4.8,14,6],[26451,13118,-1.93,5,10,4]])
       maltaStone.verge(...args);
   }

@@ -19,6 +19,7 @@ function maltaKerbs(f,i) {
 }
 const maltaTraffic=(()=>{
   const cars=[], CELL=16, REACH=205, TOP=LOW?9:24;
+  let arrivals=[];
   let out=new Map(), lanes=[], laneCells=null, total=0, filled=false, timer=0;
   const everyCar=[cars,maltaRoads.cars];   // the traffic here, and the few cars with their own routes at Msida and Lija
   const right=(x,z)=>[-z,x];   // to the right of the direction of travel
@@ -52,7 +53,7 @@ const maltaTraffic=(()=>{
       if(s.r) free=Math.hypot(dx,dz)>s.r+.93;
       else free=Math.hypot(Math.max(0,Math.abs(s.c*dx-s.s*dz)-s.w),Math.max(0,Math.abs(s.s*dx+s.c*dz)-s.d))>.93;
     });
-    return free && !maltaPeople.walkers.some(w=>w.still && Math.abs(w.still[0]-x)<1.3 && Math.abs(w.still[1]-z)<1.3);
+    return free && !maltaPeople.walkers.some(w=>w.still && !w.trip && Math.abs(w.still[0]-x)<1.3 && Math.abs(w.still[1]-z)<1.3);
   }
   function survey(x,z,list) {
     const roads=list.filter(drivable), grid=new Map(), segs=[];
@@ -144,6 +145,7 @@ const maltaTraffic=(()=>{
     }
     rings();
     laneCells=null;total=0;
+    arrivals=planArrivals(x,z);
     const named=new Map();
     for(const l of lanes) { total+=l.len; named.set(l.from.key+">"+l.to.key+l.o.toFixed(1),l); }
     // Hand the cars over to the new network. The road ahead is already known.
@@ -426,22 +428,49 @@ const maltaTraffic=(()=>{
   const seen=new THREE.Frustum(),grid4=new THREE.Matrix4(),point=new THREE.Vector3();
   const inView=(x,y,z)=>seen.containsPoint(point.set(x,y+.8,z));
   function look() { seen.setFromProjectionMatrix(grid4.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)); }
+  // Reserve an approach and a way out for a compact car parking at the kerb.
+  function planArrivals(x,z) {
+    const jobs=[];
+    for(const l of lanes) {
+      if(l.len<32 || !maltaKerbs(l.road,l.i).some(k=>!k.bikes && k.side===-l.dir)) continue;
+      const t=l.len/2, shift=l.road.val/2-.99+l.dir*l.o;
+      if(shift<1.7 || shift>3.25) continue;
+      const a=l.x+t*l.dx+shift*l.dz,b=l.z+t*l.dz-shift*l.dx;
+      if(Math.hypot(a-x,b-z)>114) continue;
+      let free=true;
+      for(let i=-8;i<=8 && free;i++) {
+        const u=a+i*l.dx,v=b+i*l.dz;
+        free=open(u,v,null) && !maltaLife.actors.some(w=>w.trip.kind==="crossing" && segDist(u,v,w.trip.a,w.trip.b)<3);
+      }
+      if(free) jobs.push({l,t:t-12,shift,d:Math.hypot(a-x,b-z)});
+    }
+    return jobs.sort((a,b)=>a.d-b.d);
+  }
   function enter(first) {
     if(!lanes.length) return false;
     const p=RIG.position;
     for(let tries=0;tries<24;tries++) {
-      const l=lanes[Math.floor(Math.random()*lanes.length)];
-      if(l.len<5 || Math.random()*60>l.len) continue;
-      const t=l.len*(.2+.6*Math.random()),x=l.x+l.dx*t,z=l.z+l.dz*t,d=Math.hypot(x-p.x,z-p.z);
+      const job=tries===0 && !cars.some(c=>c.visit && !c.route) &&
+        arrivals.find(j=>!cars.some(c=>Math.hypot(c.x-j.l.x-j.l.dx*j.l.len/2,c.z-j.l.z-j.l.dz*j.l.len/2)<14));
+      const l=job?job.l:lanes[Math.floor(Math.random()*lanes.length)];
+      if(!job && (l.len<5 || Math.random()*60>l.len)) continue;
+      const t=job?job.t:l.len*(.2+.6*Math.random()),x=l.x+l.dx*t,z=l.z+l.dz*t,d=Math.hypot(x-p.x,z-p.z);
       if(d<(first?15:36) || d>Math.min(REACH-20,RF*1.15+20) || cars.some(c=>Math.hypot(c.x-x,c.z-z)<11+1.5*c.v)) continue;
       if(!first && d<RF*.9 && inView(x,groundH(x,z),z)) continue;
-      const shape=model(Math.floor(Math.random()*12));
+      const shape=model(job?0:Math.floor(Math.random()*12));
       const c=Object.assign(vehicleRig.create(shape),{lane:l,path:[],gates:[],i:0,at:0,v:l.pace*.6,x,z,y:groundH(x,z),idle:0,end:false});
       const back=Math.min(t,shape.length*.5);
       push(c,x-l.dx*back,z-l.dz*back,l.pace);push(c,x,z,l.pace);
       push(c,x+l.dx*.5,z+l.dz*.5,l.pace);
       c.at=shape.length*.5;
       if(back<shape.length*.5) c.at=back+.01;
+      if(job?.shift) {
+        for(let i=-9;i<=9;i++) {
+          const side=job.shift*(1-smooth(2,9,Math.abs(i)));
+          push(c,x+(12+i)*l.dx+side*l.dz,z+(12+i)*l.dz-side*l.dx,2.8);
+          if(i===0) c.visit={at:c.path.at(-1).d};
+        }
+      }
       extend(c);
       pose(c,0);
       cars.push(c);
@@ -466,7 +495,7 @@ const maltaTraffic=(()=>{
     extend(c);pose(c,0);cars.push(c);
     return c;
   }
-  function remove(c) { c.gone?.();vehicleRig.remove(c);cars.splice(cars.indexOf(c),1); }
+  function remove(c) { maltaLife.release(c);c.gone?.();vehicleRig.remove(c);cars.splice(cars.indexOf(c),1); }
   function clear() { while(cars.length) remove(cars[0]);filled=false; }
 
   // ---------- driving ----------
@@ -509,7 +538,8 @@ const maltaTraffic=(()=>{
   }
   function drive(c,dt) {
     const front=c.at+c.length*.5, p=RIG.position;
-    let want=99, limit=99;
+    const holding=!c.route && maltaLife.dwell(c);
+    let want=holding?0:!c.route && c.visit?brake(c.visit.at-c.at):99, limit=99;
     // The speed for this stretch, then bends and slower roads ahead.
     for(let i=c.i;i<c.path.length && c.path[i].d<front+34;i++) {
       const q=c.path[i],gap=q.d-c.at;
@@ -532,7 +562,7 @@ const maltaTraffic=(()=>{
     const reach=Math.min(24,c.v*c.v/4.4+6);
     for(let d=.5;d<reach;d+=1.1) {
       const q=along(c,front+d-.4),x=q.x,z=q.z;
-      let hit=Math.abs(p.y-c.y)<1.9 && Math.hypot(p.x-x,p.z-z)<1.45 && !flying && !c.carries || walkerAt(c,x,z);
+      let hit=Math.abs(p.y-c.y)<1.9 && Math.hypot(p.x-x,p.z-z)<1.45 && !flying && !c.carries || walkerAt(c,x,z) || maltaLife.yieldAt(c,x,z);
       if(hit) c.polite=.6;
       if(!hit) for(const o of cars) {
         if(o===c || Math.abs(o.x-x)>7 || Math.abs(o.z-z)>7) continue;
@@ -552,6 +582,7 @@ const maltaTraffic=(()=>{
     c.v=want>c.v?Math.min(want,c.v+1.9*dt):Math.max(want,c.v-7.5*dt,0);
     if(c.v<.04 && want<.3) c.v=0;
     c.at+=c.v*dt;
+    if(!c.route && c.visit && c.at>=c.visit.at) { c.at=c.visit.at;c.v=0; }
     c.idle=c.v<.15 && !c.polite?c.idle+dt:0;
     c.stuck=c.v<.5 && !(c.dwell>0)?(c.stuck||0)+dt:Math.max(0,(c.stuck||0)-dt);
     c.squeeze=c.idle>2?6:(c.squeeze||0)-dt;
@@ -572,7 +603,7 @@ const maltaTraffic=(()=>{
       for(const c of [...cars]) {
         if(c.keep || c.carries) continue;
         const d=Math.hypot(c.x-p.x,c.z-p.z),hidden=d>RF*.95 || !inView(c.x,c.y,c.z);
-        if(d>Math.max(REACH,RF*1.2) || hidden && d>24 && (c.end || c.idle>9 || cars.length>goal) || c.idle>40 && d>14) remove(c);
+        if(d>Math.max(REACH,RF*1.2) || !c.visit && hidden && d>24 && (c.end || c.idle>9 || cars.length>goal) || c.idle>40 && d>14) remove(c);
       }
       if(!filled) { filled=true;for(let i=0;i<goal;i++) enter(true); }
       else if(cars.length<goal) enter(false);

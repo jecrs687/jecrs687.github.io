@@ -1506,7 +1506,9 @@ const QUESTS = (() => {
     card.now = o;
     c.className = `on m${o.medal}${o.big ? " big" : ""}`;
     $("prizeTitle").textContent = o.title;
-    $("prizeSub").textContent = o.sub;
+    $("prizeSub").textContent = o.again?.kind === "dance"
+      ? [dance.perfect + " Perfect", dance.ok + " OK", dance.missed + " Missed", "Best combo ×" + dance.top].join(" · ") + ". " + o.sub
+      : o.sub;
     $("prizeAgain").hidden = $("prizeShut").hidden = !o.again;
     $("prizeBrag").hidden = !o.brag;
     $("tricks").className = "";

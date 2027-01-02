@@ -373,7 +373,7 @@ const floriana=(()=>{
   };
   // Low plants in a bed: clipped mounds, rosemary and bare soil between them.
   function planting(s0,s1,t0,t1,seed) {
-    const step=LOW?4.6:2.9;
+    const step=LOW?4.2:2.36;
     for(let s=s0+1.2;s<s1-.8;s+=step) {
       const i=Math.round(s*3)+seed, t=lerp(t0+.7,t1-.7,hash2(i,11)), kind=hash2(i,12);
       if(kind<.16) continue;
@@ -381,6 +381,11 @@ const floriana=(()=>{
       put(x,z,(m,close)=>{
         if(kind<.62) { lump(m,0,0,r,r*.72,["#8a9a3c","#71874a","#9aa84a","#5f7a3f"][i&3],close);if(close && kind<.34) lump(m,r*1.2,.4,r*.7,r*.5,"#7d9142",true); }
         else for(let k=0;k<(close?7:2);k++) m.tuft((hash2(i,k+20)-.5)*1.6,0,(hash2(i,k+30)-.5)*1.4,.36+.36*hash2(i,k+40),"#5f6f48",k%3?"#93a06c":"#a99bc4");
+        if(close && !LOW && kind>.43) for(let j=0;j<4;j++) {
+          const u=j*.26-.4, h=.32+.27*hash2(i,j), v=.36*hash2(j,i);
+          m.beam([u,0,v],[u+.035,h,v],.012,"#556b38");
+          m.blob(.061,.13,.061,j===3?"#efc55c":"#8277bc",u+.035,h,v);
+        }
       },{hug:0});
     }
   }
@@ -444,6 +449,13 @@ const floriana=(()=>{
       put(x,z,globes);W3D.round(x,z,.18,4);W3D.streetLamp(x,groundH(x,z)+3.8,z,{r:14});
       const [u,v]=at(s+2.2,side<0?-7.8:6.2);
       put(u,v,bin,{hug:.1});W3D.round(u,v,.3,1);
+    }
+    // A staggered canopy over the two long walks. Keep cross paths and gates clear.
+    for(let i=0;i<18;i++) for(const side of both) {
+      const s=17+i*15.2+hash2(i,side+9)*4, t=side<0?-10.8:9.6;
+      if(EXITS.some(([a,b,c,d])=>s>a-2 && s<b+2 && t>=c-1 && t<=d+1)) continue;
+      if(side<0 && [38,61,111].some(v=>Math.abs(s-v)<5) || side>0 && Math.abs(s-66.5)<5) continue;
+      maltaCanopy.plant(i%3?"holm":"ficus",...at(s,t),7.8+hash2(i,12)*2.6);
     }
     // Trees the survey could not tell apart: cypresses and a few palms at the ends of the middle beds.
     for(const [s,t,kind,h] of [[61,-10.5,"spire",7],[92.5,-1,"holm",4.4],[66.5,9.4,"date",5.2],[113,-1,"holm",3.8],[143,-1,"ficus",6],[158,-1,"olive",4],[188,-1,"date",5.4],[211,-1,"holm",4.6],[241,-1,"olive",4.2],[276,-1,"date",5.6],[38,-11.5,"spire",6.4],[111,-11.6,"spire",7.4],[53.5,-1,"olive",3.4],[83,-1,"olive",3.6]])

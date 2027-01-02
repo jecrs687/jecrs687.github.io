@@ -1576,9 +1576,10 @@ const DANCE = {
   yaw: 0,
   pose: (P, t, a) => {
     const m = dance.move || 0,
-      b = Math.sin(t * 6.6);
+      beat = dance.on ? Math.PI * (dance.clock() - dance.t0) / dance.beat : t * 6.6,
+      b = Math.sin(beat);
     P.hipRoll += 0.13 * b * a;
-    P.twist += 0.2 * Math.sin(t * 3.3) * a;
+    P.twist += 0.2 * Math.sin(beat * .5) * a;
     P.y -= (1 - Math.abs(b)) * 0.045 * a; // down into the knees on the beat
     for (const [k, s] of [["L", 1], ["R", -1]]) {
       const q = Math.max(0, b * s);
@@ -1608,7 +1609,9 @@ function startDance(show) {
     on: true,
     clock: live ? () => SND.ctx.currentTime : () => performance.now() / 1000,
     hits: 0,
-    wrong: 0,
+    touch: matchMedia("(pointer: coarse)").matches,
+    perfect: 0, ok: 0, missed: 0, score: 0, cursor: 0,
+    feedbackUntil: -Infinity, remaining: null,
     points: 0,
     row: 0,
     top: 0,
@@ -1640,37 +1643,77 @@ function startDance(show) {
   $("dance").hidden = false;
   document.body.classList.add("dancing");
   hud();
-  $("combo").textContent = "Tap on the beat";
+  $("dance").classList.toggle("quiet", calm || OPT.still);
+  $("dancePlace").textContent = show ? "Paceville • Live" : "Arrow dance";
+  $("combo").dataset.grade = "";
+  $("combo").textContent = "Ready?";
+  $("danceHint").textContent = dance.touch ? "Tap as arrows reach the line" : "Use arrow keys or WASD at the line";
+  $("danceProgress").style.transform = "scaleX(0)";
+  danceStats();
 }
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 13h-5.5v8h-7v-8H3z"/></svg>';
+// Keep the same note chart and clock in Tokyo and the Piazza.
+// Every note gets exactly one grade, including notes passed between frames.
+const PERFECT_TIME = .08, HIT_TIME = .19;
+function danceStats() {
+  $("dancePoints").textContent = dance.score.toLocaleString("en-US");
+  $("danceRow").textContent = "×" + dance.row;
+  for (const key of ["perfect", "ok", "missed"]) $("grade-" + key).textContent = dance[key];
+}
+function gradeNote(n, grade, timing) {
+  n.gone = true;
+  n.el.remove();
+  dance[grade]++;
+  const hit = grade !== "missed";
+  if (hit) dance.hits++;
+  dance.row = hit ? dance.row + 1 : 0;
+  dance.top = Math.max(dance.top, dance.row);
+  dance.score += grade === "perfect" ? 100 : hit ? 70 : 0;
+  // Multiplayer marks are monotonic integers in units of whole notes.
+  dance.points = Math.round(dance.score / 100);
+  const combo = $("combo");
+  combo.dataset.grade = grade;
+  combo.textContent = { perfect: "Perfect", ok: "OK", missed: "Missed" }[grade];
+  $("danceHint").textContent = timing;
+  dance.feedbackUntil = dance.clock() + .68;
+  danceStats();
+}
+function overdue(now) {
+  while (dance.cursor < dance.total) {
+    const n = dance.notes[dance.cursor];
+    if (!n.gone && now - n.at <= HIT_TIME + 1e-6) break;
+    if (!n.gone) gradeNote(n, "missed", "Too late");
+    dance.cursor++;
+  }
+}
 function press(l) {
   if (melody.on) return melody.press(l);
   if (!dance.on) return;
-  const t = dance.clock() - dance.t0,
-    b = $("lane" + l);
+  const t = dance.clock() - dance.t0;
+  overdue(t);
+  let n, closest = HIT_TIME + 1e-6;
+  for (let i = dance.cursor; i < dance.total; i++) {
+    const candidate = dance.notes[i], delta = candidate.at - t;
+    if (delta > HIT_TIME + 1e-6) break;
+    if (candidate.gone || Math.abs(delta) > closest) continue;
+    closest = Math.abs(delta);
+    n = candidate;
+  }
+  // Warm-up taps and double clicks between notes never consume the next beat.
+  if (!n) return;
+  const b = $("lane" + l);
   b.classList.remove("hit", "bad");
   void b.offsetWidth;
-  const n = dance.notes
-    .filter(n => n.l === l && !n.hit && Math.abs(n.at - t) < 0.19)
-    .sort((x, y) => Math.abs(x.at - t) - Math.abs(y.at - t))[0];
   dance.move = l;
-  if (!n) {
+  if (l !== n.l) {
     b.classList.add("bad");
-    dance.wrong++;
-    dance.points = Math.max(0, dance.points - 1);
-    dance.row = 0;
-    $("combo").textContent = "Oops!";
+    gradeNote(n, "missed", "Wrong direction");
     SFX.no();
     return;
   }
-  n.hit = true;
-  n.el.remove();
-  dance.hits++;
-  dance.points++;
-  dance.row++;
-  dance.top = Math.max(dance.top, dance.row);
   b.classList.add("hit");
-  $("combo").textContent = (Math.abs(n.at - t) < 0.08 ? "Perfect! " : "Good! ") + (dance.row > 3 ? dance.row + " in a row" : "");
+  if (closest <= PERFECT_TIME + 1e-6) gradeNote(n, "perfect", "On beat");
+  else gradeNote(n, "ok", t < n.at ? "A little early" : "A little late");
   tone([523, 587, 698, 784][l], 0.12, { v: 0.1 });
 }
 function dancing() {
@@ -1691,19 +1734,30 @@ function dancing() {
     tone(hz(m), 0.2, { type: "square", v: 0.035, at });
     tone(hz(m + 5), 0.2, { type: "square", v: 0.028, at: at + B / 2 });
   }
+  overdue(now);
+  const duration = Math.max(dance.beats * B, dance.notes.at(-1).at + HIT_TIME);
+  const remaining = Math.ceil(Math.max(0, duration - Math.max(0, now)));
+  if (dance.remaining !== remaining) {
+    dance.remaining = remaining;
+    $("danceTime").textContent = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
+  }
+  $("danceProgress").style.transform = "scaleX(" + clamp(now / duration, 0, 1) + ")";
+  if (now < -.2) {
+    const count = Math.ceil(-now / .8);
+    $("combo").textContent = count > 3 ? "Ready?" : String(count);
+  } else if (dance.clock() > dance.feedbackUntil) {
+    $("combo").dataset.grade = "";
+    $("combo").textContent = dance.cursor === dance.total ? "Finish!" : "On the beat";
+    $("danceHint").textContent = dance.touch ? "Tap the matching arrow" : "Arrow keys or WASD";
+  }
+  // Centre each arrow on the target bar exactly at its scheduled time.
   const H = $("lanes").clientHeight;
-  for (const n of dance.notes) {
-    if (n.hit || n.gone) continue;
-    const d = n.at - now;
-    if (d < -0.19) {
-      n.gone = true;
-      n.el.remove();
-      dance.row = 0;
-      $("combo").textContent = "Missed";
-    } else if (d < 2) {
-      n.el.style.visibility = "visible";
-      n.el.style.transform = `translateY(${(1 - d / 2) * H}px)`;
-    }
+  for (let i = dance.cursor; i < dance.total; i++) {
+    const n = dance.notes[i], d = n.at - now;
+    if (d > 2) break;
+    if (n.gone) continue;
+    n.el.style.visibility = "visible";
+    n.el.style.transform = "translateY(calc(" + ((1 - d / 2) * (H - 26)) + "px - 50%))";
   }
   if (now > (dance.beats + 1) * B + 0.6) endDance(true);
 }
@@ -1714,7 +1768,8 @@ function endDance(full) {
   document.body.classList.remove("dancing");
   for (const n of dance.notes) n.el.remove();
   act(null);
-  const q = Math.max(0, dance.hits - dance.wrong) / dance.total;
+  const q = dance.score / (100 * dance.total);
+  for (let i = 0; i < 4; i++) $("lane" + i).classList.remove("hit", "bad");
   if (dance.show) dance.show.end(full);
   else if (full) {
     SAVE.bestDance = Math.max(SAVE.bestDance, dance.hits);
@@ -1828,7 +1883,9 @@ function gameSetup() {
   mute();
   LANES.forEach((n, l) => {
     const b = $("lane" + l);
+    b.onclick = e => { if (!e.detail) press(l); };
     b.onpointerdown = e => {
+      if (e.button !== 0) return;
       e.preventDefault();
       press(l);
     };

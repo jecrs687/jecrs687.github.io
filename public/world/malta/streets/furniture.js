@@ -703,7 +703,17 @@ function streetPlateLegend(m,x,y,z,ry,label){
         panel(side*.088,-.059,.047,.034,white,.057);
         panel(side*.093,-.128,.048,.058,blue,.05);
       }
-      for(let i=0;i<7;i++)panel(0,-.602-.043*i,.243,.011,blue,.041);
+      // Route tiles under the pictogram and the framed timetable on the pole.
+      const inks=["#139c77","#3987ae","#414c79","#ad5038"];
+      for(let i=0;i<4;i++) for(let j=0;j<2;j++)
+        panel((i-1.5)*.089,-.184-j*.052,.081,.044,inks[(i+j)%4],.049);
+      panel(0,-.75,.353,.51,"#505c60",.044);
+      panel(0,-.75,.311,.461,white,.048);
+      panel(0,-.551,.289,.032,blue,.052);
+      for(let i=0;i<8;i++){
+        panel(-.107,-.602-.043*i,.049,.024,inks[i%3],.052);
+        panel(.034,-.602-.043*i,.193,.01,"#697273",.052);
+      }
     }else{
       // STOP in block capitals on the inner red octagon.
       const bar=(u,v,w,h)=>panel(u,v,w,h,white,.072);
@@ -748,6 +758,9 @@ function layFlat(m,shape,up,rgb) {
 function maltaStreetFurniture(m,features,index,cx,cz,solid,access) {
   m.at(0,0,0,0);
   const start=m.n, cap=LOW?18000:36500;
+  // Keep each list with its own streaming window, including while the next one builds.
+  index.stops=[];
+  index.zebras=[];
   const metal="#676966", stone="#baab8c", red="#ae2924";
   function nearest(x,z) {
     let gap=Infinity, edge;
@@ -810,6 +823,7 @@ function maltaStreetFurniture(m,features,index,cx,cz,solid,access) {
     const {u,v,c,s,half}=e, ry=Math.atan2(-s,c);
     if(type===112) {
       if(e.gap>1.1) continue;
+      index.zebras.push({id,u,v,c,s,half});
       // A pair of striped poles and amber beacons marks the mapped crossing.
       for(const side of [-1,1]){
         const d=side*(half+.44),x=u-s*d,z=v+c*d,y=groundH(x,z),road=nearest(x,z);
@@ -848,6 +862,17 @@ function maltaStreetFurniture(m,features,index,cx,cz,solid,access) {
         m.box(.448,.088,.071,color,X,y+h,Z,{ry});
       m.box(.32,.447,.067,"#ddd9ce",X,y+1.13,Z,{ry});
       streetPlateLegend(m,X,y+2.11,Z,ry,"bus");
+      // A short strip of tactile paving parallel to the kerb, clear of driveways.
+      for(let i=-2;i<=2;i++) {
+        const a=X+c*i*.49+s*side*.28,b=Z+s*i*.49-c*side*.28;
+        if(access(a,b,.26) || inside(a,b)) continue;
+        for(let k=-1;k<=1;k++) {
+          const px=a-s*k*.063,pz=b+c*k*.063;
+          const top=maltaPavements.floor(px,pz,groundH(px,pz));
+          m.box(.47,.015,.033,"#d7c297",px,top+.007,pz,{ry});
+        }
+      }
+      index.stops.push({id,x:X,z:Z,dx:-side*c,dz:-side*s});
     } else {
       // Stop octagon or inverted yield triangle, white inset and metal back.
       const n=type===113?8:3;

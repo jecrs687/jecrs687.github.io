@@ -43,6 +43,7 @@ const maltaTransit=(()=>{
     if(c.dwell>0) {
       c.polite=.6;
       c.dwell-=dt;
+      if(c.visit && maltaLife.dwell(c)) c.dwell=Math.max(c.dwell,1.3);
       // It waits for Emma when he asked for it
       if(c.due===call?.i && !c.carries && c.waits>0) { c.waits-=dt;c.dwell=Math.max(c.dwell,1); }
       if(c.dwell<=0) { c.calls.shift();c.due=c.due===call?.i?undefined:c.due;if(c.keep && !c.carries) c.keep=false;if(Math.hypot(RIG.position.x-c.x,RIG.position.z-c.z)<20) SFX.doors(); }
@@ -51,7 +52,12 @@ const maltaTransit=(()=>{
     if(c.doors>0) return 0;
     if(!call) return 99;
     if(gap<-4) { c.calls.shift();return 99; }
-    if(gap>45 || !wants(c,call)) return 99;
+    if(gap>45) return 99;
+    if(!call.checked) {
+      call.checked=true;
+      maltaLife.busStop(c,call);
+    }
+    if(!wants(c,call)) return 99;
     if(gap>.3) return Math.max(.35,brake(gap-.2,1.5));
     if(c.v<.1) arrive(c,call);
     return 0;

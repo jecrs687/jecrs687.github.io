@@ -402,7 +402,7 @@ const tritonSquare=(()=>{
   // Who stands behind the counters: [x, z, the way they look, what they say].
   const sellers=()=>CABINS.filter((c,i)=>i!==4 && !(LOW && i%2)).map(([x,z,ry,kind])=>{
     const [a,b]=turn(.5-hash2(x,z),.35,ry);
-    return [x+a,z+b,ry,LINES[kind]];
+    return [x+a,z+b,ry,LINES[kind],kind];
   });
   return {paving,holds,props,sellers};
 })();

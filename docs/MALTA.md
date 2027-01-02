@@ -2,7 +2,9 @@
 
 Open **Map → Malta → 50 highlights** or choose a region to narrow the list. Select a place, then **Travel**. To visit a stop directly, append its fragment to the game URL, for example `/#paceville`. Fly above The Point for the rooftop pitch and look uphill from the foot of the Santa Rita steps for the nightlife district.
 
-The [street guide](STREETS.md) covers 400 destinations across St Julian’s, Swieqi and Valletta. See the [street comparisons](STREET-SCORES.md) and [landmark review](MALTA-SCORES.md) for photographic scores and remaining gaps.
+The [street guide](STREETS.md) covers 400 destinations across St Julian’s, Swieqi and Valletta. See the [street comparisons](STREET-SCORES.md) and [landmark review](MALTA-SCORES.md) for photographic scores and remaining gaps. The [follow-up survey](MALTA-FIELDNOTES.md) records what changed and flags uncertain comparisons for all 50 stops.
+
+Look for people waiting at marked crossings, hailing buses at the kerb and talking with friends. Try the doorway at Beggars, the arcade at Bay Street and the food stalls near Triton Square. Activity depends on the time of day, local traffic and a clear walking route. [People in Malta](WORLD.md#people-in-malta) explains how these short trips work.
 
 This selection covers well-known sights across Malta, Gozo and Comino, with suggestions from [Heritage Malta](https://heritagemalta.mt/explore/), [VisitMalta](https://www.visitmalta.com/en/experience-our-identity/) and [Lonely Planet](https://www.lonelyplanet.com/articles/top-things-to-do-in-malta). The numbering follows the in-game order. Popularity varies by visitor and season.
 

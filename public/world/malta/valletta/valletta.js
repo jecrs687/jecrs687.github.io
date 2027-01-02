@@ -736,7 +736,7 @@ const vallettaSights=(()=>{
     // Lower Barrakka: a low blue-rimmed pool with one frothing jet, a ring
     // of clipped hedge and a dark green fence with arrowhead pickets.
     const px=43133.5,pz=22485.9;
-    W3D.round(px,pz,5.05,1.2);
+    W3D.round(px,pz,5.85,1.2);
     W3D.put(px,pz,m=>{
       const r=3.35,green="#23382f";
       m.cyl(r+.34,r+.3,.44,64,"#e6e4da",0,-.1);
@@ -749,9 +749,10 @@ const vallettaSights=(()=>{
           [.09*Math.sin(a),2.35+.5*q,.09*Math.cos(a),.045],[.2*Math.sin(a),2.2+.4*q,.2*Math.cos(a),.03],
           [.34*Math.sin(a),1.1,.34*Math.cos(a),.02],[.42*Math.sin(a),.42,.42*Math.cos(a),.012]],"#e2efee",5,5);
       }
-      for(let j=0;j<20;j++) {
-        const a=(j+.5)*TAU/20;
-        m.blob(.72,.36,.42,j%2?"#4a6230":"#3f562b",4.36*Math.cos(a),.3,4.36*Math.sin(a),{rough:.1,glow:6});
+      // Clipped hedge beyond the fence, leaving a paved ring inside.
+      for(let j=0;j<44;j++) {
+        const a=(j+.5)*TAU/44;
+        m.blob(.55,.35,.55,j%3?"#496630":"#3f5c2e",5.48*Math.cos(a),.29,5.48*Math.sin(a),{rough:.075,glow:6});
       }
       const n=88,p=(i,y,q=5)=>[q*Math.cos(i*TAU/n),y,q*Math.sin(i*TAU/n)];
       for(let i=0;i<n;i++) {
@@ -876,7 +877,8 @@ const vallettaSights=(()=>{
           m.box(.02,.94,36.4,"#7a7b7a",s*4.45,.21,18);
           continue;
         }
-        for(let j=0;j<182;j++) m.box(.013,.94,.075,j%14?"#75777a":"#5f6468",s*4.45,.21,-.1+j*.2);
+        const count=LOW?182:364;
+        for(let j=0;j<count;j++) m.box(.081,.94,.022,j%14?"#75777a":"#5f6468",s*4.45,.21,-.1+j*36.4/count);
       }
     }
     W3D.put(...point(gate,0,0),m=>bridge(m,true),m=>bridge(m,false),{ry,y:STREET});
