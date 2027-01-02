@@ -576,7 +576,7 @@ Residents have a walking pace and interests. Repeated conversations rotate their
 
 `malta/life.js` reads crossings and stops from the same map window that draws the poles. Pedestrians check traffic and cars yield. A waiting passenger signals an approaching bus. It stops, exchanges passengers and resumes once the doors are clear. The passenger travels with that vehicle until another eligible stop or until the vehicle leaves the simulation. Drivers can park, walk away and return. These are local activities in the streamed area. Only suitable lanes and clear paths get trips. There is no persistent timetable.
 
-The groups that dance belong to the night in Paceville. Less motion removes their bouncing and arm movements. Who is drawn, and how, is under [People](#people).
+The groups that dance belong to the night in Paceville. Less motion removes their bouncing and arm movements. It also stops the short trips and the traffic. Only when Emma calls a bus or rides in one do the vehicles drive, and then nobody waits for passengers. Who is drawn, and how, is under [People](#people).
 
 Two things in a drawing are for them:
 
@@ -592,6 +592,8 @@ See the [ruins and reference photographs](POMPEI.md) for the Forum, Via dell’A
 ### Buses and ferries
 
 **Lines.** `transit.json.gz` holds 285 routes of 136 bus numbers and 2,043 stops from OpenStreetMap. It is loaded after the start. A bus follows the streets of its line (`follow` in `malta/traffic.js`), keeps to the lanes and rights of way of the traffic, pulls in to the kerb and stops where its line stops. Around Emma drive a few buses of the lines that really pass there; lines with an N only run at night. The one number that OpenStreetMap lacks a usable route for, 24, and a few variants with gaps are left out.
+
+**People in the way.** Somebody who stands in front of a vehicle that has waited for four seconds steps aside (`stepAside` in `engine/crowd.js`).
 
 **Riding.** At a stop "Take a bus" lists what leaves from there, and the chosen bus comes at once. Emma walks in through the open door or presses "Board". On board he walks, sits (Jump), rings for the next stop or uses "Skip ahead". `aboard` is the `DRIVE` of the passenger: all places are in the axes of the vehicle, so the same code serves a bus and a ship of 85 metres.
 

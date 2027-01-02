@@ -596,6 +596,15 @@ function findSpot(w) {
   const sharp = w.dir > 0 ? !q || q[2] : !p || p[2];
   spot.left = !sharp ? Infinity : w.dir > 0 ? len[i + 1] - s : s - len[i];
 }
+// Somebody in front of a vehicle that has waited for a while moves out of its way: {x, z, dx, dz}, its place and direction.
+// rideAside (emma/rides.js) brings them back to the line of their walk.
+function stepAside(w, v, dt) {
+  w.side0 ??= w.side;
+  findSpot(w);
+  const same = v.dx * Math.sin(spot.ry) + v.dz * Math.cos(spot.ry);
+  if (Math.abs(same) < 0.5) w.pause = 0; // their way leads across: they only have to go on
+  else w.side = clamp(w.side + ((w.x - v.x) * v.dz - (w.z - v.z) * v.dx < 0 ? -2.6 : 2.6) * Math.sign(same) * dt, -1.9, 1.9);
+}
 // People keep a little distance. Two who meet step aside, to the right if they come straight at each other. Whoever
 // comes up behind a slower walker waits, and where paths cross one lets the other pass. Somebody who already waits is
 // walked round, so no two can block each other.

@@ -273,16 +273,21 @@ const maltaLife = (() => {
   function tick(dt) {
     if(busy || calm || OPT.still) {
       current=null;
-      for(const w of actors) w.go=0;
-      return false;
+      for(const w of actors) {
+        w.go=0;
+        // Nobody stays on the road when less motion is switched on halfway across
+        if(!busy && w.trip.state==="cross") { w.still.splice(0,2,...w.trip.to);w.trip.target=null;advance(w,0); }
+      }
+    } else {
+      clock+=dt;
+      for(const w of actors) if(!w.trip.hidden) advance(w,Math.min(.1,dt));
+      chat();
     }
-    clock+=dt;
-    for(const w of actors) if(!w.trip.hidden) advance(w,Math.min(.1,dt));
-    chat();
     const dirty=changed;changed=false;
     return dirty;
   }
   function yieldAt(c,x,z) {
+    if(calm || OPT.still) return false;
     for(const w of crossings) {
       const {state,a,b}=w.trip;
       if(state!=="look" && state!=="cross" || Math.abs(x-a[0])>18 || Math.abs(z-a[1])>18) continue;
@@ -295,7 +300,7 @@ const maltaLife = (() => {
   // Match a drawn bus pole on the left to the next call on this actual line.
   // The transit controller owns braking, the open doors and Emma's boarding.
   function busStop(c,call) {
-    if(c.visit || !stops.length || call.i===c.route.line.calls.length-1) return;
+    if(calm || OPT.still || c.visit || !stops.length || call.i===c.route.line.calls.length-1) return;
     const {line}=c.route;
     const a=maltaLines.at(line,call.at-2), b=maltaLines.at(line,call.at+2);
     let nearest, gap=6;
@@ -317,6 +322,8 @@ const maltaLife = (() => {
   function dwell(c) {
     const v=c.visit;
     if(!v) return false;
+    // With less motion nobody walks, so there is nobody to wait for
+    if(calm || OPT.still) { release(c);c.visit=c.passenger=null;return false; }
     if(!v.stop && v.at-c.at>.06 || c.v>.12) return false;
     c.polite=1;
     if(v.stop) {

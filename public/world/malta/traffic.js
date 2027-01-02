@@ -526,12 +526,12 @@ const maltaTraffic=(()=>{
     return !cars.some(o=>o!==c && o.v<1 && Math.hypot(o.x-x,o.z-z)<c.length*.6+1.2);
   }
   // Somebody on foot in front of the car, at most a step from the point (x, z).
-  // Whoever walks along the edge of the road does not hold a bus up for long, and somebody in the middle turns round.
-  function walkerAt(c,x,z) {
+  // Whoever walks along the edge of the road does not hold a bus up for long, and somebody in the middle steps aside.
+  function walkerAt(c,x,z,dt) {
     const near=c.stuck>3?.95:1.45;
     for(const w of people.awake) {
       if(w.still || Math.abs(w.x-x)>=near || Math.abs(w.z-z)>=near || Math.abs(w.y-c.y)>=1.9) continue;
-      if(c.stuck>6 && w.pts) { w.dir*=-1;c.stuck=3; }
+      if(c.stuck>4 && w.pts) stepAside(w,c,dt);
       return true;
     }
     return false;
@@ -562,7 +562,7 @@ const maltaTraffic=(()=>{
     const reach=Math.min(24,c.v*c.v/4.4+6);
     for(let d=.5;d<reach;d+=1.1) {
       const q=along(c,front+d-.4),x=q.x,z=q.z;
-      let hit=Math.abs(p.y-c.y)<1.9 && Math.hypot(p.x-x,p.z-z)<1.45 && !flying && !c.carries || walkerAt(c,x,z) || maltaLife.yieldAt(c,x,z);
+      let hit=Math.abs(p.y-c.y)<1.9 && Math.hypot(p.x-x,p.z-z)<1.45 && !flying && !c.carries || walkerAt(c,x,z,dt) || maltaLife.yieldAt(c,x,z);
       if(hit) c.polite=.6;
       if(!hit) for(const o of cars) {
         if(o===c || Math.abs(o.x-x)>7 || Math.abs(o.z-z)>7) continue;
@@ -595,7 +595,8 @@ const maltaTraffic=(()=>{
     const p=RIG.position;
     if(p.x<8000 || !lanes.length && !cars.length) { if(cars.length) clear();return; }
     dt=Math.min(.05,dt);
-    if(!OPT.still && !calm) for(const c of cars) drive(c,dt);
+    // With less motion the streets stand still, unless Emma called a bus or rides in one
+    if(!OPT.still && !calm || cars.some(c=>c.keep || c.carries)) for(const c of cars) drive(c,dt);
     timer-=dt;
     if(timer<0) {
       timer=.5;look();
